@@ -1,0 +1,31 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "globalDependencies": [".env"],
+  "tasks": {
+    "db:generate": {
+      "cache": false
+    },
+    "build": {
+      "dependsOn": ["^build", "^db:generate"],
+      "outputs": ["dist/**", ".next/**", "!.next/cache/**"]
+    },
+    "typecheck": {
+      "dependsOn": ["^build", "^db:generate"]
+    },
+    "lint": {
+      "dependsOn": ["^build", "^db:generate"]
+    },
+    "test": {
+      "dependsOn": ["^build", "^db:generate"]
+    },
+    "test:integration": {
+      "dependsOn": ["^build", "^db:generate"],
+      "cache": false
+    },
+    "dev": {
+      "dependsOn": ["^build", "^db:generate"],
+      "cache": false,
+      "persistent": true
+    }
+  }
+}

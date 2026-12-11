@@ -1,0 +1,10 @@
+{
+  "extends": "@nearfeeds/config/tsconfig/base.json",
+  "compilerOptions": {
+    "module": "Preserve",
+    "moduleResolution": "Bundler",
+    "noEmit": true,
+    "types": ["node"]
+  },
+  "include": ["src", "seeds", "test", "generated", "prisma7.config.ts", "*.config.ts"]
+}

@@ -1,0 +1,8 @@
+{
+  "extends": "@nearfeeds/config/tsconfig/library.json",
+  "compilerOptions": {
+    "lib": ["DOM", "DOM.Iterable", "ES2024"],
+    "jsx": "react-jsx"
+  },
+  "include": ["src"]
+}

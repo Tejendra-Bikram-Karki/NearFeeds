@@ -1,0 +1,44 @@
+@import 'tailwindcss';
+
+/* Shared components live in packages/ui; let Tailwind see their classes. */
+@source '../../../../packages/ui/src';
+
+/*
+ * NearFeeds design tokens (SRS 25). Purple is the primary brand colour and
+ * orange the accent; surfaces stay white and light grey. Components use these
+ * names, never raw hex values.
+ */
+@theme {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+
+  --color-primary: #6629fa;
+  --color-primary-hover: #5420d6;
+  --color-primary-foreground: #ffffff;
+  --color-primary-soft: #f0eaff;
+
+  --color-accent: #fe8502;
+  --color-accent-hover: #e07400;
+  --color-accent-foreground: #1c1206;
+
+  --color-background: #f7f7f9;
+  --color-surface: #ffffff;
+  --color-foreground: #17151f;
+  --color-muted: #f0f0f4;
+  --color-muted-foreground: #5d5a6b;
+  --color-border: #e3e2ea;
+
+  --color-success: #12704a;
+  --color-success-soft: #e3f5ec;
+  --color-warning: #8a5300;
+  --color-warning-soft: #fff1dc;
+  --color-danger: #b42318;
+  --color-danger-soft: #fde8e7;
+
+  --radius-lg: 0.625rem;
+}
+
+@layer base {
+  html {
+    @apply bg-background text-foreground antialiased;
+  }
+}

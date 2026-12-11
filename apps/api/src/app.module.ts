@@ -1,0 +1,46 @@
+import { Module } from '@nestjs/common';
+import { LoggerModule } from 'nestjs-pino';
+import { resolveRequestId } from './common/request-id';
+import { API_CONFIG, ConfigModule } from './config/config.module';
+import type { ApiEnv } from './config/env';
+import { HealthModule } from './health/health.module';
+import { DatabaseModule } from './infrastructure/database.module';
+import { RedisModule } from './infrastructure/redis.module';
+
+@Module({
+  imports: [
+    ConfigModule,
+    LoggerModule.forRootAsync({
+      inject: [API_CONFIG],
+      useFactory: (config: ApiEnv) => ({
+        pinoHttp: {
+          level: config.LOG_LEVEL,
+          genReqId: resolveRequestId,
+          customProps: () => ({ service: 'api' }),
+          // Keep request logs short; never log bodies or full headers.
+          serializers: {
+            req: (req: { id: string; method: string; url: string }) => ({
+              id: req.id,
+              method: req.method,
+              url: req.url,
+            }),
+            res: (res: { statusCode: number }) => ({ statusCode: res.statusCode }),
+          },
+          redact: {
+            paths: ['req.headers.authorization', 'req.headers.cookie', 'res.headers["set-cookie"]'],
+            censor: '[redacted]',
+          },
+          // Liveness probes would otherwise flood the logs.
+          autoLogging: { ignore: (req) => req.url?.endsWith('/health/live') ?? false },
+          ...(config.NODE_ENV === 'development'
+            ? { transport: { target: 'pino-pretty', options: { singleLine: true } } }
+            : {}),
+        },
+      }),
+    }),
+    DatabaseModule,
+    RedisModule,
+    HealthModule,
+  ],
+})
+export class AppModule {}

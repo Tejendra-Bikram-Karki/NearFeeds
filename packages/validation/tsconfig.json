@@ -1,0 +1,4 @@
+{
+  "extends": "@nearfeeds/config/tsconfig/library.json",
+  "include": ["src"]
+}

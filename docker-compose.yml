@@ -1,0 +1,64 @@
+# Local development services. Application code runs on the host with `pnpm dev`.
+name: nearfeeds
+
+services:
+  postgres:
+    image: postgis/postgis:18-3.7
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-nearfeeds}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-nearfeeds}
+      POSTGRES_DB: ${POSTGRES_DB:-nearfeeds}
+    ports:
+      - '${POSTGRES_PORT:-5432}:5432'
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:8.12-alpine
+    command: ['redis-server', '--appendonly', 'yes', '--maxmemory-policy', 'noeviction']
+    ports:
+      - '${REDIS_PORT:-6379}:6379'
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # S3-compatible object storage for local development (MinIO's community
+  # images are no longer published, so SeaweedFS stands in for AWS S3).
+  storage:
+    image: chrislusf/seaweedfs:4.57
+    command: ['server', '-dir=/data', '-s3', '-s3.port=8333', '-master.volumeSizeLimitMB=256']
+    ports:
+      - '${S3_PORT:-8333}:8333'
+    volumes:
+      - storage-data:/data
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -q -O /dev/null http://127.0.0.1:8333/status || exit 1']
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  # Catches every outgoing email (and OTPs in development).
+  mailpit:
+    image: axllent/mailpit:v1.35
+    ports:
+      - '${SMTP_PORT:-1025}:1025'
+      - '${MAILPIT_UI_PORT:-8025}:8025'
+    healthcheck:
+      test: ['CMD', '/mailpit', 'readyz']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  postgres-data:
+  redis-data:
+  storage-data:

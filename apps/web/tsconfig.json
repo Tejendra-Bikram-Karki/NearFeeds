@@ -1,0 +1,8 @@
+{
+  "extends": "@nearfeeds/config/tsconfig/nextjs.json",
+  "compilerOptions": {
+    "paths": { "@/*": ["./src/*"] }
+  },
+  "include": ["next-env.d.ts", "src", ".next/types/**/*.ts", "e2e", "*.ts", "*.mts"],
+  "exclude": ["node_modules"]
+}

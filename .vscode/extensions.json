@@ -1,0 +1,13 @@
+{
+  "recommendations": [
+    "ms-vscode-remote.remote-wsl",
+    "dbaeumer.vscode-eslint",
+    "esbenp.prettier-vscode",
+    "prisma.prisma",
+    "bradlc.vscode-tailwindcss",
+    "ms-azuretools.vscode-containers",
+    "editorconfig.editorconfig",
+    "ms-playwright.playwright",
+    "github.vscode-pull-request-github"
+  ]
+}

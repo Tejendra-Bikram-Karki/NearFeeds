@@ -1,0 +1,28 @@
+// NearFeeds database schema.
+// One PostgreSQL schema per module (see docs/DATABASE.md). Spatial columns,
+// GiST indexes, row-level security and triggers are added in hand-written
+// SQL inside migrations, because Prisma cannot express them.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+  schemas  = ["public", "ops"]
+}
+
+/// Platform-wide configuration flags and values (SRS 17.1, 23).
+/// Billing switches live here and default to off.
+model SystemSetting {
+  key         String   @id @db.VarChar(128)
+  value       Json
+  description String?
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@map("system_settings")
+  @@schema("ops")
+}

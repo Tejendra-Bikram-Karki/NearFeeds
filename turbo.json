@@ -1,0 +1,47 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "globalDependencies": [".env"],
+  "tasks": {
+    "db:generate": {
+      "cache": false
+    },
+    "build": {
+      "dependsOn": ["^build", "^db:generate"],
+      "outputs": ["dist/**", ".next/**", "!.next/cache/**"],
+      "env": ["NEXT_PUBLIC_*"]
+    },
+    "typecheck": {
+      "dependsOn": ["^build", "^db:generate"]
+    },
+    "lint": {
+      "dependsOn": ["^build", "^db:generate"]
+    },
+    "test": {
+      "dependsOn": ["^build", "^db:generate"]
+    },
+    "test:integration": {
+      "dependsOn": ["^build", "^db:generate"],
+      "cache": false
+    },
+    "dev": {
+      "dependsOn": ["^build", "^db:generate"],
+      "cache": false,
+      "persistent": true
+    }
+  },
+  "globalPassThroughEnv": [
+    "NODE_ENV",
+    "LOG_LEVEL",
+    "CI",
+    "DATABASE_URL",
+    "REDIS_URL",
+    "API_PORT",
+    "API_INTERNAL_URL",
+    "CORS_ORIGINS",
+    "SWAGGER_ENABLED",
+    "S3_*",
+    "SMTP_*",
+    "EMAIL_FROM",
+    "PLAYWRIGHT_CHANNEL"
+  ]
+}

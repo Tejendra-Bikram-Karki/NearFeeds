@@ -127,7 +127,8 @@ export class DocumentsService {
         const platform = await this.access.platformAccess(userId);
         if (platform.permissions.has(PLATFORM_PERMISSIONS.VERIFICATION_READ)) {
           allowed = true;
-          this.audit.recordQuietly(
+          // Awaited: an admin opening a private document must always leave a trace.
+          await this.audit.record(
             {
               action: AUDIT_ACTIONS.ADMIN_DOCUMENT_VIEWED,
               actorUserId: userId,

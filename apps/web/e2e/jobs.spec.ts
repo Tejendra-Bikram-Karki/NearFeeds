@@ -57,12 +57,22 @@ test('an employer posts a job and a visitor finds it near Kathmandu', async ({ p
   await page.getByRole('button', { name: 'Save draft' }).click();
 
   await expect(page.getByRole('heading', { name: title })).toBeVisible();
+  // The saved choices show in the edit form once its options have loaded.
+  await expect(page.getByLabel('Branch')).toHaveValue(/.+/);
+  await expect(page.getByLabel('Branch').locator('option:checked')).toHaveText('Basantapur office');
+  await expect(page.getByLabel('Category').locator('option:checked')).toHaveText(
+    'Accounting and finance',
+  );
   await page.getByRole('button', { name: 'Publish', exact: true }).click();
   await expect(page.getByText('Live', { exact: true })).toBeVisible();
 
   // A visitor who is not signed in searches around Kathmandu.
   const other = await browser.newContext();
   const visitor = await other.newPage();
+  const errors: string[] = [];
+  visitor.on('console', (m) => {
+    if (m.type() === 'error' && /worker/i.test(m.text())) errors.push(m.text());
+  });
   await visitor.goto('/jobs');
   await visitor.getByPlaceholder('Job title or keyword').fill(title);
   await visitor.getByRole('button', { name: 'Search', exact: true }).click();
@@ -70,5 +80,7 @@ test('an employer posts a job and a visitor finds it near Kathmandu', async ({ p
   await expect(visitor.getByRole('heading', { name: title })).toBeVisible();
   await expect(visitor.getByText('Tally')).toBeVisible();
   await expect(visitor.getByText('to see how well this job fits your profile.')).toBeVisible();
+  // MapLibre loads its worker from /vendor (bundlers move the module it sits next to).
+  expect(errors).toEqual([]);
   await other.close();
 });

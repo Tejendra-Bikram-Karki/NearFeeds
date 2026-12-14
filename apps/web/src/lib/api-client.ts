@@ -1,4 +1,4 @@
-import { CSRF_COOKIE, CSRF_HEADER, type ErrorCode } from '@nearfeeds/constants';
+import { CSRF_COOKIE, CSRF_HEADER, ERROR_CODES, type ErrorCode } from '@nearfeeds/constants';
 import { type FieldError, problemDetailsSchema } from '@nearfeeds/validation';
 
 /** An API error in the shape of its RFC 9457 problem details. */
@@ -28,26 +28,24 @@ export async function api<T = unknown>(
   init: { method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'; body?: unknown } = {},
 ): Promise<T> {
   const method = init.method ?? (init.body === undefined ? 'GET' : 'POST');
-  const headers: Record<string, string> = { accept: 'application/json' };
-  if (init.body !== undefined) headers['content-type'] = 'application/json';
-  if (method !== 'GET') {
+  if (method !== 'GET' && !readCookie(CSRF_COOKIE)) {
     // The API sets the CSRF cookie on first contact; fetch it if missing.
-    if (!readCookie(CSRF_COOKIE))
-      await fetch('/api/v1/health/live', { credentials: 'same-origin' });
-    const token = readCookie(CSRF_COOKIE);
-    if (token) headers[CSRF_HEADER] = token;
+    await fetch('/api/v1/health/live', { credentials: 'same-origin' }).catch(() => undefined);
   }
 
-  let res: Response;
-  try {
-    res = await fetch(`/api/v1${path}`, {
-      method,
-      headers,
-      credentials: 'same-origin',
-      ...(init.body !== undefined ? { body: JSON.stringify(init.body) } : {}),
-    });
-  } catch {
-    throw new ApiError(0, 'NETWORK_ERROR', 'Could not reach NearFeeds. Check your connection.');
+  let res = await send(path, method, init.body);
+  // On a first visit, parallel requests can each set a fresh CSRF cookie, so the token
+  // read before sending may already be replaced. Retry once with the current cookie.
+  if (res.status === 403 && method !== 'GET') {
+    const problem = problemDetailsSchema.safeParse(
+      await res
+        .clone()
+        .json()
+        .catch(() => null),
+    );
+    if (problem.success && problem.data.code === ERROR_CODES.CSRF_FAILED) {
+      res = await send(path, method, init.body);
+    }
   }
 
   if (res.status === 204 || res.status === 202) {
@@ -80,4 +78,23 @@ export interface CurrentUser {
   mfa: { enabled: boolean; recoveryCodesLeft: number };
   platformRoles: string[];
   platformPermissions: string[];
+}
+
+async function send(path: string, method: string, body: unknown): Promise<Response> {
+  const headers: Record<string, string> = { accept: 'application/json' };
+  if (body !== undefined) headers['content-type'] = 'application/json';
+  if (method !== 'GET') {
+    const token = readCookie(CSRF_COOKIE);
+    if (token) headers[CSRF_HEADER] = token;
+  }
+  try {
+    return await fetch(`/api/v1${path}`, {
+      method,
+      headers,
+      credentials: 'same-origin',
+      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+    });
+  } catch {
+    throw new ApiError(0, 'NETWORK_ERROR', 'Could not reach NearFeeds. Check your connection.');
+  }
 }

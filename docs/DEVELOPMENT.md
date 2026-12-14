@@ -57,7 +57,9 @@ outside production. Team invitation emails link to `WEB_PUBLIC_URL`.
 ## Maps and places
 
 The jobs map uses OpenStreetMap's public tiles unless `NEXT_PUBLIC_MAP_TILE_URL` is set.
-Those tiles are fine for local development but not for production traffic. Place search
+Those tiles are fine for local development but not for production traffic. `pnpm dev`,
+`build` and `start` copy MapLibre's web worker to `apps/web/public/vendor/` (ignored by
+git), because bundlers move the module it normally sits next to. Place search
 uses the localities that `pnpm db:seed` loads (Kathmandu Valley areas and major towns,
 with approximate centres). After pulling M4 run `pnpm install && pnpm db:deploy &&
 pnpm db:seed`. Making an organization Business Verified (from `/admin`) lets its jobs go

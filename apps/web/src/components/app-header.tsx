@@ -9,6 +9,7 @@ import { useEffect } from 'react';
 import { api, type CurrentUser } from '../lib/api-client';
 import { useApi } from '../lib/use-api';
 import { Logo } from './logo';
+import { MessagesBadge } from './messages-badge';
 import { NotificationBell } from './notifications';
 
 const NAV: { href: Route; label: string }[] = [
@@ -49,6 +50,7 @@ export function AppHeader() {
       <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-4 px-4 sm:px-6">
         <Logo />
         <div className="flex items-center gap-3">
+          {me.data ? <MessagesBadge /> : null}
           {me.data ? <NotificationBell /> : null}
           {me.data ? (
             <span className="hidden text-sm text-muted-foreground sm:inline">

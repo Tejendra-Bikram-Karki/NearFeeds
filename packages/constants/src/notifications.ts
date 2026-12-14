@@ -1,5 +1,6 @@
 /** What a notification is about. Stored as text so new types need no migration. */
 export const NOTIFICATION_TYPES = {
+  MESSAGE_REQUEST: 'message.request',
   APPLICATION_RECEIVED: 'application.received',
   APPLICATION_STATUS: 'application.status',
   APPLICATION_ASSIGNED: 'application.assigned',

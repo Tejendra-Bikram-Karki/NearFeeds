@@ -469,3 +469,35 @@ export interface FeedComment {
   author: { id: string; name: string; headline: string | null };
   canDelete: boolean;
 }
+
+/** A person as shown in messages. */
+export interface ChatPerson {
+  id: string;
+  name: string;
+  headline: string | null;
+  active: boolean;
+}
+
+export interface ConversationSummary {
+  id: string;
+  person: ChatPerson;
+  lastMessage: { body: string; mine: boolean } | null;
+  lastMessageAt: string;
+  unread: number;
+}
+
+export interface ChatMessage {
+  id: string;
+  body: string;
+  createdAt: string;
+  mine: boolean;
+}
+
+export interface ChatMeta {
+  person: ChatPerson;
+  otherReadAt: string | null;
+  isRequest: boolean;
+  blockedByMe: boolean;
+  canSend: boolean;
+  hasOlder: boolean;
+}

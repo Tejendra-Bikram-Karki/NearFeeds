@@ -7,3 +7,4 @@ export * from './talent';
 export * from './jobs';
 export * from './applications';
 export * from './feed';
+export * from './messages';

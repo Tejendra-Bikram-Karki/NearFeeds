@@ -13,6 +13,7 @@ export default function robots(): MetadataRoute.Robots {
           '/api/',
           '/dashboard',
           '/feed',
+          '/messages',
           '/profile',
           '/applications',
           '/notifications',

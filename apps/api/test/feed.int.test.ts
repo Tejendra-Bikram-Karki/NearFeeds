@@ -5,6 +5,7 @@ import {
   createHarness,
   expectStatus,
   type Harness,
+  platformAdmin,
   signUpAndLogin,
 } from './support/harness';
 
@@ -182,5 +183,82 @@ describe('nearby feed', () => {
     });
     const none = await reader.client.get(`/feed?authorId=${author.userId}`).then(expectStatus(200));
     expect(none.body.data).toHaveLength(0);
+  });
+
+  it('lets moderators review reported posts, remove them with a reason, or keep them', async () => {
+    const author = await signUpAndLogin(h, 'feed-reported');
+    const a = await signUpAndLogin(h, 'feed-reporter-a');
+    const b = await signUpAndLogin(h, 'feed-reporter-b');
+    const bad = await author.client
+      .post('/feed/posts', {
+        kind: 'hiring',
+        body: 'Pay a fee to get a job abroad!',
+        localityId: thamel,
+      })
+      .then(expectStatus(201));
+    const fine = await author.client
+      .post('/feed/posts', {
+        kind: 'update',
+        body: 'Our shop is open on Saturday.',
+        localityId: thamel,
+      })
+      .then(expectStatus(201));
+    for (const r of [a, b]) {
+      await r.client
+        .post(`/feed/posts/${bad.body.data.id}/report`, { reason: 'Scam or fake job' })
+        .then(expectStatus(204));
+    }
+    await a.client
+      .post(`/feed/posts/${fine.body.data.id}/report`, { reason: 'Other' })
+      .then(expectStatus(204));
+
+    // Ordinary members cannot see the queue.
+    expect((await a.client.get('/admin/feed/reports')).status).toBe(403);
+
+    const mod = await platformAdmin(h, 'content_moderator');
+    const overview = await mod.client.get('/admin/overview').then(expectStatus(200));
+    expect(overview.body.data.posts.reported).toBeGreaterThanOrEqual(2);
+    const queue = await mod.client.get('/admin/feed/reports').then(expectStatus(200));
+    const item = queue.body.data.find((p: { id: string }) => p.id === bad.body.data.id);
+    expect(item).toMatchObject({ reportCount: 2, area: 'Thamel, Kathmandu', status: 'published' });
+
+    expect(
+      (
+        await mod.client.post(`/admin/feed/posts/${bad.body.data.id}/decision`, {
+          action: 'remove',
+        })
+      ).status,
+    ).toBe(422);
+    await mod.client
+      .post(`/admin/feed/posts/${bad.body.data.id}/decision`, {
+        action: 'remove',
+        reason: 'Asking for money to get a job is not allowed.',
+      })
+      .then(expectStatus(204));
+    await mod.client
+      .post(`/admin/feed/posts/${fine.body.data.id}/decision`, { action: 'keep' })
+      .then(expectStatus(204));
+
+    expect((await a.client.get(`/feed/posts/${bad.body.data.id}`)).status).toBe(404);
+    expect((await a.client.get(`/feed/posts/${fine.body.data.id}`)).status).toBe(200);
+    const note = await h.prisma.notification.findFirstOrThrow({
+      where: { userId: author.userId, type: 'post.removed' },
+    });
+    expect(note).toMatchObject({ emailStatus: 'pending' });
+    expect(note.body).toContain('Asking for money');
+
+    const open = await mod.client.get('/admin/feed/reports').then(expectStatus(200));
+    expect(open.body.data.map((p: { id: string }) => p.id)).not.toContain(bad.body.data.id);
+    const resolved = await mod.client
+      .get('/admin/feed/reports?status=resolved')
+      .then(expectStatus(200));
+    expect(resolved.body.data.find((p: { id: string }) => p.id === bad.body.data.id)).toMatchObject(
+      { status: 'removed', removedReason: 'Asking for money to get a job is not allowed.' },
+    );
+    expect(
+      await h.prisma.auditLog.count({
+        where: { targetId: bad.body.data.id, action: 'post.removed' },
+      }),
+    ).toBe(1);
   });
 });

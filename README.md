@@ -34,6 +34,7 @@ pnpm dev              # web, API and worker with hot reload
 | http://localhost:4000/docs                | Swagger UI                              |
 | http://localhost:8025                     | Mailpit (all outgoing email)            |
 | http://localhost:3000/register            | Create an account (codes go to Mailpit) |
+| http://localhost:3000/dashboard           | Home after login: profile and employer  |
 
 Phone codes are printed in the API log in development (`SMS_PROVIDER=log`). To make
 yourself the first Super Admin, register and confirm your account, then run

@@ -22,7 +22,7 @@ export function applyApiError<T extends FieldValues>(
 }
 
 /** Only same-site relative paths are allowed as post-login destinations. */
-export function safeNext(next: string | null | undefined, fallback = '/account/security'): string {
+export function safeNext(next: string | null | undefined, fallback = '/dashboard'): string {
   if (!next || !next.startsWith('/') || next.startsWith('//') || next.startsWith('/\\')) {
     return fallback;
   }

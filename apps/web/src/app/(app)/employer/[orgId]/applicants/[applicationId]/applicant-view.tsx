@@ -1,62 +1,38 @@
 'use client';
 
-import {
-  EMPLOYER_APPLICATION_STATUS_LABELS,
-  LABELS,
-  ORGANIZATION_PERMISSIONS as O,
-} from '@nearfeeds/constants';
+import { LABELS } from '@nearfeeds/constants';
 import { Alert, Button, Card } from '@nearfeeds/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
-import { ApplicationStatusBadge } from '../../../../../../components/application-status';
+import { useCallback, useEffect, useState } from 'react';
+import {
+  ApplicationStatusBadge,
+  PipelineTracker,
+  furthestStep,
+} from '../../../../../../components/application-status';
 import { ApiError, api } from '../../../../../../lib/api-client';
 import {
+  type Assignee,
   type OrgApplicationDetail,
   experienceLabel,
   formatSalary,
+  initials,
 } from '../../../../../../lib/types';
+import { useApi } from '../../../../../../lib/use-api';
 import { useOrg } from '../../org-shell';
-
-type Move = 'reviewing' | 'shortlisted' | 'rejected' | 'hired';
-
-const ACTIONS: { status: Move; label: string; primary?: boolean }[] = [
-  { status: 'shortlisted', label: 'Shortlist', primary: true },
-  { status: 'hired', label: 'Mark as hired' },
-  { status: 'reviewing', label: 'Back to reviewing' },
-  { status: 'rejected', label: 'Not selected' },
-];
+import { Activity } from './activity';
+import { type Act, InterviewCard, OwnerCard, StageCard } from './pipeline-cards';
 
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB');
 const month = (iso: string) =>
   new Date(iso).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' });
 
-function eventText(e: OrgApplicationDetail['events'][number]): string {
-  const to = e.toStatus
-    ? EMPLOYER_APPLICATION_STATUS_LABELS[
-        e.toStatus as keyof typeof EMPLOYER_APPLICATION_STATUS_LABELS
-      ]
-    : '';
-  switch (e.type) {
-    case 'submitted':
-      return 'Applied';
-    case 'resubmitted':
-      return 'Applied again';
-    case 'withdrawn':
-      return 'Withdrew the application';
-    case 'viewed':
-      return `Opened by ${e.actorName ?? 'your team'}`;
-    default:
-      return `${e.actorName ?? 'Your team'} moved it to ${to}`;
-  }
-}
-
 /** One applicant: what they sent, how to reach them, and the next step. */
 export function ApplicantView({ applicationId }: { applicationId: string }) {
-  const { org, can, readOnly } = useOrg();
+  const { org, readOnly } = useOrg();
   const [app, setApp] = useState<OrgApplicationDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const people = useApi<Assignee[]>(`/orgs/${org.id}/applications/assignees`);
 
   useEffect(() => {
     api<{ data: OrgApplicationDetail }>(`/orgs/${org.id}/applications/${applicationId}`).then(
@@ -65,21 +41,24 @@ export function ApplicantView({ applicationId }: { applicationId: string }) {
     );
   }, [org.id, applicationId]);
 
-  const move = async (status: Move) => {
-    setBusy(true);
-    setError(null);
-    try {
-      const res = await api<{ data: OrgApplicationDetail }>(
-        `/orgs/${org.id}/applications/${applicationId}/move`,
-        { body: { status } },
-      );
-      setApp(res.data);
-    } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Could not save.');
-    } finally {
-      setBusy(false);
-    }
-  };
+  const act: Act = useCallback(
+    async (path, body) => {
+      try {
+        const res = await api<{ data: OrgApplicationDetail }>(
+          `/orgs/${org.id}/applications/${applicationId}/${path}`,
+          { body },
+        );
+        setApp(res.data);
+        return null;
+      } catch (e) {
+        if (e instanceof ApiError) {
+          return e.fieldErrors.length ? e.fieldErrors.map((f) => f.message).join(' ') : e.message;
+        }
+        return 'Could not save. Please try again.';
+      }
+    },
+    [org.id, applicationId],
+  );
 
   const openResume = async () => {
     try {
@@ -101,7 +80,7 @@ export function ApplicantView({ applicationId }: { applicationId: string }) {
   }
   const p = app.profile;
   const withdrawn = app.status === 'withdrawn';
-  const canMove = can(O.APPLICATIONS_MANAGE) && !readOnly && !withdrawn;
+  const editable = !readOnly && !withdrawn;
   const salary = formatSalary(p.expectedSalaryMin ?? null, p.expectedSalaryMax ?? null);
 
   return (
@@ -118,14 +97,22 @@ export function ApplicantView({ applicationId }: { applicationId: string }) {
         <div className="space-y-5">
           <Card>
             <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <h2 className="text-xl font-semibold">{p.fullName ?? 'Candidate'}</h2>
-                <p className="text-sm">{p.headline}</p>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  {[p.area, experienceLabel(p.totalExperienceMonths ?? 0)]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </p>
+              <div className="flex items-start gap-4">
+                <span
+                  aria-hidden
+                  className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-primary-hover text-lg font-semibold text-primary-foreground shadow-sm"
+                >
+                  {initials(p.fullName ?? 'Candidate')}
+                </span>
+                <div>
+                  <h2 className="text-xl font-semibold">{p.fullName ?? 'Candidate'}</h2>
+                  <p className="text-sm">{p.headline}</p>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    {[p.area, experienceLabel(p.totalExperienceMonths ?? 0)]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </p>
+                </div>
               </div>
               <div className="text-right">
                 <ApplicationStatusBadge status={app.status} employer />
@@ -136,6 +123,9 @@ export function ApplicantView({ applicationId }: { applicationId: string }) {
                   <p className="text-xs text-muted-foreground">match for this job</p>
                 ) : null}
               </div>
+            </div>
+            <div className="mt-5">
+              <PipelineTracker status={app.status} reached={furthestStep(app.events)} employer />
             </div>
             {app.coverNote ? (
               <div className="mt-4 rounded-lg bg-muted p-4">
@@ -198,35 +188,25 @@ export function ApplicantView({ applicationId }: { applicationId: string }) {
               ) : null}
             </Card>
           ) : null}
+          <Activity app={app} act={act} />
         </div>
 
         <aside className="space-y-5">
-          <Card title="Next step">
-            {withdrawn ? (
-              <p className="text-sm text-muted-foreground">
-                The candidate withdrew this application on {day(app.withdrawnAt!)}. Their contact
-                details and resume are no longer shared.
-              </p>
-            ) : canMove ? (
-              <div className="flex flex-col gap-2">
-                {ACTIONS.filter((a) => a.status !== app.status).map((a) => (
-                  <Button
-                    key={a.status}
-                    variant={a.primary ? 'primary' : 'outline'}
-                    disabled={busy}
-                    onClick={() => void move(a.status)}
-                  >
-                    {a.label}
-                  </Button>
-                ))}
-                <p className="text-xs text-muted-foreground">The candidate sees the new status.</p>
-              </div>
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                You can view this application but not change its status.
-              </p>
-            )}
-          </Card>
+          {withdrawn ? (
+            <Alert tone="info">
+              The candidate withdrew this application on {day(app.withdrawnAt!)}. Their contact
+              details and resume are no longer shared.
+            </Alert>
+          ) : null}
+          {editable && app.can.move ? <StageCard app={app} act={act} /> : null}
+          {editable ? <OwnerCard app={app} people={people.data} act={act} /> : null}
+          {editable || app.interviews.length ? (
+            <InterviewCard
+              app={editable ? app : { ...app, can: { ...app.can, schedule: false } }}
+              people={people.data}
+              act={act}
+            />
+          ) : null}
 
           {p.contact ? (
             <Card title="Contact">
@@ -282,21 +262,11 @@ export function ApplicantView({ applicationId }: { applicationId: string }) {
             </dl>
           </Card>
 
-          <Card title="History">
-            <ol className="space-y-2 text-sm">
-              {app.events.map((e, i) => (
-                <li key={i} className="flex justify-between gap-2">
-                  <span>{eventText(e)}</span>
-                  <span className="shrink-0 text-muted-foreground">{day(e.createdAt)}</span>
-                </li>
-              ))}
-            </ol>
-            {p.snapshotAt ? (
-              <p className="mt-3 text-xs text-muted-foreground">
-                Profile as it was on {day(p.snapshotAt)}.
-              </p>
-            ) : null}
-          </Card>
+          {p.snapshotAt ? (
+            <p className="text-xs text-muted-foreground">
+              Profile as it was on {day(p.snapshotAt)}.
+            </p>
+          ) : null}
         </aside>
       </div>
     </div>

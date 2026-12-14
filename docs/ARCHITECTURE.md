@@ -144,13 +144,33 @@ API and worker communicate through the database outbox (from M2) and Redis queue
   that is not withdrawn cannot be deleted.
 - **History:** `recruit.application_events` is append-only (a trigger refuses UPDATE and
   direct DELETE; foreign-key cascades still work). Submitting and withdrawing are audited.
-- **Sprint 2 (this):** employers see applicants per job with stage counts, open an
+- **Sprint 2:** employers see applicants per job with stage counts, open an
   application (the frozen profile, contact details, resume link, history) and move it to
   reviewing, shortlisted, not selected or hired; the candidate sees the new status.
-  Opening a new application moves it to reviewing. Views and moves are audited. After a
+  Opening a new application moves it to reviewing (now called screening). Views and moves are audited. After a
   candidate withdraws, contact details, note and resume are hidden from the employer.
-- **Next sprints:** notifications by email, screening questions and saved jobs, then
-  candidate invitations.
+- **Sprint 3 (this): hiring pipeline.** Stages are New, Screening, Shortlisted,
+  Interview scheduled, Interviewed, On hold, Hired, Declined (the candidate turned it
+  down), Rejected (the team did not select them) and Withdrawn. A step tracker shows the
+  main path; on hold, declined, rejected and withdrawn branch off it.
+  - **Hand-offs:** an application can be assigned to one teammate whose role can manage
+    applications or write interview feedback. Managers assign anyone; the assignee can
+    hand it on. Members without `applications.read` (interviewers) see only what is
+    assigned to them or that they interview for. Contact details need
+    `candidates.profile.view` and the resume `candidates.resume.view`, so viewers see
+    counts but not candidates.
+  - **Interviews** (`recruit.interviews`): one upcoming interview per application (partial
+    unique index), with time, length, mode, place or link, interviewer and a message to
+    the candidate. Scheduling moves the application to Interview scheduled and hands it to
+    the interviewer. Completing records a recommendation and feedback (visible to
+    `interviews.feedback.read` and the interviewer), moves it to Interviewed and hands it
+    back to whoever scheduled it. Cancelling returns it to Shortlisted. Rejecting,
+    hiring or a withdrawal cancels any upcoming interview.
+  - **Activity:** `application_events` gains a private `note` and `metadata`. Candidates
+    see only status changes and interviews, never notes or hand-offs, and see On hold as
+    "Being reviewed".
+- **Next sprints:** status notifications by email and in the app, then screening
+  questions and saved jobs, then candidate invitations.
 
 ## Milestones
 

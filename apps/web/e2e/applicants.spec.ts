@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import { apiSignUp, publishJob, verifiedEmployer } from './support/helpers';
 
-test('an employer opens an applicant, sees their contact details and shortlists them', async ({
+test('an employer screens, shortlists, interviews and hires an applicant', async ({
   page,
   browser,
 }) => {
@@ -34,12 +34,27 @@ test('an employer opens an applicant, sees their contact details and shortlists 
   await expect(page.getByRole('heading', { name: 'E2E applicants-seeker' })).toBeVisible();
   await expect(page.getByText('I live nearby.')).toBeVisible();
   await expect(page.getByRole('link', { name: seeker.email })).toBeVisible();
-  await expect(page.getByText('Reviewing', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Shortlist' }).click();
-  await expect(page.getByText('Shortlisted', { exact: true })).toBeVisible();
-  await expect(page.getByText(/moved it to Shortlisted/)).toBeVisible();
+  const step = (p: typeof page) =>
+    p.getByRole('list', { name: 'Application progress' }).locator('[aria-current="step"]');
+  await expect(step(page)).toHaveText('Screening');
 
-  // The candidate sees it in My applications.
+  // Shortlist with a note for the team.
+  await page.getByRole('button', { name: 'Shortlist' }).click();
+  await page.getByLabel('Note for your team (optional)').fill('Strong retail background.');
+  await page.getByRole('button', { name: 'Confirm: Shortlisted' }).click();
+  await expect(step(page)).toHaveText('Shortlisted');
+  await expect(page.getByText(/moved it from Screening to Shortlisted/)).toBeVisible();
+  await expect(page.getByText('Strong retail background.')).toBeVisible();
+
+  // Schedule an interview; the owner runs it.
+  await page.getByRole('button', { name: 'Schedule an interview' }).click();
+  await page.getByLabel('Address').fill('Head office, New Road');
+  await page.getByLabel('Message to the candidate (optional)').fill('Bring your CV.');
+  await page.getByRole('button', { name: 'Schedule interview' }).click();
+  await expect(step(page)).toHaveText('Interview');
+  await expect(page.getByText('Upcoming')).toBeVisible();
+
+  // The candidate sees the interview in My applications.
   const theirs = await browser.newContext();
   const candidate = await theirs.newPage();
   await candidate.goto('/login');
@@ -48,6 +63,21 @@ test('an employer opens an applicant, sees their contact details and shortlists 
   await candidate.getByRole('button', { name: 'Log in' }).click();
   await expect(candidate.getByRole('heading', { name: /^Namaste/ })).toBeVisible();
   await candidate.goto('/applications');
-  await expect(candidate.getByText('Shortlisted', { exact: true })).toBeVisible();
+  await expect(candidate.getByText(/^Interview on /)).toBeVisible();
+  await expect(candidate.getByText('Head office, New Road')).toBeVisible();
+  await expect(candidate.getByText('Strong retail background.')).toHaveCount(0);
+
+  // Feedback, then hire.
+  await page.getByRole('button', { name: 'Record feedback' }).click();
+  await page.getByRole('radio', { name: 'Strong yes' }).click();
+  await page.getByLabel('Feedback').fill('Great with customers.');
+  await page.getByRole('button', { name: 'Save feedback' }).click();
+  await expect(step(page)).toHaveText('Interviewed');
+  await page.getByRole('button', { name: 'Mark as hired' }).click();
+  await page.getByRole('button', { name: 'Confirm: Hired' }).click();
+  await expect(page.getByText(/moved it from Interviewed to Hired/)).toBeVisible();
+
+  await candidate.reload();
+  await expect(candidate.getByText('Hired', { exact: true }).first()).toBeVisible();
   await theirs.close();
 });

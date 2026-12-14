@@ -93,5 +93,9 @@ export const AUDIT_ACTIONS = {
   APPLICATION_WITHDRAWN: 'application.withdrawn',
   APPLICATION_MOVED: 'application.moved',
   ORG_APPLICATION_VIEWED: 'org.application_viewed',
+  APPLICATION_ASSIGNED: 'application.assigned',
+  APPLICATION_NOTE_ADDED: 'application.note_added',
+  INTERVIEW_SCHEDULED: 'interview.scheduled',
+  INTERVIEW_UPDATED: 'interview.updated',
 } as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[keyof typeof AUDIT_ACTIONS];

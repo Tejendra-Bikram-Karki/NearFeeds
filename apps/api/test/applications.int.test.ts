@@ -215,7 +215,7 @@ describe('applying to jobs', () => {
       .get(`/orgs/${employer.orgId}/applications/${id}`)
       .then(expectStatus(200));
     expect(opened.body.data).toMatchObject({
-      status: 'reviewing',
+      status: 'screening',
       coverNote: 'Ready to start.',
       profile: { contact: { email: seeker.email } },
       resume: { fileName: 'cv.pdf' },

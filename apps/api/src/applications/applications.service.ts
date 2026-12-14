@@ -25,6 +25,17 @@ const MINE_SELECT = {
   withdrawnAt: true,
   updatedAt: true,
   resume: { select: { fileName: true } },
+  interviews: {
+    where: { status: 'scheduled' },
+    select: {
+      scheduledAt: true,
+      durationMinutes: true,
+      mode: true,
+      location: true,
+      messageToCandidate: true,
+    },
+    take: 1,
+  },
   listing: {
     select: {
       id: true,
@@ -40,11 +51,23 @@ const MINE_SELECT = {
   },
 } as const satisfies Prisma.ApplicationSelect;
 
+/** History entries the candidate sees: status changes, never team notes or hand-offs. */
+const CANDIDATE_EVENT_TYPES = [
+  'submitted',
+  'resubmitted',
+  'withdrawn',
+  'viewed',
+  'moved',
+  'interview_scheduled',
+  'interview_completed',
+  'interview_cancelled',
+] as const;
+
 type MineRow = Prisma.ApplicationGetPayload<{ select: typeof MINE_SELECT }>;
 
 /** The candidate's view of one of their applications. */
 function shapeMine(row: MineRow) {
-  const { listing, resume, ...rest } = row;
+  const { listing, resume, interviews, ...rest } = row;
   const area = listing.branch?.location
     ? [listing.branch.location.municipality, listing.branch.location.district]
         .filter(Boolean)
@@ -52,7 +75,10 @@ function shapeMine(row: MineRow) {
     : null;
   return {
     ...rest,
+    // "On hold" is an internal stage: the candidate sees it as still being reviewed.
+    status: row.status === 'on_hold' ? ('screening' as const) : row.status,
     resumeFileName: resume?.fileName ?? null,
+    nextInterview: interviews[0] ?? null,
     canWithdraw: !APPLICATION_FINAL_STATUSES.includes(row.status as ApplicationStatus),
     job: {
       id: listing.id,
@@ -200,6 +226,7 @@ export class ApplicationsService {
       select: {
         ...MINE_SELECT,
         events: {
+          where: { type: { in: [...CANDIDATE_EVENT_TYPES] } },
           select: { type: true, toStatus: true, createdAt: true },
           orderBy: { createdAt: 'asc' },
         },
@@ -207,7 +234,11 @@ export class ApplicationsService {
     });
     if (!row) throw notFound('Application not found.');
     const { events, ...rest } = row;
-    return { ...shapeMine(rest), events };
+    return {
+      ...shapeMine(rest),
+      // Team notes, hand-offs and internal stages stay inside the employer's team.
+      events: events.filter((e) => e.toStatus !== 'on_hold' && (e.toStatus || e.type !== 'moved')),
+    };
   }
 
   /** My application for a job, or null (for the job page). */
@@ -234,6 +265,10 @@ export class ApplicationsService {
         data: { status: 'withdrawn', withdrawnAt: new Date() },
       });
       if (updated.count !== 1) throw conflict('The application changed. Reload and try again.');
+      await tx.interview.updateMany({
+        where: { applicationId: id, status: 'scheduled' },
+        data: { status: 'cancelled', cancelledAt: new Date() },
+      });
       await tx.applicationEvent.create({
         data: {
           organizationId: app.organizationId,

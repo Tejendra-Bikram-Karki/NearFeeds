@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { Logo } from '../../components/logo';
 
@@ -6,6 +7,9 @@ const POINTS = [
   ['📈', 'Every application tracked, from screening to interview to offer'],
   ['🔒', 'Your exact location and contact details stay private'],
 ] as const;
+
+/** Signed-in and sign-in pages stay out of search results. */
+export const metadata: Metadata = { robots: { index: false, follow: false } };
 
 /** Sign-in pages: the form, with a brand panel beside it on wide screens. */
 export default function AuthLayout({ children }: { children: ReactNode }) {

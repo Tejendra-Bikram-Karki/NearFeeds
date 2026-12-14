@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { AppHeader } from '../../components/app-header';
 
@@ -9,3 +10,6 @@ export default function AppLayout({ children }: { children: ReactNode }) {
     </div>
   );
 }
+
+/** Signed-in and sign-in pages stay out of search results. */
+export const metadata: Metadata = { robots: { index: false, follow: false } };

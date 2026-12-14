@@ -5,6 +5,7 @@ import { notFound } from 'next/navigation';
 import { cache } from 'react';
 import { JobCardView } from '@/components/job-card';
 import { SiteHeader } from '@/components/site-header';
+import { jsonLdString, siteUrl, summary } from '@/lib/seo';
 import type { JobCard } from '@/lib/types';
 import { VerificationBadge } from '@/components/verification-badge';
 
@@ -60,10 +61,17 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const org = await load((await params).slug);
-  if (!org) return { title: 'Company not found' };
+  if (!org) return { title: 'Company not found', robots: { index: false } };
+  const title = `${org.name}: jobs and company profile`;
+  const description = org.description
+    ? summary(org.description)
+    : `See open jobs at ${org.name} and where they hire, on NearFeeds.`;
+  const url = `/companies/${org.slug}`;
   return {
-    title: org.name,
-    description: org.description?.slice(0, 160) ?? `${org.name} on NearFeeds`,
+    title,
+    description,
+    alternates: { canonical: url },
+    openGraph: { type: 'website', url, title, description },
   };
 }
 
@@ -72,6 +80,26 @@ export default async function CompanyPage({ params }: { params: Promise<{ slug: 
   const org = await load(slug);
   if (!org) notFound();
   const jobs = await loadJobs(slug);
+
+  const base = siteUrl();
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'Organization',
+    name: org.name,
+    url: `${base}/companies/${org.slug}`,
+    ...(org.description ? { description: org.description } : {}),
+    ...(org.website ? { sameAs: [org.website] } : {}),
+    ...(org.foundedYear ? { foundingDate: String(org.foundedYear) } : {}),
+    address: org.branches
+      .filter((b) => b.location.municipality || b.location.district)
+      .slice(0, 10)
+      .map((b) => ({
+        '@type': 'PostalAddress',
+        ...(b.location.municipality ? { addressLocality: b.location.municipality } : {}),
+        ...(b.location.district ? { addressRegion: b.location.district } : {}),
+        addressCountry: 'NP',
+      })),
+  };
 
   const facts = [
     LABELS.organizationType[org.type],
@@ -83,6 +111,10 @@ export default async function CompanyPage({ params }: { params: Promise<{ slug: 
   return (
     <div className="flex min-h-dvh flex-col">
       <SiteHeader />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: jsonLdString(jsonLd) }}
+      />
       <main className="mx-auto w-full max-w-5xl flex-1 space-y-8 px-4 py-10 sm:px-6">
         <div>
           <div className="flex flex-wrap items-center gap-3">

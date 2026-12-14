@@ -61,6 +61,15 @@ export function JobsPanel() {
                     ? ` · closes ${new Date(job.expiresAt).toLocaleDateString('en-GB')}`
                     : ''}
                 </p>
+                {job.displayStatus === 'pending_approval' ? (
+                  <p className="mt-1 text-warning">
+                    Not shown in search yet. NearFeeds checks it first, usually within a working
+                    day.
+                  </p>
+                ) : null}
+                {job.displayStatus === 'rejected' && job.moderationReason ? (
+                  <p className="mt-1 text-danger">Not approved: {job.moderationReason}</p>
+                ) : null}
               </div>
               <JobStatus status={job.displayStatus} />
             </li>

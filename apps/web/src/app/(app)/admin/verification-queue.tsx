@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { api } from '../../../lib/api-client';
 import { openDocument } from '../../../lib/upload';
 import { useApi } from '../../../lib/use-api';
+import { useAdminOverview } from './admin-shell';
 
 interface QueueItem {
   id: string;
@@ -22,8 +23,9 @@ interface QueueItem {
   };
 }
 
-export function AdminQueue() {
+export function VerificationQueue() {
   const queue = useApi<QueueItem[]>('/admin/verification-requests?limit=50');
+  const overview = useAdminOverview();
   const [message, setMessage] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
 
   if (queue.error) {
@@ -47,8 +49,7 @@ export function AdminQueue() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-2xl font-semibold tracking-tight">Employer verification</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           Check the registration certificate and PAN/VAT document against the details the
           organization entered. Every document you open is recorded in the audit log.
         </p>
@@ -66,6 +67,7 @@ export function AdminQueue() {
           onDecided={(text) => {
             setMessage({ tone: 'success', text });
             queue.reload();
+            overview.reload();
           }}
           onError={(text) => setMessage({ tone: 'danger', text })}
         />

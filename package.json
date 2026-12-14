@@ -24,7 +24,8 @@
     "db:reset": "pnpm --filter @nearfeeds/database db:reset",
     "services:up": "docker compose up -d --wait",
     "services:down": "docker compose down",
-    "prepare": "husky"
+    "prepare": "husky",
+    "admin:grant": "pnpm --filter @nearfeeds/database admin:grant"
   },
   "devDependencies": {
     "@commitlint/cli": "21.3.0",

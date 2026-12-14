@@ -133,7 +133,7 @@ export function areaName(location: LocationSummary | null): string {
   if (!location) return 'Not set';
   return (
     [location.addressLine, location.municipality, location.district].filter(Boolean).join(', ') ||
-    'Location set'
+    'Pinned on the map'
   );
 }
 

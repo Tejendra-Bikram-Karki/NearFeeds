@@ -40,8 +40,10 @@ pnpm dev              # web, API and worker with hot reload
 
 Phone codes are printed in the API log in development (`SMS_PROVIDER=log`). To make
 yourself the first Super Admin, register and confirm your account, then run
-`SEED_SUPER_ADMIN_EMAIL=you@example.com pnpm db:seed` and turn on two-factor sign-in
-at `/account/security` (platform roles need it).
+`pnpm admin:grant you@example.com`, turn on two-factor sign-in at `/account/security`
+(platform roles need it), then log in again. The **Admin** link in the menu opens the
+admin dashboard, where jobs from unverified employers are approved before they show in
+search.
 
 ## Repository layout
 

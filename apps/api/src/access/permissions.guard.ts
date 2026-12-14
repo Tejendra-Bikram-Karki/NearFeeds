@@ -18,6 +18,12 @@ export const RequirePermissions = (
   ...permissions: PlatformPermission[]
 ): MethodDecorator & ClassDecorator => SetMetadata(REQUIRED_PERMISSIONS, permissions);
 
+const REQUIRES_PLATFORM_ROLE = 'nf:requiresPlatformRole';
+
+/** The route needs any platform role (what it returns depends on the permissions held). */
+export const RequirePlatformRole = (): MethodDecorator & ClassDecorator =>
+  SetMetadata(REQUIRES_PLATFORM_ROLE, true);
+
 export type AccessRequest = AuthedRequest & { platformAccess?: PlatformAccess };
 
 /**
@@ -37,7 +43,11 @@ export class PermissionsGuard implements CanActivate {
       REQUIRED_PERMISSIONS,
       [context.getHandler(), context.getClass()],
     );
-    if (!required?.length) return true;
+    const anyRole = this.reflector.getAllAndOverride<boolean | undefined>(REQUIRES_PLATFORM_ROLE, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+    if (!required?.length && !anyRole) return true;
 
     const req = context.switchToHttp().getRequest<AccessRequest>();
     const auth = req.auth;
@@ -51,7 +61,10 @@ export class PermissionsGuard implements CanActivate {
 
     const access = await this.access.platformAccess(auth.user.id);
     req.platformAccess = access;
-    if (!required.every((p) => access.permissions.has(p))) {
+    const allowed = required?.length
+      ? required.every((p) => access.permissions.has(p))
+      : access.roles.length > 0;
+    if (!allowed) {
       throw new ProblemException(
         HttpStatus.FORBIDDEN,
         ERROR_CODES.FORBIDDEN,

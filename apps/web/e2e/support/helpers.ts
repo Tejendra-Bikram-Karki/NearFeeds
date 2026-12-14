@@ -152,7 +152,7 @@ export async function userIdFor(email: string): Promise<string> {
 }
 
 /** An organization with a head office at Basantapur, marked verified so jobs go live at once. */
-export async function verifiedEmployer(label = 'jobs-owner') {
+export async function verifiedEmployer(label = 'jobs-owner', verified = true) {
   const owner = await apiSignUp(label);
   const org = await owner.session.post('/orgs', {
     name: `Valley Accounts ${randomUUID().slice(0, 6)}`,
@@ -167,6 +167,7 @@ export async function verifiedEmployer(label = 'jobs-owner') {
   expect(branch.status()).toBe(201);
   const branchId = ((await branch.json()) as { data: { id: string } }).data.id;
 
+  if (!verified) return { ...owner, orgId, branchId };
   const prisma = createPrismaClient({ connectionString: process.env['DATABASE_URL']! });
   try {
     await prisma.organization.update({
@@ -201,5 +202,6 @@ export async function publishJob(
     action: 'publish',
   });
   expect(published.status()).toBe(200);
+  // Unverified employers' jobs wait for approval; publishJob returns either way.
   return id;
 }

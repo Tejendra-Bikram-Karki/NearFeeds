@@ -69,8 +69,10 @@ live without review.
 
 - Email codes land in Mailpit at http://localhost:8025.
 - Phone codes appear in the API log as `SMS (log provider, not delivered)`.
-- First Super Admin: register and confirm, then
-  `SEED_SUPER_ADMIN_EMAIL=you@example.com pnpm db:seed`, then turn on two-factor sign-in
-  at http://localhost:3000/account/security. Admin API routes are under `/api/v1/admin`
-  (Swagger at http://localhost:4000/docs). The employer verification and job review queues are at
-  http://localhost:3000/admin; the other admin screens arrive in M7.
+- First Super Admin: register and confirm the account, then run
+  `pnpm admin:grant you@example.com` (works in PowerShell, cmd and bash). Turn on two-factor
+  sign-in at http://localhost:3000/account/security, log out and in again, and an **Admin**
+  link appears in the menu. The admin dashboard (http://localhost:3000/admin) has job reviews,
+  employer verification, organizations and users. Jobs from employers without the Business
+  Verified badge stay out of search until approved there.
+- Admin API routes are under `/api/v1/admin` (Swagger at http://localhost:4000/docs).

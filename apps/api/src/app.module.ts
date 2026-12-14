@@ -6,6 +6,7 @@ import type { ApiEnv } from './config/env';
 import { AuditModule } from './audit/audit.module';
 import { HealthModule } from './health/health.module';
 import { IdentityModule } from './identity/identity.module';
+import { JobsModule } from './jobs/jobs.module';
 import { OrganizationsModule } from './organizations/organizations.module';
 import { DatabaseModule } from './infrastructure/database.module';
 import { MessagingModule } from './infrastructure/messaging/messaging.module';
@@ -49,6 +50,7 @@ import { RedisModule } from './infrastructure/redis.module';
     HealthModule,
     IdentityModule,
     OrganizationsModule,
+    JobsModule,
   ],
 })
 export class AppModule {}

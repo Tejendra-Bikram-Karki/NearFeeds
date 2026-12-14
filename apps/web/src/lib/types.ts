@@ -54,6 +54,7 @@ export interface CandidateProfile {
   languages: { code: string; name: string; proficiency: string }[];
   completeness: { percent: number; missing: string[] };
   totalExperienceMonths: number;
+  categories: { id: string; name: string }[];
 }
 
 export interface MyOrganization {
@@ -147,3 +148,111 @@ export const MISSING_LABEL: Record<string, string> = {
   preferences: 'Set job types and expected salary',
   resume: 'Upload a resume',
 };
+
+export interface Category {
+  id: string;
+  slug?: string;
+  name: string;
+}
+
+export interface Place {
+  id: string;
+  name: string;
+  district: string;
+  province: string;
+  lat: number;
+  lng: number;
+}
+
+export interface MatchSummary {
+  score: number;
+  reasons: string[];
+  missing?: string[];
+}
+
+export interface JobCard {
+  id: string;
+  title: string;
+  publishedAt: string;
+  expiresAt: string;
+  category: Category | null;
+  organization: {
+    id: string;
+    name: string;
+    slug: string;
+    verification: MyOrganization['verification'];
+  };
+  area: string | null;
+  employmentType: string;
+  workMode: string;
+  salaryMin: number | null;
+  salaryMax: number | null;
+  distanceKm: number | null;
+  match: MatchSummary | null;
+  /** The workplace (a business address); absent for remote jobs. */
+  workplace?: { lat: number; lng: number };
+}
+
+export interface JobDiscoveryMeta {
+  total: number;
+  nextCursor: number | null;
+  radiusKm: number;
+  expansion: { radiusKm: number; count: number }[];
+  remote: JobCard[];
+  signedIn: boolean;
+  hasProfile: boolean;
+}
+
+export interface EmployerJob {
+  id: string;
+  title: string;
+  description: string;
+  status: string;
+  displayStatus: string;
+  moderationReason: string | null;
+  lifetimeDays: number;
+  publishedAt: string | null;
+  expiresAt: string | null;
+  closedAt: string | null;
+  updatedAt: string;
+  category: Category | null;
+  branch: { id: string; name: string; location: LocationSummary } | null;
+  employmentType: string;
+  workMode: string;
+  openings: number;
+  salaryMin: number | null;
+  salaryMax: number | null;
+  salaryVisible: boolean;
+  minExperienceYears: number | null;
+  educationLevel: string | null;
+  benefits: string[];
+  remoteDistrict: string | null;
+  remoteProvince: string | null;
+  requiredSkills: { id: string; name: string }[];
+  preferredSkills: { id: string; name: string }[];
+}
+
+export interface PublicJob extends EmployerJob {
+  organization: {
+    id: string;
+    name: string;
+    slug: string;
+    verification: MyOrganization['verification'];
+    website: string | null;
+  };
+  workplace: { lat: number; lng: number } | null;
+}
+
+export function formatSalary(min: number | null, max: number | null): string | null {
+  const f = (n: number) => `NPR ${n.toLocaleString('en-IN')}`;
+  if (min !== null && max !== null)
+    return min === max ? `${f(min)} a month` : `${f(min)} to ${f(max)} a month`;
+  if (min !== null) return `From ${f(min)} a month`;
+  if (max !== null) return `Up to ${f(max)} a month`;
+  return null;
+}
+
+export function formatDistance(km: number | null): string | null {
+  if (km === null) return null;
+  return km < 1 ? 'Under 1 km' : `${km} km away`;
+}

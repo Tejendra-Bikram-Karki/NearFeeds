@@ -19,3 +19,50 @@ export function clampRadiusKm(km: number): number {
   if (!Number.isFinite(km)) return MIN_RADIUS_KM;
   return Math.min(MAX_RADIUS_KM, Math.max(MIN_RADIUS_KM, km));
 }
+
+/** Discovery scores at most this many nearest eligible rows (architecture section 8). */
+export const DISCOVERY_ELIGIBLE_LIMIT = 500;
+
+/** Job lifetime in days (Q11): 30 by default, 7 to 90. */
+export const JOB_LIFETIME_DAYS = { default: 30, min: 7, max: 90 } as const;
+
+export const LISTING_STATUSES = [
+  'draft',
+  'pending_approval',
+  'published',
+  'paused',
+  'closed',
+  'rejected',
+] as const;
+export type ListingStatus = (typeof LISTING_STATUSES)[number];
+
+/** What a job looks like to people, including "expired" (published but past its date). */
+export const JOB_STATUS_LABELS = {
+  draft: 'Draft',
+  pending_approval: 'Waiting for approval',
+  published: 'Live',
+  paused: 'Paused',
+  closed: 'Closed',
+  rejected: 'Not approved',
+  expired: 'Expired',
+} as const;
+
+/**
+ * Matching (architecture section 8). Version 1 of the scorer with the default
+ * weight set from SRS section 10. Weights sum to 1.
+ */
+export const MATCH_ALGORITHM_VERSION = 'v1';
+export const MATCH_WEIGHT_SET_VERSION = 'default-1';
+export const MATCH_WEIGHTS = {
+  skills: 0.3,
+  proximity: 0.25,
+  experience: 0.15,
+  salary: 0.1,
+  category: 0.1,
+  education: 0.05,
+  availability: 0.05,
+} as const;
+export type MatchFactor = keyof typeof MATCH_WEIGHTS;
+
+/** Score bands: "strong" at 70+, "reasonable" 50 to 69; "nearby" is within half the radius. */
+export const MATCH_BANDS = { strong: 70, reasonable: 50 } as const;

@@ -1,0 +1,134 @@
+import {
+  EDUCATION_LEVELS,
+  EMPLOYMENT_TYPES,
+  JOB_LIFETIME_DAYS,
+  MAX_RADIUS_KM,
+  MIN_RADIUS_KM,
+  WORK_MODES,
+} from '@nearfeeds/constants';
+import { z } from 'zod';
+import { optionalText } from './organizations';
+
+const optionalInt = (min: number, max: number) =>
+  z
+    .union([z.literal(''), z.null(), z.coerce.number().int().min(min).max(max)])
+    .optional()
+    .transform((v) => (v === '' || v === null ? undefined : v));
+
+const jobFields = z.object({
+  title: z.string().trim().min(3, 'Enter a job title.').max(150),
+  description: z.string().trim().min(30, 'Describe the job in at least 30 characters.').max(10_000),
+  categoryId: z.uuid('Choose a category.'),
+  branchId: z
+    .union([z.literal(''), z.null(), z.uuid()])
+    .optional()
+    .transform((v) => v || undefined),
+  employmentType: z.enum(EMPLOYMENT_TYPES),
+  workMode: z.enum(WORK_MODES),
+  openings: z.coerce.number().int().min(1).max(1000).default(1),
+  salaryMin: optionalInt(0, 10_000_000),
+  salaryMax: optionalInt(0, 10_000_000),
+  salaryVisible: z.boolean().default(true),
+  minExperienceYears: optionalInt(0, 50),
+  educationLevel: z
+    .union([z.literal(''), z.null(), z.enum(EDUCATION_LEVELS)])
+    .optional()
+    .transform((v) => v || undefined),
+  benefits: z.array(z.string().trim().min(1).max(100)).max(15).default([]),
+  requiredSkills: z.array(z.string().trim().min(1).max(80)).max(20).default([]),
+  preferredSkills: z.array(z.string().trim().min(1).max(80)).max(20).default([]),
+  remoteDistrict: optionalText(100),
+  remoteProvince: optionalText(100),
+  lifetimeDays: z.coerce
+    .number()
+    .int()
+    .min(JOB_LIFETIME_DAYS.min)
+    .max(JOB_LIFETIME_DAYS.max)
+    .default(JOB_LIFETIME_DAYS.default),
+});
+
+const salaryOrdered = (j: { salaryMin?: number | undefined; salaryMax?: number | undefined }) =>
+  j.salaryMin === undefined || j.salaryMax === undefined || j.salaryMin <= j.salaryMax;
+const workplaceSet = (j: { workMode?: string | undefined; branchId?: string | undefined }) =>
+  j.workMode === undefined || j.workMode === 'remote' || Boolean(j.branchId);
+
+/** Create or replace a job posting. On-site and hybrid jobs need a branch. */
+export const jobSchema = jobFields
+  .refine(salaryOrdered, {
+    message: 'The minimum must not be above the maximum.',
+    path: ['salaryMax'],
+  })
+  .refine(workplaceSet, {
+    message: 'Choose the branch where the work happens.',
+    path: ['branchId'],
+  });
+export type JobInput = z.input<typeof jobSchema>;
+
+export const jobActionSchema = z.object({
+  action: z.enum(['publish', 'pause', 'resume', 'close']),
+});
+
+export const jobDecisionSchema = z.object({
+  decision: z.enum(['approved', 'rejected']),
+  reason: optionalText(1000),
+});
+
+export const jobListQuerySchema = z.object({
+  status: z
+    .enum(['draft', 'pending_approval', 'published', 'paused', 'closed', 'rejected'])
+    .optional(),
+});
+
+const latLng = z.object({
+  lat: z.number().min(26.3).max(30.5),
+  lng: z.number().min(80).max(88.3),
+});
+
+/**
+ * Job discovery. The origin is a point (map pin, town or device position,
+ * used for this request only) or the candidate's saved profile location.
+ */
+export const jobDiscoverySchema = z.object({
+  origin: z.union([latLng, z.literal('profile')]),
+  radiusKm: z.coerce.number().min(MIN_RADIUS_KM).max(MAX_RADIUS_KM).default(10),
+  q: optionalText(100),
+  categoryId: z
+    .union([z.literal(''), z.uuid()])
+    .optional()
+    .transform((v) => v || undefined),
+  employmentTypes: z.array(z.enum(EMPLOYMENT_TYPES)).max(6).default([]),
+  workModes: z
+    .array(z.enum(['on_site', 'hybrid']))
+    .max(2)
+    .default([]),
+  minSalary: optionalInt(0, 10_000_000),
+  sort: z.enum(['best', 'nearest', 'newest']).default('best'),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+  cursor: z.coerce.number().int().min(0).max(500).optional(),
+});
+export type JobDiscoveryInput = z.input<typeof jobDiscoverySchema>;
+
+export const mapBoundsSchema = z.object({
+  west: z.coerce.number().min(-180).max(180),
+  south: z.coerce.number().min(-90).max(90),
+  east: z.coerce.number().min(-180).max(180),
+  north: z.coerce.number().min(-90).max(90),
+});
+
+export const candidateDiscoverySchema = z.object({
+  branchId: z.uuid('Choose a branch to search around.'),
+  radiusKm: z.coerce.number().min(MIN_RADIUS_KM).max(MAX_RADIUS_KM).default(10),
+  jobId: z
+    .union([z.literal(''), z.uuid()])
+    .optional()
+    .transform((v) => v || undefined),
+  skills: z.array(z.string().trim().min(1).max(80)).max(10).default([]),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+  cursor: z.coerce.number().int().min(0).max(500).optional(),
+});
+
+export const localitySearchSchema = z.object({ q: z.string().trim().min(1).max(100) });
+
+export const candidateCategoriesSchema = z.object({
+  categoryIds: z.array(z.uuid()).max(5, 'Choose up to 5 categories.'),
+});

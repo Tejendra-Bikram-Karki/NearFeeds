@@ -1,6 +1,7 @@
 'use client';
 
 import { Alert, Card, buttonVariants } from '@nearfeeds/ui';
+import type { Route } from 'next';
 import Link from 'next/link';
 import { VerificationBadge } from '../../../components/verification-badge';
 import type { MyOrganization } from '../../../lib/types';
@@ -47,6 +48,23 @@ export function EmployerHome() {
               </div>
               <VerificationBadge status={org.verification} />
             </div>
+            <nav aria-label={`${org.name} sections`} className="mt-4 flex flex-wrap gap-2">
+              {[
+                ['jobs', 'Jobs'],
+                ['candidates', 'Find candidates'],
+                ['branches', 'Branches'],
+                ['team', 'Team and invites'],
+                ['verification', 'Verification'],
+              ].map(([path, label]) => (
+                <Link
+                  key={path}
+                  href={`/employer/${org.id}/${path}` as Route}
+                  className={buttonVariants({ variant: 'outline', size: 'sm' })}
+                >
+                  {label}
+                </Link>
+              ))}
+            </nav>
             {org.status === 'suspended' ? (
               <p className="mt-3 text-sm text-danger">
                 Suspended: read-only until NearFeeds reactivates it.

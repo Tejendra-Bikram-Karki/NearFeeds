@@ -2,6 +2,7 @@ import { config } from 'dotenv';
 import { createPrismaClient } from '../src/client';
 import { grantSuperAdmin, seedAccess } from './access';
 import { FEATURE_FLAGS, SECTORS, seedCatalogue } from './catalogue';
+import { JOB_CATEGORIES, LOCALITIES, seedDiscovery } from './discovery';
 import { PHASE_1_SYSTEM_SETTINGS } from './system-settings';
 import { LANGUAGES, SKILLS, seedTaxonomy } from './taxonomy';
 
@@ -39,6 +40,9 @@ async function main(): Promise<void> {
 
     await seedTaxonomy(prisma);
     log(`Seeded languages (${LANGUAGES.length}) and starter skills (${SKILLS.length}).`);
+
+    await seedDiscovery(prisma);
+    log(`Seeded job categories (${JOB_CATEGORIES.length}) and localities (${LOCALITIES.length}).`);
 
     const adminEmail = process.env['SEED_SUPER_ADMIN_EMAIL']?.trim().toLowerCase();
     if (adminEmail) {

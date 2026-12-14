@@ -1,8 +1,6 @@
-import { APP_NAME, APP_TAGLINE, RADIUS_STOPS_KM, SESSION_COOKIE } from '@nearfeeds/constants';
-import { buttonVariants } from '@nearfeeds/ui';
-import { cookies } from 'next/headers';
-import Link from 'next/link';
+import { APP_NAME, APP_TAGLINE, RADIUS_STOPS_KM } from '@nearfeeds/constants';
 import { Suspense } from 'react';
+import { SiteHeader } from '../../components/site-header';
 import { PlatformStatus } from './platform-status';
 
 // The footer shows live API status, so this page renders per request.
@@ -23,33 +21,10 @@ const AUDIENCES = [
   },
 ] as const;
 
-export default async function HomePage() {
-  const signedIn = (await cookies()).has(SESSION_COOKIE);
+export default function HomePage() {
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="border-b border-border bg-surface">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
-          <span className="text-lg font-semibold tracking-tight">
-            Near<span className="text-primary">Feeds</span>
-          </span>
-          <nav aria-label="Account" className="flex items-center gap-2">
-            {signedIn ? (
-              <Link href="/dashboard" className={buttonVariants({ size: 'sm' })}>
-                Go to dashboard
-              </Link>
-            ) : (
-              <>
-                <Link href="/login" className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
-                  Log in
-                </Link>
-                <Link href="/register" className={buttonVariants({ size: 'sm' })}>
-                  Sign up
-                </Link>
-              </>
-            )}
-          </nav>
-        </div>
-      </header>
+      <SiteHeader />
 
       <main className="flex-1">
         <section className="mx-auto max-w-6xl px-4 pt-16 pb-12 sm:px-6 sm:pt-24">

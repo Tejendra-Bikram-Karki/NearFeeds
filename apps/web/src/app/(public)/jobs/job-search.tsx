@@ -1,0 +1,328 @@
+'use client';
+
+import { EMPLOYMENT_TYPES, LABELS, RADIUS_STOPS_KM } from '@nearfeeds/constants';
+import { Alert, Button, cn, Input, Select } from '@nearfeeds/ui';
+import Link from 'next/link';
+import { useEffect, useMemo, useState } from 'react';
+import { JobCardView } from '../../../components/job-card';
+import { JobMap, type MapPin } from '../../../components/map/job-map';
+import { type Origin, PlacePicker } from '../../../components/place-picker';
+import { api, type CurrentUser } from '../../../lib/api-client';
+import type { CandidateProfile, Category, JobCard, JobDiscoveryMeta } from '../../../lib/types';
+
+const KATHMANDU: Origin = { kind: 'point', lat: 27.7172, lng: 85.324, label: 'Kathmandu' };
+
+const DEFAULT_FILTERS: Filters = { q: '', categoryId: '', employmentType: '', sort: 'best' };
+
+interface Filters {
+  q: string;
+  categoryId: string;
+  employmentType: string;
+  sort: 'best' | 'nearest' | 'newest';
+}
+
+export function JobSearch() {
+  const [me, setMe] = useState<{ signedIn: boolean; hasLocation: boolean } | null>(null);
+  const [origin, setOrigin] = useState<Origin | null>(null);
+  const [radiusKm, setRadiusKm] = useState(5);
+  const [filters, setFilters] = useState<Filters>({
+    q: '',
+    categoryId: '',
+    employmentType: '',
+    sort: 'best',
+  });
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [jobs, setJobs] = useState<JobCard[]>([]);
+  const [meta, setMeta] = useState<JobDiscoveryMeta | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [view, setView] = useState<'list' | 'map'>('list');
+
+  interface Params {
+    origin: Origin;
+    radiusKm: number;
+    filters: Filters;
+    cursor?: number;
+  }
+
+  // Runs from event handlers (and once on load), never from an effect.
+  const run = async ({ origin: o, radiusKm: r, filters: f, cursor }: Params) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await api<{ data: JobCard[]; meta: JobDiscoveryMeta }>('/discovery/jobs', {
+        body: {
+          origin: o.kind === 'profile' ? 'profile' : { lat: o.lat, lng: o.lng },
+          radiusKm: r,
+          q: f.q || undefined,
+          categoryId: f.categoryId || undefined,
+          employmentTypes: f.employmentType ? [f.employmentType] : [],
+          sort: f.sort,
+          ...(cursor ? { cursor } : {}),
+        },
+      });
+      setJobs((prev) => (cursor ? [...prev, ...res.data] : res.data));
+      setMeta((prev) => (cursor && prev ? { ...res.meta, remote: prev.remote } : res.meta));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Search failed.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Who is searching: signed-in seekers with a location start from it.
+  useEffect(() => {
+    api<{ data: Category[] }>('/taxonomy/job-categories').then(
+      (r) => setCategories(r.data),
+      () => undefined,
+    );
+    api<{ data: CurrentUser }>('/me')
+      .then(async () => {
+        const profile = await api<{ data: CandidateProfile }>('/candidates/me').catch(() => null);
+        const hasLocation = Boolean(profile?.data.location);
+        setMe({ signedIn: true, hasLocation });
+        const r = profile?.data.preferredRadiusKm ?? 5;
+        const o: Origin = hasLocation
+          ? { kind: 'profile', label: 'My profile location' }
+          : KATHMANDU;
+        setRadiusKm(r);
+        setOrigin(o);
+        void run({ origin: o, radiusKm: r, filters: DEFAULT_FILTERS });
+      })
+      .catch(() => {
+        setMe({ signedIn: false, hasLocation: false });
+        setOrigin(KATHMANDU);
+        void run({ origin: KATHMANDU, radiusKm: 5, filters: DEFAULT_FILTERS });
+      });
+    // Runs once on load.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const update = (patch: Partial<Omit<Params, 'cursor'>>) => {
+    const next = { origin: origin ?? KATHMANDU, radiusKm, filters, ...patch };
+    if (patch.origin) setOrigin(patch.origin);
+    if (patch.radiusKm) setRadiusKm(patch.radiusKm);
+    if (patch.filters) setFilters(patch.filters);
+    void run(next);
+  };
+
+  const pins: MapPin[] = useMemo(
+    () =>
+      jobs.flatMap((j) =>
+        j.workplace
+          ? [
+              {
+                id: j.id,
+                lat: j.workplace.lat,
+                lng: j.workplace.lng,
+                title: j.title,
+                subtitle: j.organization.name,
+                href: `/jobs/${j.id}`,
+              },
+            ]
+          : [],
+      ),
+    [jobs],
+  );
+  const mapOrigin = origin?.kind === 'point' ? { lat: origin.lat, lng: origin.lng } : null;
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">Jobs near you</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Pick a place and how far you can travel. Your location is used for this search only.
+        </p>
+      </div>
+
+      <section
+        aria-label="Search"
+        className="space-y-4 rounded-lg border border-border bg-surface p-4"
+      >
+        <PlacePicker
+          value={origin}
+          onChange={(o) => update({ origin: o })}
+          allowProfile={Boolean(me?.hasLocation)}
+        />
+        <div role="group" aria-label="Distance" className="flex flex-wrap gap-2">
+          {RADIUS_STOPS_KM.map((km) => (
+            <button
+              key={km}
+              type="button"
+              aria-pressed={radiusKm === km}
+              onClick={() => update({ radiusKm: km })}
+              className={cn(
+                'rounded-full border px-3 py-1 text-sm',
+                radiusKm === km
+                  ? 'border-primary bg-primary text-primary-foreground'
+                  : 'border-border hover:bg-muted',
+              )}
+            >
+              {km} km
+            </button>
+          ))}
+        </div>
+        <form
+          className="grid gap-3 sm:grid-cols-[1fr_12rem_10rem_10rem_auto]"
+          onSubmit={(e) => {
+            e.preventDefault();
+            update({});
+          }}
+        >
+          <label className="sr-only" htmlFor="job-q">
+            Job title or keyword
+          </label>
+          <Input
+            id="job-q"
+            placeholder="Job title or keyword"
+            value={filters.q}
+            onChange={(e) => setFilters((f) => ({ ...f, q: e.target.value }))}
+          />
+          <Select
+            aria-label="Category"
+            value={filters.categoryId}
+            onChange={(e) => update({ filters: { ...filters, categoryId: e.target.value } })}
+          >
+            <option value="">All categories</option>
+            {categories.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </Select>
+          <Select
+            aria-label="Job type"
+            value={filters.employmentType}
+            onChange={(e) => update({ filters: { ...filters, employmentType: e.target.value } })}
+          >
+            <option value="">Any job type</option>
+            {EMPLOYMENT_TYPES.map((t) => (
+              <option key={t} value={t}>
+                {LABELS.employmentType[t]}
+              </option>
+            ))}
+          </Select>
+          <Select
+            aria-label="Sort by"
+            value={filters.sort}
+            onChange={(e) =>
+              update({ filters: { ...filters, sort: e.target.value as Filters['sort'] } })
+            }
+          >
+            <option value="best">Best match</option>
+            <option value="nearest">Nearest</option>
+            <option value="newest">Newest</option>
+          </Select>
+          <Button type="submit">Search</Button>
+        </form>
+      </section>
+
+      {me && !me.signedIn ? (
+        <Alert>
+          <Link href="/login?next=/jobs" className="font-medium underline">
+            Log in
+          </Link>{' '}
+          and build your profile to see how well each job matches you.
+        </Alert>
+      ) : null}
+      {me?.signedIn && meta && !meta.hasProfile ? (
+        <Alert>
+          <Link href="/profile" className="font-medium underline">
+            Build your profile
+          </Link>{' '}
+          to see match scores.
+        </Alert>
+      ) : null}
+      {error ? <Alert tone="danger">{error}</Alert> : null}
+
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-sm text-muted-foreground" aria-live="polite">
+          {loading && !jobs.length
+            ? 'Searching...'
+            : meta
+              ? `${meta.total} ${meta.total === 1 ? 'job' : 'jobs'} within ${meta.radiusKm} km`
+              : ''}
+        </p>
+        <div role="group" aria-label="View" className="flex gap-1 lg:hidden">
+          {(['list', 'map'] as const).map((v) => (
+            <Button
+              key={v}
+              size="sm"
+              variant={view === v ? 'primary' : 'outline'}
+              onClick={() => setView(v)}
+            >
+              {v === 'list' ? 'List' : 'Map'}
+            </Button>
+          ))}
+        </div>
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-[1fr_26rem]">
+        <div className={cn('space-y-3', view === 'map' && 'hidden lg:block')}>
+          {jobs.map((job) => (
+            <JobCardView key={job.id} job={job} />
+          ))}
+          {meta && !loading && jobs.length === 0 ? (
+            <p className="rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+              No jobs within {meta.radiusKm} km yet.
+            </p>
+          ) : null}
+          {meta?.expansion.some((x) => x.count > meta.total) ? (
+            <div className="flex flex-wrap gap-2">
+              {meta.expansion
+                .filter((x) => x.count > meta.total)
+                .map((x) => (
+                  <Button
+                    key={x.radiusKm}
+                    variant="outline"
+                    onClick={() => setRadiusKm(x.radiusKm)}
+                  >
+                    Search {x.radiusKm} km to see {x.count - meta.total} more
+                  </Button>
+                ))}
+            </div>
+          ) : null}
+          {meta?.nextCursor ? (
+            <Button
+              variant="outline"
+              disabled={loading}
+              onClick={() =>
+                void run({
+                  origin: origin ?? KATHMANDU,
+                  radiusKm,
+                  filters,
+                  cursor: meta.nextCursor!,
+                })
+              }
+            >
+              Show more
+            </Button>
+          ) : null}
+          {meta?.remote.length ? (
+            <section aria-labelledby="remote-heading" className="space-y-3 pt-4">
+              <h2 id="remote-heading" className="font-semibold">
+                Remote jobs
+              </h2>
+              {meta.remote.map((job) => (
+                <JobCardView key={job.id} job={job} />
+              ))}
+            </section>
+          ) : null}
+        </div>
+        <div className={cn(view === 'list' && 'hidden lg:block')}>
+          <div className="lg:sticky lg:top-4">
+            <JobMap
+              pins={pins}
+              origin={mapOrigin}
+              radiusKm={radiusKm}
+              onPick={(p) =>
+                setOrigin({ kind: 'point', ...p, label: 'the point you picked on the map' })
+              }
+              className="h-[28rem]"
+            />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

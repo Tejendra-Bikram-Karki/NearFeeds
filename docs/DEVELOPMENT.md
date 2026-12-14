@@ -54,6 +54,15 @@ Resumes and verification documents go to the S3-compatible storage service, so
 `pnpm services:up` must be running. The API creates the bucket (`S3_BUCKET`) on start
 outside production. Team invitation emails link to `WEB_PUBLIC_URL`.
 
+## Maps and places
+
+The jobs map uses OpenStreetMap's public tiles unless `NEXT_PUBLIC_MAP_TILE_URL` is set.
+Those tiles are fine for local development but not for production traffic. Place search
+uses the localities that `pnpm db:seed` loads (Kathmandu Valley areas and major towns,
+with approximate centres). After pulling M4 run `pnpm install && pnpm db:deploy &&
+pnpm db:seed`. Making an organization Business Verified (from `/admin`) lets its jobs go
+live without review.
+
 ## Accounts in development
 
 - Email codes land in Mailpit at http://localhost:8025.
@@ -61,5 +70,5 @@ outside production. Team invitation emails link to `WEB_PUBLIC_URL`.
 - First Super Admin: register and confirm, then
   `SEED_SUPER_ADMIN_EMAIL=you@example.com pnpm db:seed`, then turn on two-factor sign-in
   at http://localhost:3000/account/security. Admin API routes are under `/api/v1/admin`
-  (Swagger at http://localhost:4000/docs). The employer verification queue is at
+  (Swagger at http://localhost:4000/docs). The employer verification and job review queues are at
   http://localhost:3000/admin; the other admin screens arrive in M7.

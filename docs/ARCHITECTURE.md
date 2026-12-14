@@ -93,8 +93,8 @@ API and worker communicate through the database outbox (from M2) and Redis queue
   the badge. Opening a document as an admin is audited.
 - **Locations:** `geo.locations` stores a `geography(Point, 4326)` with GiST indexes,
   limited to Nepal's bounding box. For candidates a display point snapped to a 500 m grid
-  (EPSG:3857) is stored too; the API never returns coordinates. Until the map arrives in
-  M4 the web offers a town list and "Use my current location".
+  (EPSG:3857) is stored too; the API never returns candidate coordinates. The web offers
+  a town list and "Use my current location"; M4 adds place search over `geo.localities`.
 - **Candidate profiles:** one per user; headline, summary, salary range, availability, job
   types, work modes, radius, experience (total merges overlapping periods), education,
   skills (unknown names are stored unapproved and never suggested), languages and a
@@ -105,9 +105,36 @@ API and worker communicate through the database outbox (from M2) and Redis queue
   which checks size and type. Resumes: PDF/DOC/DOCX up to 5 MB. Verification documents:
   PDF/JPG/PNG up to 10 MB. Downloads are presigned URLs that live 5 minutes.
 
+## Jobs, discovery and matching (implemented in M4)
+
+- **Listings:** sector-neutral `market.listings` (title, description, status, lifetime,
+  workplace branch, category) with a jobs extension in `jobs.job_postings` (type, work
+  mode, openings, salary, experience, education, benefits, skills). The branch must belong
+  to the same organization (composite foreign key). Statuses: draft, pending_approval,
+  published, paused, closed, rejected; "expired" is computed from `expires_at`.
+- **Publishing (Q3):** jobs from Business Verified organizations go live at once; others
+  wait for a platform moderator (`/admin`), who approves or declines with a reason. Editing
+  the title or description of a live job from an unverified organization sends it back
+  for review. Lifetime defaults to 30 days, 7 to 90 allowed (Q11); expired jobs can be
+  published again.
+- **Discovery:** stage 1 is PostGIS `ST_DWithin` plus filters, nearest 500 rows; stage 2
+  is a TypeScript scorer (v1: skills .30, proximity .25, experience .15, salary .10,
+  category .10, education .05, availability .05) that returns reasons and what is
+  missing. Gender, age and date of birth are never inputs. Bands: strong 70+,
+  reasonable 50+. When few jobs are found the response counts what the next two radius
+  stops would add; the radius never grows by itself. Remote jobs are a separate section
+  scored without proximity.
+- **Map:** MapLibre GL with raster tiles from `NEXT_PUBLIC_MAP_TILE_URL` (OpenStreetMap's
+  public tiles by default, which are for development only). Job pins sit at the branch
+  (a business address); candidates are never shown on a map.
+- **Candidate discovery for employers:** searches discoverable and public profiles that
+  are not paused around a branch, using the 500 m display point and whole-kilometre
+  distances. Searches and profile views are audited and rate limited per organization.
+  Contact details are never shown here (Q5: only after the candidate applies, M5).
+
 ## Milestones
 
 M1 foundation → M2 identity, access and audit → M3 organizations and candidate
-profiles (this) → M4 jobs, discovery and matching → M5 applications (closed beta) → M6
+profiles → M4 jobs, discovery and matching (this) → M5 applications (closed beta) → M6
 recruitment and communication → M7 alerts, analytics and administration → M8 SaaS
 foundations and hardening → M9 production launch.

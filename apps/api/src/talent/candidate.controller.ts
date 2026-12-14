@@ -16,6 +16,7 @@ import { ApiTags } from '@nestjs/swagger';
 import type { PrismaClient } from '@nearfeeds/database';
 import {
   blockOrganizationSchema,
+  candidateCategoriesSchema,
   candidateLocationSchema,
   candidateProfileSchema,
   educationSchema,
@@ -133,6 +134,14 @@ export class CandidateController {
     @Body(new ZodPipe(skillsSchema)) body: z.output<typeof skillsSchema>,
   ) {
     return { data: await this.candidates.setSkills(auth.user.id, body.skills) };
+  }
+
+  @Put('candidates/me/categories')
+  async setCategories(
+    @Auth() auth: AuthContext,
+    @Body(new ZodPipe(candidateCategoriesSchema)) body: z.output<typeof candidateCategoriesSchema>,
+  ) {
+    return { data: await this.candidates.setCategories(auth.user.id, body.categoryIds) };
   }
 
   @Put('candidates/me/languages')

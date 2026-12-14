@@ -1,0 +1,12 @@
+import { Module } from '@nestjs/common';
+import { RateLimitService } from '../common/rate-limit.service';
+import { DiscoveryService } from './discovery.service';
+import { JobsController } from './jobs.controller';
+import { JobsService } from './jobs.service';
+
+/** Job postings, their moderation, and location discovery for jobs and candidates. */
+@Module({
+  controllers: [JobsController],
+  providers: [JobsService, DiscoveryService, RateLimitService],
+})
+export class JobsModule {}

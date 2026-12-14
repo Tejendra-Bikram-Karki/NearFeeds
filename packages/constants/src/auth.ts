@@ -36,6 +36,9 @@ export const RATE_LIMITS = {
   OTP_VERIFY_PER_IP: [30, 60 * 15],
   PASSWORD_RESET_PER_TARGET: [5, 60 * 60],
   MFA_VERIFY_PER_SESSION: [8, 60 * 10],
+  DISCOVERY_PER_IP: [120, 60],
+  CANDIDATE_DISCOVERY_PER_ORG: [60, 60 * 60],
+  CANDIDATE_VIEW_PER_ORG: [200, 60 * 60],
 } as const satisfies Record<string, readonly [number, number]>;
 
 /** Default country for phone numbers entered without a country code. */
@@ -78,5 +81,11 @@ export const AUDIT_ACTIONS = {
   ADMIN_ORG_STATUS_CHANGED: 'admin.org_status_changed',
   ADMIN_DOCUMENT_VIEWED: 'admin.document_viewed',
   CANDIDATE_VISIBILITY_CHANGED: 'candidate.visibility_changed',
+  JOB_CREATED: 'job.created',
+  JOB_UPDATED: 'job.updated',
+  JOB_STATUS_CHANGED: 'job.status_changed',
+  ADMIN_JOB_DECIDED: 'admin.job_decided',
+  ORG_CANDIDATE_VIEWED: 'org.candidate_viewed',
+  ORG_CANDIDATE_SEARCHED: 'org.candidate_searched',
 } as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[keyof typeof AUDIT_ACTIONS];

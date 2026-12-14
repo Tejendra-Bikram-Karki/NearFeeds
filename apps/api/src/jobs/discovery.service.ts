@@ -1,0 +1,655 @@
+import { Inject, Injectable } from '@nestjs/common';
+import {
+  AUDIT_ACTIONS,
+  DISCOVERY_ELIGIBLE_LIMIT,
+  RADIUS_EXPANSION_THRESHOLD,
+  RADIUS_STOPS_KM,
+  RATE_LIMITS,
+} from '@nearfeeds/constants';
+import { Prisma, type PrismaClient } from '@nearfeeds/database';
+import type {
+  candidateDiscoverySchema,
+  jobDiscoverySchema,
+  mapBoundsSchema,
+} from '@nearfeeds/validation';
+import type { z } from 'zod';
+import { AuditService } from '../audit/audit.service';
+import { badRequest, notFound } from '../common/errors';
+import { RateLimitService } from '../common/rate-limit.service';
+import type { RequestMeta } from '../common/request-context';
+import { PRISMA } from '../infrastructure/database.module';
+import {
+  bandOf,
+  type CandidateFacts,
+  highestEducation,
+  type JobFacts,
+  roundedKm,
+  scoreMatch,
+} from '../matching/scorer';
+import { totalExperienceMonths } from '../talent/candidate.service';
+
+type JobQuery = z.output<typeof jobDiscoverySchema>;
+type CandidateQuery = z.output<typeof candidateDiscoverySchema>;
+type Point = { lat: number; lng: number };
+
+const point = (p: Point) =>
+  Prisma.sql`ST_SetSRID(ST_MakePoint(${p.lng}, ${p.lat}), 4326)::geography`;
+
+const JOB_CARD_SELECT = {
+  id: true,
+  title: true,
+  publishedAt: true,
+  expiresAt: true,
+  categoryId: true,
+  category: { select: { id: true, name: true } },
+  organization: { select: { id: true, name: true, slug: true, verification: true } },
+  branch: {
+    select: { name: true, location: { select: { municipality: true, district: true } } },
+  },
+  job: {
+    select: {
+      employmentType: true,
+      workMode: true,
+      salaryMin: true,
+      salaryMax: true,
+      salaryVisible: true,
+      minExperienceYears: true,
+      educationLevel: true,
+      remoteDistrict: true,
+      remoteProvince: true,
+      skills: { select: { skillId: true, isRequired: true } },
+    },
+  },
+} as const satisfies Prisma.ListingSelect;
+type JobCardRow = Prisma.ListingGetPayload<{ select: typeof JOB_CARD_SELECT }>;
+
+function jobFacts(row: JobCardRow): JobFacts {
+  const j = row.job!;
+  return {
+    requiredSkillIds: j.skills.filter((s) => s.isRequired).map((s) => s.skillId),
+    preferredSkillIds: j.skills.filter((s) => !s.isRequired).map((s) => s.skillId),
+    minExperienceYears: j.minExperienceYears,
+    salaryMin: j.salaryMin,
+    salaryMax: j.salaryMax,
+    categoryId: row.categoryId,
+    educationLevel: j.educationLevel,
+    isRemote: j.workMode === 'remote',
+  };
+}
+
+function jobCard(
+  row: JobCardRow,
+  meters: number | null,
+  match: ReturnType<typeof scoreMatch> | null,
+) {
+  const j = row.job!;
+  return {
+    id: row.id,
+    title: row.title,
+    publishedAt: row.publishedAt,
+    expiresAt: row.expiresAt,
+    category: row.category,
+    organization: row.organization,
+    area: row.branch
+      ? [row.branch.location.municipality, row.branch.location.district]
+          .filter(Boolean)
+          .join(', ') || null
+      : [j.remoteDistrict, j.remoteProvince].filter(Boolean).join(', ') || 'Anywhere in Nepal',
+    employmentType: j.employmentType,
+    workMode: j.workMode,
+    salaryMin: j.salaryVisible ? j.salaryMin : null,
+    salaryMax: j.salaryVisible ? j.salaryMax : null,
+    // Workplaces are business addresses, so job distances keep one decimal.
+    distanceKm: meters === null ? null : Math.round(meters / 100) / 10,
+    match: match ? { score: match.score, reasons: match.reasons, missing: match.missing } : null,
+  };
+}
+
+/** Search origin and radius stops beyond the current one. */
+function nextStops(radiusKm: number): number[] {
+  return RADIUS_STOPS_KM.filter((s) => s > radiusKm).slice(0, 2);
+}
+
+/**
+ * Location discovery (architecture section 8): PostGIS picks the nearest
+ * eligible rows inside the radius, then the scorer ranks and explains them.
+ */
+@Injectable()
+export class DiscoveryService {
+  constructor(
+    @Inject(PRISMA) private readonly prisma: PrismaClient,
+    private readonly rateLimits: RateLimitService,
+    private readonly audit: AuditService,
+  ) {}
+
+  /** What matching knows about a user's profile, or null without one. */
+  async candidateFacts(
+    userId: string,
+  ): Promise<
+    | (CandidateFacts & { profileId: string; locationId: string | null; district: string | null })
+    | null
+  > {
+    const p = await this.prisma.candidateProfile.findUnique({
+      where: { userId },
+      select: {
+        id: true,
+        locationId: true,
+        location: { select: { district: true } },
+        expectedSalaryMin: true,
+        expectedSalaryMax: true,
+        availability: true,
+        skills: { select: { skillId: true } },
+        categories: { select: { categoryId: true } },
+        experiences: { select: { startDate: true, endDate: true } },
+        educations: { select: { level: true } },
+      },
+    });
+    if (!p) return null;
+    return {
+      profileId: p.id,
+      locationId: p.locationId,
+      district: p.location?.district ?? null,
+      skillIds: new Set(p.skills.map((s) => s.skillId)),
+      totalExperienceMonths: totalExperienceMonths(p.experiences),
+      hasExperienceEntries: p.experiences.length > 0,
+      expectedSalaryMin: p.expectedSalaryMin,
+      expectedSalaryMax: p.expectedSalaryMax,
+      categoryIds: new Set(p.categories.map((c) => c.categoryId)),
+      highestEducation: highestEducation(p.educations.map((e) => e.level)),
+      availability: p.availability,
+    };
+  }
+
+  private async locationPoint(locationId: string, display = false): Promise<Point> {
+    const rows = await this.prisma.$queryRaw<Point[]>`
+      SELECT ST_Y(p::geometry) AS lat, ST_X(p::geometry) AS lng
+      FROM (SELECT CASE WHEN ${display} THEN display_point ELSE point END AS p
+            FROM geo.locations WHERE id = ${locationId}::uuid) x`;
+    if (!rows[0]) throw notFound('Location not found.');
+    return rows[0];
+  }
+
+  // --- Jobs near a place ----------------------------------------------------
+
+  async discoverJobs(query: JobQuery, userId: string | null, meta: RequestMeta) {
+    await this.rateLimits.consume(
+      'discovery:ip',
+      meta.ip ?? 'unknown',
+      RATE_LIMITS.DISCOVERY_PER_IP,
+    );
+    const facts = userId ? await this.candidateFacts(userId) : null;
+
+    let origin: Point;
+    if (query.origin === 'profile') {
+      if (!facts?.locationId)
+        throw badRequest('Set your location on your profile first, or pick a place.');
+      origin = await this.locationPoint(facts.locationId);
+    } else {
+      origin = query.origin;
+    }
+
+    const radiusM = query.radiusKm * 1000;
+    const filters: Prisma.Sql[] = [
+      Prisma.sql`l.status = 'published'`,
+      Prisma.sql`l.expires_at > now()`,
+      Prisma.sql`o.status = 'active'`,
+    ];
+    if (query.q) {
+      filters.push(
+        Prisma.sql`(l.search @@ plainto_tsquery('simple', ${query.q}) OR l.title ILIKE ${`%${query.q}%`})`,
+      );
+    }
+    if (query.categoryId) filters.push(Prisma.sql`l.category_id = ${query.categoryId}::uuid`);
+    if (query.employmentTypes.length) {
+      filters.push(Prisma.sql`j.employment_type::text IN (${Prisma.join(query.employmentTypes)})`);
+    }
+    if (query.minSalary !== undefined) {
+      filters.push(
+        Prisma.sql`j.salary_visible AND COALESCE(j.salary_max, j.salary_min) >= ${query.minSalary}`,
+      );
+    }
+    if (facts) {
+      filters.push(Prisma.sql`NOT EXISTS (
+        SELECT 1 FROM talent.employer_blocks eb
+        WHERE eb.profile_id = ${facts.profileId}::uuid AND eb.organization_id = l.organization_id)`);
+    }
+    const modes = query.workModes.length ? query.workModes : ['on_site', 'hybrid'];
+    const where = Prisma.join(filters, ' AND ');
+
+    const eligible = await this.prisma.$queryRaw<
+      { id: string; m: number; lat: number; lng: number }[]
+    >`
+      SELECT l.id::text AS id, ST_Distance(loc.point, ${point(origin)}) AS m,
+             ST_Y(loc.point::geometry) AS lat, ST_X(loc.point::geometry) AS lng
+      FROM market.listings l
+      JOIN jobs.job_postings j ON j.listing_id = l.id
+      JOIN org.organizations o ON o.id = l.organization_id
+      JOIN org.branches b ON b.id = l.branch_id AND b.is_active
+      JOIN geo.locations loc ON loc.id = b.location_id
+      WHERE ${where}
+        AND j.work_mode::text IN (${Prisma.join(modes)})
+        AND ST_DWithin(loc.point, ${point(origin)}, ${radiusM})
+      ORDER BY m
+      LIMIT ${DISCOVERY_ELIGIBLE_LIMIT}`;
+
+    const rows = await this.prisma.listing.findMany({
+      where: { id: { in: eligible.map((e) => e.id) } },
+      select: JOB_CARD_SELECT,
+    });
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    const scored = eligible.flatMap(({ id, m, lat, lng }) => {
+      const row = byId.get(id);
+      if (!row) return [];
+      const match = facts
+        ? scoreMatch(facts, jobFacts(row), { meters: Number(m), radiusMeters: radiusM })
+        : null;
+      return [{ row, meters: Number(m), match, workplace: { lat, lng } }];
+    });
+
+    if (query.sort === 'newest') {
+      scored.sort(
+        (a, b) => (b.row.publishedAt?.getTime() ?? 0) - (a.row.publishedAt?.getTime() ?? 0),
+      );
+    } else if (query.sort === 'best' && facts) {
+      scored.sort(
+        (a, b) =>
+          bandOf(a.match!.score, a.meters, radiusM) - bandOf(b.match!.score, b.meters, radiusM) ||
+          b.match!.score - a.match!.score ||
+          a.meters - b.meters,
+      );
+    } // "nearest" and anonymous "best" keep distance order.
+
+    const start = query.cursor ?? 0;
+    const page = scored.slice(start, start + query.limit);
+    const next = start + query.limit < scored.length ? start + query.limit : null;
+
+    // Smart radius expansion: count what the next stops would add, never expand on our own.
+    let expansion: { radiusKm: number; count: number }[] = [];
+    const stops = nextStops(query.radiusKm);
+    if (scored.length < RADIUS_EXPANSION_THRESHOLD && stops.length) {
+      const counts = await this.prisma.$queryRaw<{ km: number; n: bigint }[]>`
+        SELECT s.km, count(*) FILTER (WHERE ST_DWithin(loc.point, ${point(origin)}, s.km * 1000)) AS n
+        FROM unnest(${stops}::int[]) AS s(km)
+        CROSS JOIN market.listings l
+        JOIN jobs.job_postings j ON j.listing_id = l.id
+        JOIN org.organizations o ON o.id = l.organization_id
+        JOIN org.branches b ON b.id = l.branch_id AND b.is_active
+        JOIN geo.locations loc ON loc.id = b.location_id
+        WHERE ${where}
+          AND j.work_mode::text IN (${Prisma.join(modes)})
+          AND ST_DWithin(loc.point, ${point(origin)}, ${stops.at(-1)! * 1000})
+        GROUP BY s.km ORDER BY s.km`;
+      expansion = stops.map((km) => ({
+        radiusKm: km,
+        count: Number(counts.find((c) => Number(c.km) === km)?.n ?? 0),
+      }));
+    }
+
+    const remote = start === 0 ? await this.remoteJobs(query, facts) : [];
+
+    return {
+      data: page.map((s) => ({ ...jobCard(s.row, s.meters, s.match), workplace: s.workplace })),
+      meta: {
+        total: scored.length,
+        nextCursor: next,
+        radiusKm: query.radiusKm,
+        expansion,
+        remote,
+        signedIn: Boolean(userId),
+        hasProfile: Boolean(facts),
+      },
+    };
+  }
+
+  /** Remote jobs open to the searcher's area, shown in their own section. */
+  private async remoteJobs(
+    query: JobQuery,
+    facts: (CandidateFacts & { profileId: string; district: string | null }) | null,
+  ) {
+    const rows = await this.prisma.listing.findMany({
+      where: {
+        status: 'published',
+        expiresAt: { gt: new Date() },
+        organization: {
+          status: 'active',
+          ...(facts ? { blockedBy: { none: { profileId: facts.profileId } } } : {}),
+        },
+        ...(query.categoryId ? { categoryId: query.categoryId } : {}),
+        ...(query.q ? { title: { contains: query.q, mode: 'insensitive' as const } } : {}),
+        job: {
+          workMode: 'remote',
+          ...(query.employmentTypes.length
+            ? { employmentType: { in: query.employmentTypes } }
+            : {}),
+          ...(facts?.district
+            ? { OR: [{ remoteDistrict: null }, { remoteDistrict: facts.district }] }
+            : {}),
+        },
+      },
+      select: JOB_CARD_SELECT,
+      orderBy: { publishedAt: 'desc' },
+      take: 10,
+    });
+    return rows.map((r) => jobCard(r, null, facts ? scoreMatch(facts, jobFacts(r), null) : null));
+  }
+
+  /** An organization's live jobs, newest first (public company page). */
+  async organizationJobs(slug: string) {
+    const rows = await this.prisma.listing.findMany({
+      where: {
+        status: 'published',
+        expiresAt: { gt: new Date() },
+        organization: { slug, status: 'active' },
+        job: { isNot: null },
+      },
+      select: JOB_CARD_SELECT,
+      orderBy: { publishedAt: 'desc' },
+      take: 50,
+    });
+    return rows.map((r) => jobCard(r, null, null));
+  }
+
+  /** Live job pins inside the map's view. */
+  async mapJobs(bounds: z.output<typeof mapBoundsSchema>, meta: RequestMeta) {
+    await this.rateLimits.consume(
+      'discovery:ip',
+      meta.ip ?? 'unknown',
+      RATE_LIMITS.DISCOVERY_PER_IP,
+    );
+    return this.prisma.$queryRaw<
+      { id: string; title: string; organization: string; lat: number; lng: number }[]
+    >`
+      SELECT l.id::text AS id, l.title, o.name AS organization,
+             ST_Y(loc.point::geometry) AS lat, ST_X(loc.point::geometry) AS lng
+      FROM market.listings l
+      JOIN jobs.job_postings j ON j.listing_id = l.id
+      JOIN org.organizations o ON o.id = l.organization_id AND o.status = 'active'
+      JOIN org.branches b ON b.id = l.branch_id AND b.is_active
+      JOIN geo.locations loc ON loc.id = b.location_id
+      WHERE l.status = 'published' AND l.expires_at > now()
+        AND ST_Intersects(loc.point,
+          ST_MakeEnvelope(${bounds.west}, ${bounds.south}, ${bounds.east}, ${bounds.north}, 4326)::geography)
+      ORDER BY l.published_at DESC
+      LIMIT 500`;
+  }
+
+  /** The signed-in candidate's match for one job. */
+  async matchForJob(jobId: string, userId: string) {
+    const facts = await this.candidateFacts(userId);
+    if (!facts) return null;
+    const row = await this.prisma.listing.findFirst({
+      where: { id: jobId, status: 'published', job: { isNot: null } },
+      select: {
+        ...JOB_CARD_SELECT,
+        branchId: true,
+        branch: {
+          select: {
+            name: true,
+            locationId: true,
+            location: { select: { municipality: true, district: true } },
+          },
+        },
+      },
+    });
+    if (!row) throw notFound('This job is not available.');
+    let distance: { meters: number; radiusMeters: number } | null = null;
+    if (row.branch && facts.locationId) {
+      const rows = await this.prisma.$queryRaw<{ m: number }[]>`
+        SELECT ST_Distance(a.point, b.point) AS m FROM geo.locations a, geo.locations b
+        WHERE a.id = ${facts.locationId}::uuid AND b.id = ${row.branch.locationId}::uuid`;
+      const profile = await this.prisma.candidateProfile.findUnique({
+        where: { id: facts.profileId },
+        select: { preferredRadiusKm: true },
+      });
+      distance = {
+        meters: Number(rows[0]?.m ?? 0),
+        radiusMeters: (profile?.preferredRadiusKm ?? 10) * 1000,
+      };
+    }
+    const result = scoreMatch(facts, jobFacts(row), distance);
+    return {
+      ...result,
+      distanceKm: distance ? Math.round(distance.meters / 100) / 10 : null,
+      missingLocation: !facts.locationId,
+    };
+  }
+
+  // --- Candidates near a branch (employers) ----------------------------------
+
+  async discoverCandidates(
+    orgId: string,
+    query: CandidateQuery,
+    userId: string,
+    meta: RequestMeta,
+  ) {
+    await this.rateLimits.consume(
+      'discovery:candidates',
+      orgId,
+      RATE_LIMITS.CANDIDATE_DISCOVERY_PER_ORG,
+    );
+    const branch = await this.prisma.branch.findFirst({
+      where: { id: query.branchId, organizationId: orgId },
+      select: { locationId: true },
+    });
+    if (!branch) throw badRequest('Choose a branch of this organization.');
+    const origin = await this.locationPoint(branch.locationId);
+
+    let jobRow: JobCardRow | null = null;
+    if (query.jobId) {
+      jobRow = await this.prisma.listing.findFirst({
+        where: { id: query.jobId, organizationId: orgId, job: { isNot: null } },
+        select: JOB_CARD_SELECT,
+      });
+      if (!jobRow) throw badRequest('Choose a job of this organization.');
+    }
+
+    const radiusM = query.radiusKm * 1000;
+    const skillFilter = query.skills.length
+      ? Prisma.sql`AND EXISTS (
+          SELECT 1 FROM talent.candidate_skills cs JOIN taxonomy.skills s ON s.id = cs.skill_id
+          WHERE cs.profile_id = p.id AND s.name IN (${Prisma.join(query.skills)}))`
+      : Prisma.empty;
+
+    // Distances use the ~500 m snapped display point, never the exact one.
+    const eligible = await this.prisma.$queryRaw<{ id: string; m: number }[]>`
+      SELECT p.id::text AS id, ST_Distance(loc.display_point, ${point(origin)}) AS m
+      FROM talent.candidate_profiles p
+      JOIN identity.users u ON u.id = p.user_id AND u.status = 'active'
+      JOIN geo.locations loc ON loc.id = p.location_id
+      WHERE p.visibility IN ('employer_discoverable', 'public')
+        AND NOT p.is_paused
+        AND loc.display_point IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM talent.employer_blocks eb
+                        WHERE eb.profile_id = p.id AND eb.organization_id = ${orgId}::uuid)
+        AND ST_DWithin(loc.display_point, ${point(origin)}, ${radiusM})
+        ${skillFilter}
+      ORDER BY m
+      LIMIT ${DISCOVERY_ELIGIBLE_LIMIT}`;
+
+    const profiles = await this.prisma.candidateProfile.findMany({
+      where: { id: { in: eligible.map((e) => e.id) } },
+      select: {
+        id: true,
+        headline: true,
+        availability: true,
+        expectedSalaryMin: true,
+        expectedSalaryMax: true,
+        user: { select: { fullName: true } },
+        location: { select: { municipality: true, district: true } },
+        skills: { select: { skillId: true, skill: { select: { name: true } } } },
+        categories: { select: { categoryId: true } },
+        experiences: { select: { startDate: true, endDate: true } },
+        educations: { select: { level: true } },
+      },
+    });
+    const byId = new Map(profiles.map((p) => [p.id, p]));
+    const results = eligible.flatMap(({ id, m }) => {
+      const p = byId.get(id);
+      if (!p) return [];
+      const months = totalExperienceMonths(p.experiences);
+      const match = jobRow
+        ? scoreMatch(
+            {
+              skillIds: new Set(p.skills.map((s) => s.skillId)),
+              totalExperienceMonths: months,
+              hasExperienceEntries: p.experiences.length > 0,
+              expectedSalaryMin: p.expectedSalaryMin,
+              expectedSalaryMax: p.expectedSalaryMax,
+              categoryIds: new Set(p.categories.map((c) => c.categoryId)),
+              highestEducation: highestEducation(p.educations.map((e) => e.level)),
+              availability: p.availability,
+            },
+            jobFacts(jobRow),
+            { meters: Number(m), radiusMeters: radiusM },
+          )
+        : null;
+      return [
+        {
+          meters: Number(m),
+          match,
+          card: {
+            id: p.id,
+            fullName: p.user.fullName,
+            headline: p.headline,
+            area:
+              [p.location?.municipality, p.location?.district].filter(Boolean).join(', ') || null,
+            distanceKm: roundedKm(Number(m)),
+            totalExperienceMonths: months,
+            availability: p.availability,
+            skills: p.skills
+              .map((s) => s.skill.name)
+              .sort()
+              .slice(0, 8),
+            match: match ? { score: match.score, reasons: match.reasons } : null,
+          },
+        },
+      ];
+    });
+    if (jobRow) {
+      results.sort(
+        (a, b) =>
+          bandOf(a.match!.score, a.meters, radiusM) - bandOf(b.match!.score, b.meters, radiusM) ||
+          b.match!.score - a.match!.score ||
+          a.meters - b.meters,
+      );
+    }
+
+    await this.audit.record(
+      {
+        action: AUDIT_ACTIONS.ORG_CANDIDATE_SEARCHED,
+        actorUserId: userId,
+        organizationId: orgId,
+        targetType: 'branch',
+        targetId: query.branchId,
+        metadata: {
+          radiusKm: query.radiusKm,
+          jobId: query.jobId,
+          skills: query.skills,
+          results: results.length,
+        },
+      },
+      meta,
+    );
+
+    const start = query.cursor ?? 0;
+    return {
+      data: results.slice(start, start + query.limit).map((r) => r.card),
+      meta: {
+        total: results.length,
+        nextCursor: start + query.limit < results.length ? start + query.limit : null,
+      },
+    };
+  }
+
+  /** A discoverable candidate's profile for an employer. Contact details stay hidden (Q5). */
+  async candidateForOrg(orgId: string, profileId: string, userId: string, meta: RequestMeta) {
+    await this.rateLimits.consume('candidate:view', orgId, RATE_LIMITS.CANDIDATE_VIEW_PER_ORG);
+    const p = await this.prisma.candidateProfile.findFirst({
+      where: {
+        id: profileId,
+        visibility: { in: ['employer_discoverable', 'public'] },
+        isPaused: false,
+        user: { status: 'active' },
+        blocks: { none: { organizationId: orgId } },
+      },
+      select: {
+        id: true,
+        headline: true,
+        summary: true,
+        availability: true,
+        employmentTypes: true,
+        workModes: true,
+        expectedSalaryMin: true,
+        expectedSalaryMax: true,
+        user: { select: { fullName: true } },
+        location: { select: { municipality: true, district: true } },
+        experiences: {
+          select: {
+            id: true,
+            title: true,
+            companyName: true,
+            startDate: true,
+            endDate: true,
+            description: true,
+          },
+          orderBy: { startDate: 'desc' },
+        },
+        educations: {
+          select: { id: true, level: true, institution: true, fieldOfStudy: true, endYear: true },
+        },
+        skills: { select: { years: true, skill: { select: { id: true, name: true } } } },
+        languages: {
+          select: { proficiency: true, language: { select: { code: true, name: true } } },
+        },
+      },
+    });
+    if (!p) throw notFound('This candidate is not available.');
+    await this.audit.record(
+      {
+        action: AUDIT_ACTIONS.ORG_CANDIDATE_VIEWED,
+        actorUserId: userId,
+        organizationId: orgId,
+        targetType: 'candidate_profile',
+        targetId: p.id,
+      },
+      meta,
+    );
+    const day = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
+    return {
+      id: p.id,
+      fullName: p.user.fullName,
+      headline: p.headline,
+      summary: p.summary,
+      area: [p.location?.municipality, p.location?.district].filter(Boolean).join(', ') || null,
+      availability: p.availability,
+      employmentTypes: p.employmentTypes,
+      workModes: p.workModes,
+      expectedSalaryMin: p.expectedSalaryMin,
+      expectedSalaryMax: p.expectedSalaryMax,
+      totalExperienceMonths: totalExperienceMonths(p.experiences),
+      experiences: p.experiences.map((e) => ({
+        ...e,
+        startDate: day(e.startDate),
+        endDate: day(e.endDate),
+      })),
+      educations: p.educations,
+      skills: p.skills.map((s) => ({ ...s.skill, years: s.years })),
+      languages: p.languages.map((l) => ({ ...l.language, proficiency: l.proficiency })),
+      contactNote: 'Contact details are shared when the candidate applies to one of your jobs.',
+    };
+  }
+
+  // --- Places ----------------------------------------------------------------
+
+  searchLocalities(q: string) {
+    return this.prisma.$queryRaw<
+      { id: string; name: string; district: string; province: string; lat: number; lng: number }[]
+    >`
+      SELECT id::text AS id, name, district, province,
+             ST_Y(point::geometry) AS lat, ST_X(point::geometry) AS lng
+      FROM geo.localities
+      WHERE name ILIKE ${`%${q}%`} OR district ILIKE ${`${q}%`} OR similarity(name, ${q}) > 0.3
+      ORDER BY (name ILIKE ${`${q}%`}) DESC, similarity(name, ${q}) DESC, sort_order
+      LIMIT 10`;
+  }
+}

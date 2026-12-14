@@ -406,6 +406,8 @@ model Branch {
   /// One headquarters per organization.
   @@unique([organizationId], where: raw("is_headquarters"), map: "branches_one_headquarters_key")
   @@index([organizationId])
+  /// Nearby search starts from locations in range, then finds their branches.
+  @@index([locationId], where: raw("is_active"), map: "branches_active_location_idx")
   @@map("branches")
   @@schema("org")
 }
@@ -638,6 +640,8 @@ model CandidateProfile {
   categories   CandidateCategory[]
   applications Application[]
 
+  /// Employers' nearby candidate search: discoverable profiles by place.
+  @@index([locationId], where: raw("visibility <> 'private' AND NOT is_paused"), map: "candidate_profiles_discoverable_location_idx")
   @@map("candidate_profiles")
   @@schema("talent")
 }
@@ -956,6 +960,8 @@ model Listing {
   @@unique([organizationId, id])
   @@index([organizationId, status])
   @@index([status, expiresAt])
+  /// Open jobs at a branch (nearby search).
+  @@index([branchId], where: raw("status = 'published'"), map: "listings_published_branch_idx")
   @@index([search], type: Gin, map: "listings_search_idx")
   @@index([title(ops: raw("gin_trgm_ops"))], type: Gin, map: "listings_title_trgm_idx")
   @@map("listings")

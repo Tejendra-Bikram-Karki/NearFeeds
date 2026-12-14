@@ -3,7 +3,7 @@
 import { EMPLOYMENT_TYPES, LABELS, RADIUS_STOPS_KM } from '@nearfeeds/constants';
 import { Alert, Button, cn, Input, Select } from '@nearfeeds/ui';
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { JobCardView } from '../../../components/job-card';
 import { JobMap, type MapPin } from '../../../components/map/job-map';
 import { type Origin, PlacePicker } from '../../../components/place-picker';
@@ -37,6 +37,9 @@ export function JobSearch({ initialQuery = '' }: { initialQuery?: string }) {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [view, setView] = useState<'list' | 'map'>('list');
+  /** Only the newest search may update the page; slower earlier ones are ignored. */
+  const latest = useRef(0);
+  const lastParams = useRef<Params | null>(null);
 
   interface Params {
     origin: Origin;
@@ -46,7 +49,10 @@ export function JobSearch({ initialQuery = '' }: { initialQuery?: string }) {
   }
 
   // Runs from event handlers (and once on load), never from an effect.
-  const run = async ({ origin: o, radiusKm: r, filters: f, cursor }: Params) => {
+  const run = async (params: Params) => {
+    const { origin: o, radiusKm: r, filters: f, cursor } = params;
+    const id = ++latest.current;
+    lastParams.current = params;
     setLoading(true);
     setError(null);
     try {
@@ -61,12 +67,14 @@ export function JobSearch({ initialQuery = '' }: { initialQuery?: string }) {
           ...(cursor ? { cursor } : {}),
         },
       });
+      if (id !== latest.current) return;
       setJobs((prev) => (cursor ? [...prev, ...res.data] : res.data));
       setMeta((prev) => (cursor && prev ? { ...res.meta, remote: prev.remote } : res.meta));
     } catch (e) {
+      if (id !== latest.current) return;
       setError(e instanceof Error ? e.message : 'Search failed.');
     } finally {
-      setLoading(false);
+      if (id === latest.current) setLoading(false);
     }
   };
 
@@ -233,7 +241,20 @@ export function JobSearch({ initialQuery = '' }: { initialQuery?: string }) {
           to see match scores.
         </Alert>
       ) : null}
-      {error ? <Alert tone="danger">{error}</Alert> : null}
+      {error ? (
+        <Alert tone="danger">
+          <span className="flex flex-wrap items-center justify-between gap-2">
+            <span>{error}</span>
+            <button
+              type="button"
+              onClick={() => lastParams.current && void run(lastParams.current)}
+              className="rounded-md border border-current px-2.5 py-1 text-sm font-medium"
+            >
+              Try again
+            </button>
+          </span>
+        </Alert>
+      ) : null}
 
       <div className="flex items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground" aria-live="polite">

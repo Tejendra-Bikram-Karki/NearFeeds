@@ -19,6 +19,7 @@ const ICON: Record<string, string> = {
   [N.INTERVIEW_FEEDBACK]: '✅',
   [N.POST_COMMENT]: '💬',
   [N.MESSAGE_REQUEST]: '✉️',
+  [N.POST_REMOVED]: '🛡️',
 };
 
 /** One notification row, shared by the bell panel and the notifications page. */

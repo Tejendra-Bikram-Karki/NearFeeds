@@ -3,8 +3,11 @@ import { LoggerModule } from 'nestjs-pino';
 import { resolveRequestId } from './common/request-id';
 import { API_CONFIG, ConfigModule } from './config/config.module';
 import type { ApiEnv } from './config/env';
+import { AuditModule } from './audit/audit.module';
 import { HealthModule } from './health/health.module';
+import { IdentityModule } from './identity/identity.module';
 import { DatabaseModule } from './infrastructure/database.module';
+import { MessagingModule } from './infrastructure/messaging/messaging.module';
 import { RedisModule } from './infrastructure/redis.module';
 
 @Module({
@@ -40,7 +43,10 @@ import { RedisModule } from './infrastructure/redis.module';
     }),
     DatabaseModule,
     RedisModule,
+    MessagingModule,
+    AuditModule,
     HealthModule,
+    IdentityModule,
   ],
 })
 export class AppModule {}

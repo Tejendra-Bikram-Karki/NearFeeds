@@ -1,0 +1,121 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Query,
+  Req,
+} from '@nestjs/common';
+import { ApiTags } from '@nestjs/swagger';
+import { PLATFORM_PERMISSIONS as P } from '@nearfeeds/constants';
+import {
+  adminUserListQuerySchema,
+  auditLogQuerySchema,
+  disableUserSchema,
+  roleGrantSchema,
+} from '@nearfeeds/validation';
+import type { z } from 'zod';
+import { requestMeta } from '../common/request-context';
+import { ZodPipe } from '../common/zod-body.pipe';
+import type { AuthContext } from '../identity/auth.types';
+import { Auth } from '../identity/decorators';
+import { AdminService } from './admin.service';
+import { type AccessRequest, RequirePermissions } from './permissions.guard';
+
+const uuid = new ParseUUIDPipe();
+
+@ApiTags('Admin')
+@Controller('admin')
+export class AdminController {
+  constructor(private readonly admin: AdminService) {}
+
+  @Get('users')
+  @RequirePermissions(P.USERS_READ)
+  listUsers(
+    @Query(new ZodPipe(adminUserListQuerySchema)) query: z.output<typeof adminUserListQuerySchema>,
+  ) {
+    return this.admin.listUsers(query);
+  }
+
+  @Get('users/:id')
+  @RequirePermissions(P.USERS_READ)
+  async getUser(@Param('id', uuid) id: string) {
+    return { data: await this.admin.getUser(id) };
+  }
+
+  @Post('users/:id/disable')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions(P.USERS_MANAGE)
+  async disableUser(
+    @Auth() auth: AuthContext,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(disableUserSchema)) body: z.output<typeof disableUserSchema>,
+    @Req() req: AccessRequest,
+  ) {
+    const access = req.platformAccess ?? { roles: [], permissions: new Set<string>() };
+    return {
+      data: await this.admin.disableUser(
+        { id: auth.user.id, access },
+        id,
+        body.reason,
+        requestMeta(req),
+      ),
+    };
+  }
+
+  @Post('users/:id/enable')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions(P.USERS_MANAGE)
+  async enableUser(
+    @Auth() auth: AuthContext,
+    @Param('id', uuid) id: string,
+    @Req() req: AccessRequest,
+  ) {
+    return { data: await this.admin.enableUser(auth.user.id, id, requestMeta(req)) };
+  }
+
+  @Get('roles')
+  @RequirePermissions(P.USERS_READ)
+  async listRoles() {
+    const roles = await this.admin.listPlatformRoles();
+    return {
+      data: roles.map((r) => ({ ...r, permissions: r.permissions.map((p) => p.permissionKey) })),
+    };
+  }
+
+  @Post('users/:id/roles')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions(P.ROLES_ASSIGN)
+  async grantRole(
+    @Auth() auth: AuthContext,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(roleGrantSchema)) body: z.output<typeof roleGrantSchema>,
+    @Req() req: AccessRequest,
+  ) {
+    return { data: await this.admin.grantRole(auth.user.id, id, body, requestMeta(req)) };
+  }
+
+  @Delete('users/:id/roles/:roleKey')
+  @RequirePermissions(P.ROLES_ASSIGN)
+  async revokeRole(
+    @Auth() auth: AuthContext,
+    @Param('id', uuid) id: string,
+    @Param('roleKey') roleKey: string,
+    @Req() req: AccessRequest,
+  ) {
+    return { data: await this.admin.revokeRole(auth.user.id, id, roleKey, requestMeta(req)) };
+  }
+
+  @Get('audit-logs')
+  @RequirePermissions(P.AUDIT_READ)
+  listAuditLogs(
+    @Query(new ZodPipe(auditLogQuerySchema)) query: z.output<typeof auditLogQuerySchema>,
+  ) {
+    return this.admin.listAuditLogs(query);
+  }
+}

@@ -16,19 +16,9 @@ export const SECTORS = [
 
 export const FEATURE_FLAGS = [
   {
-    key: 'auth.phone_signup',
-    enabled: true,
-    description: 'Allow sign-up and login with a phone number and SMS code.',
-  },
-  {
     key: 'auth.google_login',
     enabled: false,
     description: 'Show "Continue with Google". Off until OAuth is configured.',
-  },
-  {
-    key: 'auth.mfa_for_platform_roles',
-    enabled: true,
-    description: 'Require two-factor sign-in for every platform role.',
   },
 ] as const;
 

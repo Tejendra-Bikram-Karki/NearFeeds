@@ -155,6 +155,14 @@ export const disableUserSchema = z.object({
 
 export const roleGrantSchema = z.object({
   roleKey: z.string().trim().min(1).max(64),
+  /** The granting admin's own password; required to grant Super Admin. */
+  confirmPassword: z.string().max(PASSWORD_MAX_LENGTH).optional(),
+});
+
+export const auditLogQuerySchema = paginationQuerySchema.extend({
+  action: z.string().trim().max(100).optional(),
+  actorUserId: z.uuid().optional(),
+  targetId: z.string().trim().max(100).optional(),
 });
 
 export const adminUserListQuerySchema = paginationQuerySchema.extend({

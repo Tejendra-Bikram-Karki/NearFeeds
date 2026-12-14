@@ -41,6 +41,9 @@ export const RATE_LIMITS = {
   CANDIDATE_VIEW_PER_ORG: [200, 60 * 60],
   /** Applications a candidate can send in a day. */
   APPLY_PER_USER: [30, 24 * 60 * 60],
+  /** Feed posts a person can publish in a day, and comments in an hour. */
+  POST_PER_USER: [20, 24 * 60 * 60],
+  COMMENT_PER_USER: [60, 60 * 60],
 } as const satisfies Record<string, readonly [number, number]>;
 
 /** Default country for phone numbers entered without a country code. */
@@ -97,5 +100,8 @@ export const AUDIT_ACTIONS = {
   APPLICATION_NOTE_ADDED: 'application.note_added',
   INTERVIEW_SCHEDULED: 'interview.scheduled',
   INTERVIEW_UPDATED: 'interview.updated',
+  POST_DELETED: 'post.deleted',
+  POST_REPORTED: 'post.reported',
+  COMMENT_DELETED: 'comment.deleted',
 } as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[keyof typeof AUDIT_ACTIONS];

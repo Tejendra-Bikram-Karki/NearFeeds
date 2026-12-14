@@ -445,3 +445,27 @@ export function timeAgo(iso: string): string {
   if (d === 1) return 'yesterday';
   return d < 7 ? `${d} days ago` : new Date(iso).toLocaleDateString('en-GB');
 }
+
+/** A post in the nearby feed. */
+export interface FeedPost {
+  id: string;
+  kind: 'update' | 'hiring' | 'seeking' | 'question';
+  body: string;
+  createdAt: string;
+  author: { id: string; name: string; headline: string | null };
+  area: { id: string; name: string; district: string };
+  distanceKm: number | null;
+  reactionCount: number;
+  commentCount: number;
+  reactions: { type: 'like' | 'celebrate' | 'support' | 'insightful'; count: number }[];
+  myReaction: 'like' | 'celebrate' | 'support' | 'insightful' | null;
+  mine: boolean;
+}
+
+export interface FeedComment {
+  id: string;
+  body: string;
+  createdAt: string;
+  author: { id: string; name: string; headline: string | null };
+  canDelete: boolean;
+}

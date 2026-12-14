@@ -13,6 +13,7 @@ import { NotificationBell } from './notifications';
 
 const NAV: { href: Route; label: string }[] = [
   { href: '/dashboard', label: 'Home' },
+  { href: '/feed' as Route, label: 'Feed' },
   { href: '/jobs', label: 'Find jobs' },
   { href: '/profile', label: 'My profile' },
   { href: '/applications', label: 'My applications' },

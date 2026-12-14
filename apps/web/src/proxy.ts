@@ -16,6 +16,7 @@ export function proxy(request: NextRequest) {
 export const config = {
   matcher: [
     '/dashboard/:path*',
+    '/feed/:path*',
     '/profile/:path*',
     '/applications/:path*',
     '/notifications/:path*',

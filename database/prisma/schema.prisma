@@ -12,7 +12,7 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  schemas  = ["public", "identity", "access", "org", "geo", "talent", "taxonomy", "trust", "market", "jobs", "recruit", "ops"]
+  schemas  = ["public", "identity", "access", "org", "geo", "talent", "taxonomy", "trust", "market", "jobs", "recruit", "ops", "social"]
 }
 
 // ---------------------------------------------------------------------------
@@ -63,6 +63,10 @@ model User {
   applicationEvents    ApplicationEvent[]   @relation("ApplicationEventActor")
   createdInterviews    Interview[]          @relation("InterviewCreator")
   notifications        Notification[]
+  posts                Post[]
+  postReactions        PostReaction[]
+  postComments         PostComment[]
+  postReports          PostReport[]
 
   @@map("users")
   @@schema("identity")
@@ -998,6 +1002,7 @@ model Locality {
   province  String                                @db.VarChar(100)
   point     Unsupported("geography(Point, 4326)")
   sortOrder Int                                   @default(0) @map("sort_order")
+  posts     Post[]
 
   @@unique([name, district])
   @@index([point], type: Gist, map: "localities_point_idx")
@@ -1173,4 +1178,109 @@ model Notification {
   @@index([emailNextAttemptAt], where: raw("email_status = 'pending'"), map: "notifications_email_pending_idx")
   @@map("notifications")
   @@schema("ops")
+}
+
+// ---------------------------------------------------------------------------
+// social: the nearby feed. Posts are pinned to a named locality, never to
+// anyone's exact location. Counts are kept on the post so the feed reads fast.
+// ---------------------------------------------------------------------------
+
+enum PostKind {
+  update
+  hiring
+  seeking
+  question
+
+  @@schema("social")
+}
+
+enum PostStatus {
+  published
+  removed
+
+  @@schema("social")
+}
+
+enum ReactionType {
+  like
+  celebrate
+  support
+  insightful
+
+  @@schema("social")
+}
+
+model Post {
+  id            String     @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  authorUserId  String     @map("author_user_id") @db.Uuid
+  kind          PostKind
+  body          String     @db.VarChar(3000)
+  localityId    String     @map("locality_id") @db.Uuid
+  status        PostStatus @default(published)
+  removedReason String?    @map("removed_reason") @db.VarChar(500)
+  reactionCount Int        @default(0) @map("reaction_count")
+  commentCount  Int        @default(0) @map("comment_count")
+  createdAt     DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  author    User           @relation(fields: [authorUserId], references: [id], onDelete: Cascade)
+  locality  Locality       @relation(fields: [localityId], references: [id], onDelete: Restrict)
+  reactions PostReaction[]
+  comments  PostComment[]
+  reports   PostReport[]
+
+  @@index([id(sort: Desc)], where: raw("status = 'published'"), map: "posts_published_idx")
+  @@index([authorUserId, id(sort: Desc)])
+  @@index([localityId])
+  @@map("posts")
+  @@schema("social")
+}
+
+model PostReaction {
+  postId    String       @map("post_id") @db.Uuid
+  userId    String       @map("user_id") @db.Uuid
+  type      ReactionType
+  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([postId, userId])
+  @@index([userId])
+  @@map("post_reactions")
+  @@schema("social")
+}
+
+model PostComment {
+  id           String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  postId       String   @map("post_id") @db.Uuid
+  authorUserId String   @map("author_user_id") @db.Uuid
+  body         String   @db.VarChar(1000)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  post   Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author User @relation(fields: [authorUserId], references: [id], onDelete: Cascade)
+
+  @@index([postId, id])
+  @@index([authorUserId])
+  @@map("post_comments")
+  @@schema("social")
+}
+
+/// A member's report of a post, for the moderation queue.
+model PostReport {
+  id             String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  postId         String    @map("post_id") @db.Uuid
+  reporterUserId String    @map("reporter_user_id") @db.Uuid
+  reason         String    @db.VarChar(500)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  resolvedAt     DateTime? @map("resolved_at") @db.Timestamptz(3)
+
+  post     Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  reporter User @relation(fields: [reporterUserId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, reporterUserId])
+  @@index([createdAt], where: raw("resolved_at IS NULL"), map: "post_reports_open_idx")
+  @@map("post_reports")
+  @@schema("social")
 }

@@ -66,3 +66,6 @@ export type MatchFactor = keyof typeof MATCH_WEIGHTS;
 
 /** Score bands: "strong" at 70+, "reasonable" 50 to 69; "nearby" is within half the radius. */
 export const MATCH_BANDS = { strong: 70, reasonable: 50 } as const;
+
+/** Jobs one member can keep saved at a time. */
+export const SAVED_JOBS_MAX = 200;

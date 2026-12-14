@@ -35,7 +35,7 @@ type Point = { lat: number; lng: number };
 const point = (p: Point) =>
   Prisma.sql`ST_SetSRID(ST_MakePoint(${p.lng}, ${p.lat}), 4326)::geography`;
 
-const JOB_CARD_SELECT = {
+export const JOB_CARD_SELECT = {
   id: true,
   title: true,
   publishedAt: true,
@@ -61,7 +61,7 @@ const JOB_CARD_SELECT = {
     },
   },
 } as const satisfies Prisma.ListingSelect;
-type JobCardRow = Prisma.ListingGetPayload<{ select: typeof JOB_CARD_SELECT }>;
+export type JobCardRow = Prisma.ListingGetPayload<{ select: typeof JOB_CARD_SELECT }>;
 
 function jobFacts(row: JobCardRow): JobFacts {
   const j = row.job!;
@@ -77,7 +77,7 @@ function jobFacts(row: JobCardRow): JobFacts {
   };
 }
 
-function jobCard(
+export function jobCard(
   row: JobCardRow,
   meters: number | null,
   match: ReturnType<typeof scoreMatch> | null,

@@ -36,12 +36,9 @@ export function ApplicationsList() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">My applications</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Jobs you applied to. Employers see your profile as it was when you applied.
-        </p>
-      </div>
+      <p className="text-sm text-muted-foreground">
+        Jobs you applied to. Employers see your profile as it was when you applied.
+      </p>
       {message ? <Alert tone={message.tone}>{message.text}</Alert> : null}
       {list.error ? <Alert tone="danger">{list.error.message}</Alert> : null}
       {!list.data && !list.error ? (

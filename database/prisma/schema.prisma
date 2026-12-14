@@ -78,6 +78,7 @@ model User {
   sentMessages         Message[]
   blocksMade           UserBlock[]          @relation("Blocker")
   blocksReceived       UserBlock[]          @relation("Blocked")
+  savedListings        SavedListing[]
 
   @@index([fullName(ops: raw("gin_trgm_ops"))], type: Gin, map: "users_full_name_trgm_idx")
   @@map("users")
@@ -957,6 +958,8 @@ model Listing {
   job          JobPosting?
   applications Application[]
 
+  savedBy SavedListing[]
+
   @@unique([organizationId, id])
   @@index([organizationId, status])
   @@index([status, expiresAt])
@@ -1393,4 +1396,20 @@ model UserBlock {
   @@index([blockedUserId])
   @@map("user_blocks")
   @@schema("social")
+}
+
+/// Jobs a member bookmarked to come back to.
+model SavedListing {
+  userId    String   @map("user_id") @db.Uuid
+  listingId String   @map("listing_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  listing Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@id([userId, listingId])
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([listingId])
+  @@map("saved_listings")
+  @@schema("market")
 }

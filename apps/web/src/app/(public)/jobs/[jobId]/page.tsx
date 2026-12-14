@@ -9,6 +9,7 @@ import { SiteHeader } from '@/components/site-header';
 import { VerificationBadge } from '@/components/verification-badge';
 import { areaName, formatSalary } from '@/lib/types';
 import { jobPostingJsonLd, jsonLdString, summary } from '@/lib/seo';
+import { SaveJobButton } from '@/components/save-job-button';
 import { ApplyCard } from './apply-card';
 import { loadPublicJob } from './load';
 import { MatchCard } from './match-card';
@@ -180,6 +181,7 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
         </article>
         <aside id="apply" className="space-y-4 lg:sticky lg:top-6 lg:self-start">
           <ApplyCard jobId={job.id} organizationName={job.organization.name} />
+          <SaveJobButton jobId={job.id} variant="button" className="w-full [&>button]:w-full" />
           <MatchCard jobId={job.id} />
           {job.workplace ? (
             <JobMapStatic point={job.workplace} title={job.organization.name} />

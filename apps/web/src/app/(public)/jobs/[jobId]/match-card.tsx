@@ -1,6 +1,6 @@
 'use client';
 
-import { Button, Card } from '@nearfeeds/ui';
+import { Card } from '@nearfeeds/ui';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { ApiError, api } from '../../../../lib/api-client';
@@ -84,9 +84,6 @@ export function MatchCard({ jobId }: { jobId: string }) {
           ) : null}
         </div>
       ) : null}
-      <Button className="mt-4 w-full" disabled>
-        Applying opens in the next release
-      </Button>
     </Card>
   );
 }

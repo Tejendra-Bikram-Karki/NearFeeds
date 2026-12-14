@@ -8,6 +8,7 @@ import { JobMapStatic } from '@/components/map/job-map-static';
 import { SiteHeader } from '@/components/site-header';
 import { VerificationBadge } from '@/components/verification-badge';
 import { areaName, formatSalary, type PublicJob } from '@/lib/types';
+import { ApplyCard } from './apply-card';
 import { MatchCard } from './match-card';
 
 const load = cache(async (id: string): Promise<PublicJob | null> => {
@@ -117,6 +118,7 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
           </p>
         </article>
         <aside className="space-y-4">
+          <ApplyCard jobId={job.id} organizationName={job.organization.name} />
           <MatchCard jobId={job.id} />
           {job.workplace ? (
             <JobMapStatic point={job.workplace} title={job.organization.name} />

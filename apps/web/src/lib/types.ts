@@ -256,3 +256,26 @@ export function formatDistance(km: number | null): string | null {
   if (km === null) return null;
   return km < 1 ? 'Under 1 km' : `${km} km away`;
 }
+
+/** One of my applications, as the candidate sees it. */
+export interface MyApplication {
+  id: string;
+  status: string;
+  coverNote: string | null;
+  matchScore: number | null;
+  submittedAt: string;
+  withdrawnAt: string | null;
+  updatedAt: string;
+  resumeFileName: string | null;
+  canWithdraw: boolean;
+  job: {
+    id: string;
+    title: string;
+    displayStatus: string;
+    employmentType: string | null;
+    workMode: string | null;
+    area: string | null;
+    organization: { name: string; slug: string; verification: string };
+  };
+  events?: { type: string; toStatus: string | null; createdAt: string }[];
+}

@@ -1,40 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { createPrismaClient } from '@nearfeeds/database';
 import { expect, type Page, test } from '@playwright/test';
-import { apiSignUp } from './support/helpers';
+import { verifiedEmployer } from './support/helpers';
 
 async function logIn(page: Page, email: string, password: string) {
   await page.getByLabel('Email or mobile number').fill(email);
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Log in' }).click();
-}
-
-/** An organization with a head office at Basantapur, marked verified so jobs go live at once. */
-async function verifiedEmployer() {
-  const owner = await apiSignUp('jobs-owner');
-  const org = await owner.session.post('/orgs', {
-    name: `Valley Accounts ${randomUUID().slice(0, 6)}`,
-  });
-  expect(org.status()).toBe(201);
-  const orgId = ((await org.json()) as { data: { id: string } }).data.id;
-  const branch = await owner.session.post(`/orgs/${orgId}/branches`, {
-    name: 'Basantapur office',
-    isHeadquarters: true,
-    location: { lat: 27.7042, lng: 85.3067, source: 'manual' },
-  });
-  expect(branch.status()).toBe(201);
-  await owner.session.dispose();
-
-  const prisma = createPrismaClient({ connectionString: process.env['DATABASE_URL']! });
-  try {
-    await prisma.organization.update({
-      where: { id: orgId },
-      data: { verification: 'verified', verifiedAt: new Date() },
-    });
-  } finally {
-    await prisma.$disconnect();
-  }
-  return { ...owner, orgId };
 }
 
 test('an employer posts a job and a visitor finds it near Kathmandu', async ({ page, browser }) => {

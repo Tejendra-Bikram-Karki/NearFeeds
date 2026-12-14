@@ -132,9 +132,24 @@ API and worker communicate through the database outbox (from M2) and Redis queue
   distances. Searches and profile views are audited and rate limited per organization.
   Contact details are never shown here (Q5: only after the candidate applies, M5).
 
+## Applications (M5, in sprints)
+
+- **Sprint 1 (this):** a signed-in candidate with a profile headline applies to a live job
+  with an optional note, follows it under "My applications" and can withdraw it (and apply
+  again later). Applying twice returns the first application: the unique job-and-candidate
+  pair makes it idempotent, so no `Idempotency-Key` header is needed for this endpoint.
+- **What the employer receives is frozen:** `recruit.applications.profile_snapshot` holds
+  the employer view of the profile plus email and phone (applying is the consent to share
+  them, Q5), and `resume_document_id` the resume sent. A resume sent with an application
+  that is not withdrawn cannot be deleted.
+- **History:** `recruit.application_events` is append-only (a trigger refuses UPDATE and
+  direct DELETE; foreign-key cascades still work). Submitting and withdrawing are audited.
+- **Next sprints:** employer applicant list and pipeline moves, notifications by email,
+  screening questions and saved jobs, then candidate invitations.
+
 ## Milestones
 
 M1 foundation → M2 identity, access and audit → M3 organizations and candidate
-profiles → M4 jobs, discovery and matching (this) → M5 applications (closed beta) → M6
+profiles → M4 jobs, discovery and matching → M5 applications (closed beta, in progress) → M6
 recruitment and communication → M7 alerts, analytics and administration → M8 SaaS
 foundations and hardening → M9 production launch.

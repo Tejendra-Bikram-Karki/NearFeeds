@@ -378,6 +378,22 @@ export class CandidateService {
   }
 
   /**
+   * What an employer receives with an application: the employer view plus contact
+   * details, which the candidate agrees to share by applying (Q5). Frozen on the
+   * application so later profile edits do not change what was sent.
+   */
+  async applicationSnapshot(userId: string) {
+    const p = await this.get(userId);
+    const { contactNote: _note, ...preview } = await this.employerPreview(userId);
+    return {
+      ...preview,
+      contact: { email: p.email, phone: p.phone },
+      resume: p.resume ? { fileName: p.resume.fileName } : null,
+      snapshotAt: new Date().toISOString(),
+    };
+  }
+
+  /**
    * A public profile (visibility "public", not paused), for signed-in users.
    * Reduced: no contact details, salary or resume.
    */

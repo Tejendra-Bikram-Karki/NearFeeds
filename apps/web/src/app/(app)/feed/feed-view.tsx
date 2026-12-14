@@ -207,9 +207,14 @@ export function FeedView() {
         {me.data ? (
           <section className="hidden rounded-2xl border border-border bg-surface p-4 shadow-sm lg:block">
             <div className="flex items-center gap-3">
-              <Avatar id={me.data.id} name={me.data.fullName} />
+              <Avatar id={me.data.id} name={me.data.fullName} photoId={me.data.avatarId} />
               <div className="min-w-0">
-                <p className="truncate font-semibold">{me.data.fullName}</p>
+                <Link
+                  href={`/people/${me.data.id}` as Route}
+                  className="block truncate font-semibold hover:underline"
+                >
+                  {me.data.fullName}
+                </Link>
                 <Link href="/profile" className="text-sm text-primary hover:underline">
                   Improve your profile
                 </Link>

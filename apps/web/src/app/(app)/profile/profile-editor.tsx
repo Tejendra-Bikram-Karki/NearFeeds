@@ -11,6 +11,7 @@ import { EducationCard } from './education-card';
 import { ExperienceCard } from './experience-card';
 import { LanguagesCard } from './languages-card';
 import { LocationCard } from './location-card';
+import { PhotosCard } from './photos-card';
 import { ResumeCard } from './resume-card';
 import { SkillsCard } from './skills-card';
 import { VisibilityCard } from './visibility-card';
@@ -41,6 +42,8 @@ export function ProfileEditor() {
           Preview as an employer
         </Link>
       </div>
+
+      <PhotosCard />
 
       <Card title={`Profile ${profile.completeness.percent}% complete`}>
         <Progress value={profile.completeness.percent} label="Profile completeness" />

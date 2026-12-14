@@ -99,7 +99,7 @@ export function MessagesShell({ children }: { children: ReactNode }) {
                     active && 'bg-primary-soft/60',
                   )}
                 >
-                  <Avatar id={c.person.id} name={c.person.name} />
+                  <Avatar id={c.person.id} name={c.person.name} photoId={c.person.avatarId} />
                   <span className="min-w-0 flex-1">
                     <span className="flex items-baseline justify-between gap-2">
                       <span

@@ -2,6 +2,8 @@
 
 import { COMMENT_BODY_MAX } from '@nearfeeds/constants';
 import { Button } from '@nearfeeds/ui';
+import type { Route } from 'next';
+import Link from 'next/link';
 import { useState } from 'react';
 import { Avatar } from '@/components/avatar';
 import { ApiError, api } from '@/lib/api-client';
@@ -63,10 +65,22 @@ export function Comments({
       <ul className="space-y-3">
         {all.map((c) => (
           <li key={c.id} className="flex gap-2.5">
-            <Avatar id={c.author.id} name={c.author.name} className="size-8 text-xs" />
+            <Link href={`/people/${c.author.id}` as Route} tabIndex={-1} aria-hidden>
+              <Avatar
+                id={c.author.id}
+                name={c.author.name}
+                photoId={c.author.avatarId}
+                className="size-8 text-xs"
+              />
+            </Link>
             <div className="min-w-0 flex-1 rounded-2xl bg-muted px-3.5 py-2">
               <div className="flex items-baseline justify-between gap-2">
-                <p className="truncate text-sm font-semibold">{c.author.name}</p>
+                <Link
+                  href={`/people/${c.author.id}` as Route}
+                  className="truncate text-sm font-semibold hover:underline"
+                >
+                  {c.author.name}
+                </Link>
                 <span className="shrink-0 text-xs text-muted-foreground">
                   {timeAgo(c.createdAt)}
                 </span>

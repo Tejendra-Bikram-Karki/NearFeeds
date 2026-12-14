@@ -21,6 +21,7 @@ const AUTHOR = {
   select: {
     id: true,
     fullName: true,
+    avatarDocumentId: true,
     candidateProfile: { select: { headline: true } },
   },
 } as const;
@@ -90,6 +91,7 @@ export class FeedService {
         id: r.author.id,
         name: r.author.fullName,
         headline: r.author.candidateProfile?.headline ?? null,
+        avatarId: r.author.avatarDocumentId,
       },
       area: { id: r.locality.id, name: r.locality.name, district: r.locality.district },
       distanceKm: km.get(r.id) ?? null,
@@ -239,6 +241,7 @@ export class FeedService {
           id: c.author.id,
           name: c.author.fullName,
           headline: c.author.candidateProfile?.headline ?? null,
+          avatarId: c.author.avatarDocumentId,
         },
         canDelete: c.author.id === viewerId || post.author.id === viewerId,
       })),
@@ -278,6 +281,7 @@ export class FeedService {
         id: comment.author.id,
         name: comment.author.fullName,
         headline: comment.author.candidateProfile?.headline ?? null,
+        avatarId: comment.author.avatarDocumentId,
       },
       canDelete: true,
     };

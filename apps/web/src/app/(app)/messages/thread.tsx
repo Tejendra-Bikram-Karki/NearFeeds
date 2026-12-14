@@ -38,9 +38,19 @@ export function ThreadHeader({
       >
         ←
       </Link>
-      {person ? <Avatar id={person.id} name={person.name} className="size-10" /> : null}
+      {person ? (
+        <Avatar id={person.id} name={person.name} photoId={person.avatarId} className="size-10" />
+      ) : null}
       <div className="min-w-0 flex-1">
-        <h2 className="truncate font-semibold">{person?.name ?? '…'}</h2>
+        <h2 className="truncate font-semibold">
+          {person ? (
+            <Link href={`/people/${person.id}` as Route} className="hover:underline">
+              {person.name}
+            </Link>
+          ) : (
+            '…'
+          )}
+        </h2>
         {person?.headline ? (
           <p className="truncate text-xs text-muted-foreground">{person.headline}</p>
         ) : null}

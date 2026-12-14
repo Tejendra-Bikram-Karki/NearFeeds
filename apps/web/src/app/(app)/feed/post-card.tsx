@@ -86,10 +86,14 @@ export function PostCard({
     >
       <div className="space-y-3 p-4 sm:p-5">
         <header className="flex items-start gap-3">
-          <Avatar id={post.author.id} name={post.author.name} />
+          <Link href={`/people/${post.author.id}` as Route} tabIndex={-1} aria-hidden>
+            <Avatar id={post.author.id} name={post.author.name} photoId={post.author.avatarId} />
+          </Link>
           <div className="min-w-0 flex-1">
             <p id={`post-${post.id}-author`} className="truncate font-semibold">
-              {post.author.name}
+              <Link href={`/people/${post.author.id}` as Route} className="hover:underline">
+                {post.author.name}
+              </Link>
             </p>
             {post.author.headline ? (
               <p className="truncate text-sm text-muted-foreground">{post.author.headline}</p>

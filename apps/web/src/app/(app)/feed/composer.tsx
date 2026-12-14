@@ -21,7 +21,7 @@ export function Composer({
   area,
   onPosted,
 }: {
-  me: { id: string; fullName: string };
+  me: { id: string; fullName: string; avatarId?: string | null };
   area: Place | null;
   onPosted: (p: FeedPost) => void;
 }) {
@@ -58,7 +58,7 @@ export function Composer({
       className="rounded-2xl border border-border bg-surface p-4 shadow-sm sm:p-5"
     >
       <div className="flex items-start gap-3">
-        <Avatar id={me.id} name={me.fullName} />
+        <Avatar id={me.id} name={me.fullName} photoId={me.avatarId} />
         {open ? (
           <div className="min-w-0 flex-1 space-y-3">
             <div role="radiogroup" aria-label="Post type" className="flex flex-wrap gap-2">

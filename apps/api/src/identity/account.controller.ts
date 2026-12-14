@@ -65,16 +65,18 @@ export class AccountController {
           lastLoginAt: true,
           createdAt: true,
           employerMode: true,
+          avatarDocumentId: true,
           _count: { select: { memberships: { where: { status: 'active' } } } },
         },
       }),
       this.access.platformAccess(auth.user.id),
       this.mfa.status(auth.user.id),
     ]);
-    const { _count, ...rest } = user;
+    const { _count, avatarDocumentId, ...rest } = user;
     return {
       data: {
         ...rest,
+        avatarId: avatarDocumentId,
         organizationCount: _count.memberships,
         /** Show the Employer area: turned on, or already part of a team. */
         isEmployer: rest.employerMode || _count.memberships > 0,

@@ -452,7 +452,7 @@ export interface FeedPost {
   kind: 'update' | 'hiring' | 'seeking' | 'question';
   body: string;
   createdAt: string;
-  author: { id: string; name: string; headline: string | null };
+  author: { id: string; name: string; headline: string | null; avatarId: string | null };
   area: { id: string; name: string; district: string };
   distanceKm: number | null;
   reactionCount: number;
@@ -466,7 +466,7 @@ export interface FeedComment {
   id: string;
   body: string;
   createdAt: string;
-  author: { id: string; name: string; headline: string | null };
+  author: { id: string; name: string; headline: string | null; avatarId: string | null };
   canDelete: boolean;
 }
 
@@ -475,6 +475,7 @@ export interface ChatPerson {
   id: string;
   name: string;
   headline: string | null;
+  avatarId: string | null;
   active: boolean;
 }
 
@@ -500,4 +501,44 @@ export interface ChatMeta {
   blockedByMe: boolean;
   canSend: boolean;
   hasOlder: boolean;
+}
+
+/** A member's profile page (like a LinkedIn profile). */
+export interface PersonProfile {
+  id: string;
+  name: string;
+  headline: string | null;
+  avatarId: string | null;
+  coverId: string | null;
+  area: string | null;
+  memberSince: string;
+  isMe: boolean;
+  canMessage: boolean;
+  /** Only on my own profile. */
+  visibility?: string;
+  /** False when the owner keeps work history private. */
+  workVisible: boolean;
+  about: string | null;
+  experiences: {
+    id: string;
+    title: string;
+    companyName: string;
+    employmentType: string | null;
+    location: string | null;
+    startDate: string;
+    endDate: string | null;
+    description: string | null;
+  }[];
+  educations: {
+    id: string;
+    level: string;
+    institution: string;
+    fieldOfStudy: string | null;
+    startYear: number | null;
+    endYear: number | null;
+  }[];
+  skills: { id: string; name: string }[];
+  languages: { code: string; name: string; proficiency: string }[];
+  organizations: { title: string | null; name: string; slug: string; verification: string }[];
+  postCount: number;
 }

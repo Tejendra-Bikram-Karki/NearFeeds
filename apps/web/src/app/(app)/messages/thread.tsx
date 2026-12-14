@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Avatar } from '@/components/avatar';
 import { ApiError, api } from '@/lib/api-client';
+import { quickReplies } from '@/lib/quick-replies';
 import type { ChatMessage, ChatMeta, ChatPerson } from '@/lib/types';
 import { refreshConversations } from './refresh';
 
@@ -65,12 +66,16 @@ export function MessageComposer({
   disabled,
   onSend,
   placeholder = 'Write a message…',
+  suggestions = [],
 }: {
   disabled?: boolean;
   onSend: (body: string) => Promise<void>;
   placeholder?: string;
+  /** Quick replies shown above the box while it is empty. */
+  suggestions?: string[];
 }) {
   const [text, setText] = useState('');
+  const box = useRef<HTMLTextAreaElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const send = async () => {
@@ -89,6 +94,27 @@ export function MessageComposer({
   };
   return (
     <div className="border-t border-border p-3">
+      {!disabled && !text && suggestions.length ? (
+        <div
+          role="group"
+          aria-label="Suggested replies"
+          className="mb-2 flex gap-2 overflow-x-auto"
+        >
+          {suggestions.map((s) => (
+            <button
+              key={s}
+              type="button"
+              onClick={() => {
+                setText(s);
+                box.current?.focus();
+              }}
+              className="shrink-0 rounded-full border border-primary/40 px-3 py-1 text-sm text-primary hover:bg-primary-soft"
+            >
+              {s}
+            </button>
+          ))}
+        </div>
+      ) : null}
       {error ? (
         <p role="alert" className="mb-2 text-sm text-danger">
           {error}
@@ -105,6 +131,7 @@ export function MessageComposer({
           Message
         </label>
         <textarea
+          ref={box}
           id="message-body"
           rows={1}
           disabled={disabled}
@@ -346,7 +373,15 @@ export function Thread({ conversationId }: { conversationId: string }) {
           You cannot reply to this conversation.
         </p>
       ) : null}
-      <MessageComposer disabled={!meta?.canSend} onSend={send} />
+      <MessageComposer
+        disabled={!meta?.canSend}
+        onSend={send}
+        suggestions={
+          messages?.length && !messages[messages.length - 1]!.mine
+            ? quickReplies(messages[messages.length - 1]!.body)
+            : []
+        }
+      />
     </>
   );
 }

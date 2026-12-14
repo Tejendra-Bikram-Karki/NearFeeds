@@ -5,9 +5,9 @@
   "description": "NearFeeds web app: public marketplace, seeker, employer and admin areas.",
   "type": "module",
   "scripts": {
-    "dev": "next dev --port 3000",
-    "build": "next build",
-    "start": "next start --port 3000",
+    "dev": "node scripts/copy-map-worker.mjs && next dev --port 3000",
+    "build": "node scripts/copy-map-worker.mjs && next build",
+    "start": "node scripts/copy-map-worker.mjs && next start --port 3000",
     "typecheck": "next typegen && tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",

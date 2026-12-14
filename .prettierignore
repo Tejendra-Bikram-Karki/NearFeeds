@@ -7,3 +7,4 @@ database/generated
 database/prisma/migrations/**/*.sql
 playwright-report
 test-results
+apps/web/public/vendor

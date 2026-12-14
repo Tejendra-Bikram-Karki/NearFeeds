@@ -87,8 +87,11 @@ export function JobMap({
   useEffect(() => {
     let cancelled = false;
     void import('maplibre-gl')
-      .then(({ Map, NavigationControl }) => {
+      .then(({ Map, NavigationControl, getVersion, setWorkerUrl }) => {
         if (cancelled || !container.current) return;
+        // Served from public/ (see scripts/copy-map-worker.mjs): bundlers move MapLibre's
+        // module, so it cannot find the worker next to itself.
+        setWorkerUrl(`/vendor/maplibre-gl-worker.mjs?v=${getVersion()}`);
         const m = new Map({
           container: container.current,
           style: STYLE,

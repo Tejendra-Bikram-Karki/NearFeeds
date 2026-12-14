@@ -4,7 +4,15 @@ import nextTs from 'eslint-config-next/typescript';
 const config = [
   ...nextVitals,
   ...nextTs,
-  { ignores: ['.next/**', 'next-env.d.ts', 'playwright-report/**', 'test-results/**'] },
+  {
+    ignores: [
+      '.next/**',
+      'next-env.d.ts',
+      'playwright-report/**',
+      'test-results/**',
+      'public/vendor/**',
+    ],
+  },
 ];
 
 export default config;

@@ -36,3 +36,6 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 !.vscode/settings.json
+
+# copied from node_modules by apps/web/scripts/copy-map-worker.mjs
+apps/web/public/vendor/

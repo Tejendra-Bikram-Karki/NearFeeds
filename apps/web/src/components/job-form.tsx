@@ -76,22 +76,38 @@ const FIELDS = [
   'lifetimeDays',
 ] as const;
 
-/** Create or edit a job. Skills and benefits are typed as comma-separated lists. */
-export function JobForm({
-  orgId,
+interface FormProps {
+  orgId: string;
+  initial?: EmployerJob | undefined;
+  submitLabel: string;
+  disabled?: boolean | undefined;
+  onSubmit: (body: JobBody) => Promise<void>;
+}
+
+/**
+ * Create or edit a job. Skills and benefits are typed as comma-separated lists.
+ * The fields render only once categories and branches have loaded: a native select
+ * cannot show a saved choice whose option does not exist yet.
+ */
+export function JobForm(props: FormProps) {
+  const categories = useApi<Category[]>('/taxonomy/job-categories');
+  const branches = useApi<Branch[]>(`/orgs/${props.orgId}/branches`);
+  const error = categories.error ?? branches.error;
+  if (error) return <Alert tone="danger">{error.message}</Alert>;
+  if (!categories.data || !branches.data) {
+    return <p className="text-sm text-muted-foreground">Loading...</p>;
+  }
+  return <JobFormFields {...props} categories={categories.data} branches={branches.data} />;
+}
+
+function JobFormFields({
   initial,
   submitLabel,
   disabled,
   onSubmit,
-}: {
-  orgId: string;
-  initial?: EmployerJob;
-  submitLabel: string;
-  disabled?: boolean;
-  onSubmit: (body: JobBody) => Promise<void>;
-}) {
-  const categories = useApi<Category[]>('/taxonomy/job-categories');
-  const branches = useApi<Branch[]>(`/orgs/${orgId}/branches`);
+  categories,
+  branches,
+}: FormProps & { categories: Category[]; branches: Branch[] }) {
   const [message, setMessage] = useState<string | null>(null);
   const {
     register,
@@ -121,7 +137,8 @@ export function JobForm({
     },
   });
   const workMode = useWatch({ control, name: 'workMode' });
-  const activeBranches = (branches.data ?? []).filter((b) => b.isActive);
+  // A job may sit at a branch that was closed since; keep it listed so the form shows it.
+  const activeBranches = branches.filter((b) => b.isActive || b.id === initial?.branch?.id);
 
   const submit = handleSubmit(async (values) => {
     setMessage(null);
@@ -151,7 +168,7 @@ export function JobForm({
           <Field id="job-category" label="Category" error={errors.categoryId?.message}>
             <Select id="job-category" {...register('categoryId')}>
               <option value="">Choose...</option>
-              {categories.data?.map((c) => (
+              {categories.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
                 </option>
@@ -195,7 +212,7 @@ export function JobForm({
                 <option value="">Choose...</option>
                 {activeBranches.map((b) => (
                   <option key={b.id} value={b.id}>
-                    {b.name}
+                    {b.isActive ? b.name : `${b.name} (closed)`}
                   </option>
                 ))}
               </Select>

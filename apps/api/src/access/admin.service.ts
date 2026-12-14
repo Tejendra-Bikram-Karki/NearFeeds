@@ -1,5 +1,10 @@
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
-import { AUDIT_ACTIONS, ERROR_CODES, PLATFORM_ROLES } from '@nearfeeds/constants';
+import {
+  AUDIT_ACTIONS,
+  ERROR_CODES,
+  PLATFORM_PERMISSIONS as P,
+  PLATFORM_ROLES,
+} from '@nearfeeds/constants';
 import type { Prisma, PrismaClient } from '@nearfeeds/database';
 import { ProblemException } from '../common/problem-details';
 import type { RequestMeta } from '../common/request-context';
@@ -44,6 +49,59 @@ export class AdminService {
   ) {}
 
   /** Keyset pagination on the time-ordered UUIDv7 id, newest first. */
+  /**
+   * Counts for the admin home page. Each group is returned only to holders of the
+   * permission that reads it, so the page shows what the caller can act on.
+   */
+  async overview(access: PlatformAccess) {
+    const can = (p: string) => access.permissions.has(p);
+    const weekAgo = new Date(Date.now() - 7 * 86_400_000);
+    const now = new Date();
+    const [jobs, verification, organizations, users, applications] = await Promise.all([
+      can(P.LISTINGS_READ)
+        ? Promise.all([
+            this.prisma.listing.count({ where: { status: 'pending_approval' } }),
+            this.prisma.listing.count({
+              where: { status: 'published', expiresAt: { gt: now } },
+            }),
+            this.prisma.listing.count({ where: { status: 'rejected' } }),
+          ]).then(([pending, live, declined]) => ({ pending, live, declined }))
+        : null,
+      can(P.VERIFICATION_READ)
+        ? this.prisma.verificationRequest
+            .count({ where: { status: 'pending' } })
+            .then((pending) => ({ pending }))
+        : null,
+      can(P.ORGANIZATIONS_READ)
+        ? Promise.all([
+            this.prisma.organization.count({ where: { status: { not: 'closed' } } }),
+            this.prisma.organization.count({ where: { verification: 'verified' } }),
+            this.prisma.organization.count({ where: { status: 'suspended' } }),
+          ]).then(([total, verified, suspended]) => ({ total, verified, suspended }))
+        : null,
+      can(P.USERS_READ)
+        ? Promise.all([
+            this.prisma.user.count(),
+            this.prisma.user.count({ where: { createdAt: { gte: weekAgo } } }),
+            this.prisma.user.count({ where: { status: 'disabled' } }),
+            this.prisma.candidateProfile.count({ where: { headline: { not: null } } }),
+          ]).then(([total, newThisWeek, disabled, profiles]) => ({
+            total,
+            newThisWeek,
+            disabled,
+            profiles,
+          }))
+        : null,
+      can(P.LISTINGS_READ)
+        ? Promise.all([
+            this.prisma.application.count(),
+            this.prisma.application.count({ where: { submittedAt: { gte: weekAgo } } }),
+          ]).then(([total, thisWeek]) => ({ total, thisWeek }))
+        : null,
+    ]);
+    return { roles: access.roles, jobs, verification, organizations, users, applications };
+  }
+
   async listUsers(query: {
     q?: string | undefined;
     status?: 'pending_verification' | 'active' | 'disabled' | undefined;
@@ -90,7 +148,56 @@ export class AdminService {
         where: { userId: id, revokedAt: null, expiresAt: { gt: new Date() } },
       }),
     ]);
-    return { ...summarize(user), activeSessions, recentLogins: loginEvents };
+    const [profile, memberships, applications] = await Promise.all([
+      this.prisma.candidateProfile.findUnique({
+        where: { userId: id },
+        select: {
+          id: true,
+          headline: true,
+          visibility: true,
+          isPaused: true,
+          resumeDocumentId: true,
+          updatedAt: true,
+          location: { select: { municipality: true, district: true } },
+          _count: { select: { skills: true, experiences: true } },
+        },
+      }),
+      this.prisma.organizationMember.findMany({
+        where: { userId: id, status: 'active' },
+        select: {
+          organization: { select: { id: true, name: true, slug: true, verification: true } },
+          roles: { select: { role: { select: { name: true } } } },
+        },
+      }),
+      this.prisma.application.count({ where: { userId: id } }),
+    ]);
+    return {
+      ...summarize(user),
+      activeSessions,
+      recentLogins: loginEvents,
+      profile: profile
+        ? {
+            id: profile.id,
+            headline: profile.headline,
+            visibility: profile.visibility,
+            isPaused: profile.isPaused,
+            hasResume: Boolean(profile.resumeDocumentId),
+            area: profile.location
+              ? [profile.location.municipality, profile.location.district]
+                  .filter(Boolean)
+                  .join(', ')
+              : null,
+            skills: profile._count.skills,
+            experiences: profile._count.experiences,
+            updatedAt: profile.updatedAt,
+          }
+        : null,
+      organizations: memberships.map((m) => ({
+        ...m.organization,
+        roles: m.roles.map((r) => r.role.name),
+      })),
+      applications,
+    };
   }
 
   private async targetRoles(userId: string): Promise<string[]> {

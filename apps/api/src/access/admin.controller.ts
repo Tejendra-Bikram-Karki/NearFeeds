@@ -25,7 +25,7 @@ import { ZodPipe } from '../common/zod-body.pipe';
 import type { AuthContext } from '../identity/auth.types';
 import { Auth } from '../identity/decorators';
 import { AdminService } from './admin.service';
-import { type AccessRequest, RequirePermissions } from './permissions.guard';
+import { type AccessRequest, RequirePermissions, RequirePlatformRole } from './permissions.guard';
 
 const uuid = new ParseUUIDPipe();
 
@@ -33,6 +33,14 @@ const uuid = new ParseUUIDPipe();
 @Controller('admin')
 export class AdminController {
   constructor(private readonly admin: AdminService) {}
+
+  /** Counts for the admin home page, limited to what the caller may read. */
+  @Get('overview')
+  @RequirePlatformRole()
+  async overview(@Req() req: AccessRequest) {
+    const access = req.platformAccess ?? { roles: [], permissions: new Set<string>() };
+    return { data: await this.admin.overview(access) };
+  }
 
   @Get('users')
   @RequirePermissions(P.USERS_READ)

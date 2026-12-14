@@ -73,6 +73,11 @@ export const jobDecisionSchema = z.object({
   reason: optionalText(1000),
 });
 
+export const adminJobListQuerySchema = z.object({
+  status: z.enum(['pending_approval', 'published', 'rejected']).optional(),
+  q: z.string().trim().max(100).optional(),
+});
+
 export const jobListQuerySchema = z.object({
   status: z
     .enum(['draft', 'pending_approval', 'published', 'paused', 'closed', 'rejected'])

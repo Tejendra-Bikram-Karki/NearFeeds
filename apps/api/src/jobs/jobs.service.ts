@@ -314,14 +314,32 @@ export class JobsService {
 
   // --- Platform moderation -------------------------------------------------
 
-  async moderationQueue() {
+  /**
+   * Jobs for moderators: the approval queue (oldest first) by default, or live and
+   * declined jobs (newest first), optionally matching a title or organization name.
+   */
+  async moderationQueue(
+    query: { status?: 'pending_approval' | 'published' | 'rejected'; q?: string | undefined } = {},
+  ) {
+    const status = query.status ?? 'pending_approval';
     const rows = await this.prisma.listing.findMany({
-      where: { status: 'pending_approval', job: { isNot: null } },
+      where: {
+        status,
+        job: { isNot: null },
+        ...(query.q
+          ? {
+              OR: [
+                { title: { contains: query.q, mode: 'insensitive' } },
+                { organization: { name: { contains: query.q, mode: 'insensitive' } } },
+              ],
+            }
+          : {}),
+      },
       select: {
         ...JOB_SELECT,
         organization: { select: { id: true, name: true, slug: true, verification: true } },
       },
-      orderBy: { updatedAt: 'asc' },
+      orderBy: { updatedAt: status === 'pending_approval' ? 'asc' : 'desc' },
       take: 100,
     });
     return rows.map(({ organization, ...row }) => ({ ...shapeJob(row), organization }));
@@ -335,7 +353,12 @@ export class JobsService {
   ): Promise<void> {
     const job = await this.prisma.listing.findUnique({ where: { id: jobId } });
     if (!job) throw notFound('Job not found.');
-    if (job.status !== 'pending_approval') throw conflict('This job is not waiting for approval.');
+    // Pending jobs are approved or declined; a live or paused job can be taken down.
+    const takeDown =
+      input.decision === 'rejected' && (job.status === 'published' || job.status === 'paused');
+    if (job.status !== 'pending_approval' && !takeDown) {
+      throw conflict('This job is not waiting for approval.');
+    }
     if (input.decision === 'rejected' && !input.reason) {
       throw badRequest('Give the employer a reason so they can fix it.');
     }
@@ -360,7 +383,7 @@ export class JobsService {
           organizationId: job.organizationId,
           targetType: 'listing',
           targetId: jobId,
-          metadata: { decision: input.decision, reason: input.reason },
+          metadata: { decision: input.decision, reason: input.reason, from: job.status },
         },
         meta,
         tx,

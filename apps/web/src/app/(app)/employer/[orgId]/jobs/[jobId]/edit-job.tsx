@@ -94,6 +94,12 @@ export function EditJob() {
       >
         <div className="space-y-3">
           {message ? <Alert tone={message.tone}>{message.text}</Alert> : null}
+          {current.status === 'pending_approval' ? (
+            <Alert tone="warning">
+              Waiting for approval. Job seekers cannot find this job until NearFeeds approves it,
+              usually within a working day. Business Verified employers publish straight away.
+            </Alert>
+          ) : null}
           {current.status === 'rejected' && current.moderationReason ? (
             <Alert tone="danger">Not approved: {current.moderationReason}</Alert>
           ) : null}

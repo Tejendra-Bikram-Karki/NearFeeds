@@ -22,6 +22,7 @@ import type { PrismaClient } from '@nearfeeds/database';
 import {
   candidateDiscoverySchema,
   jobActionSchema,
+  adminJobListQuerySchema,
   jobDecisionSchema,
   jobDiscoverySchema,
   jobListQuerySchema,
@@ -210,8 +211,10 @@ export class JobsController {
 
   @Get('admin/jobs')
   @RequirePermissions(P.LISTINGS_READ)
-  async queue() {
-    return { data: await this.jobs.moderationQueue() };
+  async queue(
+    @Query(new ZodPipe(adminJobListQuerySchema)) query: z.output<typeof adminJobListQuerySchema>,
+  ) {
+    return { data: await this.jobs.moderationQueue(query) };
   }
 
   @Post('admin/jobs/:jobId/decision')

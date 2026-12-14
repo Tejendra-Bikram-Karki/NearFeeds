@@ -1,6 +1,8 @@
 import { HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
 import { ERROR_CODES } from '@nearfeeds/constants';
 import type { Redis } from 'ioredis';
+import { API_CONFIG } from '../config/config.module';
+import type { ApiEnv } from '../config/env';
 import { REDIS } from '../infrastructure/redis.module';
 import { ProblemException } from './problem-details';
 
@@ -23,10 +25,18 @@ export class RateLimitedException extends ProblemException {
 export class RateLimitService {
   private readonly logger = new Logger(RateLimitService.name);
 
-  constructor(@Inject(REDIS) private readonly redis: Redis) {}
+  private readonly enabled: boolean;
+
+  constructor(
+    @Inject(REDIS) private readonly redis: Redis,
+    @Inject(API_CONFIG) config: ApiEnv,
+  ) {
+    this.enabled = config.RATE_LIMITS_ENABLED;
+  }
 
   /** Counts one attempt and throws 429 once `max` is exceeded in the window. */
   async consume(bucket: string, key: string, [max, windowSeconds]: readonly [number, number]) {
+    if (!this.enabled) return;
     const redisKey = `rl:${bucket}:${key}`;
     let count: number;
     let ttl: number;

@@ -41,3 +41,17 @@ S3 API locally. Production uses a managed S3 service; the code only speaks S3.
 
 To run Playwright with an installed Chrome instead of downloading Chromium:
 `PLAYWRIGHT_CHANNEL=chrome pnpm test:e2e`.
+
+End-to-end tests start the built API and web app (`pnpm build` first), need the
+Docker services running, and read email codes from Mailpit. They switch the API's rate
+limits off (`RATE_LIMITS_ENABLED=false`, refused in production); the integration tests
+cover the limits.
+
+## Accounts in development
+
+- Email codes land in Mailpit at http://localhost:8025.
+- Phone codes appear in the API log as `SMS (log provider, not delivered)`.
+- First Super Admin: register and confirm, then
+  `SEED_SUPER_ADMIN_EMAIL=you@example.com pnpm db:seed`, then turn on two-factor sign-in
+  at http://localhost:3000/account/security. Admin API routes are under `/api/v1/admin`
+  (Swagger at http://localhost:4000/docs); the admin screens arrive in M7.

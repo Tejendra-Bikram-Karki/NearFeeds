@@ -1,4 +1,6 @@
 import { APP_NAME, APP_TAGLINE, RADIUS_STOPS_KM } from '@nearfeeds/constants';
+import { buttonVariants } from '@nearfeeds/ui';
+import Link from 'next/link';
 import { Suspense } from 'react';
 import { PlatformStatus } from './platform-status';
 
@@ -24,10 +26,18 @@ export default function HomePage() {
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="border-b border-border bg-surface">
-        <div className="mx-auto flex h-16 max-w-6xl items-center px-4 sm:px-6">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
           <span className="text-lg font-semibold tracking-tight">
             Near<span className="text-primary">Feeds</span>
           </span>
+          <nav aria-label="Account" className="flex items-center gap-2">
+            <Link href="/login" className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
+              Log in
+            </Link>
+            <Link href="/register" className={buttonVariants({ size: 'sm' })}>
+              Sign up
+            </Link>
+          </nav>
         </div>
       </header>
 
@@ -42,7 +52,8 @@ export default function HomePage() {
             km to {RADIUS_STOPS_KM.at(-1)} km around any place you choose, in a map or a list.
           </p>
           <p className="mt-8 inline-flex rounded-lg bg-primary-soft px-4 py-2 text-sm text-primary">
-            We are building the platform now. Sign-up opens with the first release.
+            We are building the platform now. Create your account today; jobs open with the first
+            release.
           </p>
         </section>
 

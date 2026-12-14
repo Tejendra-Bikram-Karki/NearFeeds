@@ -18,6 +18,7 @@ see [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
 ```bash
 cp .env.example .env
+# then set MFA_ENCRYPTION_KEY in .env to the output of: openssl rand -base64 32
 pnpm install
 pnpm services:up      # PostGIS, Redis, S3-compatible storage, Mailpit
 pnpm db:generate
@@ -32,6 +33,12 @@ pnpm dev              # web, API and worker with hot reload
 | http://localhost:4000/api/v1/health/ready | API readiness (database, Redis, worker) |
 | http://localhost:4000/docs                | Swagger UI                              |
 | http://localhost:8025                     | Mailpit (all outgoing email)            |
+| http://localhost:3000/register            | Create an account (codes go to Mailpit) |
+
+Phone codes are printed in the API log in development (`SMS_PROVIDER=log`). To make
+yourself the first Super Admin, register and confirm your account, then run
+`SEED_SUPER_ADMIN_EMAIL=you@example.com pnpm db:seed` and turn on two-factor sign-in
+at `/account/security` (platform roles need it).
 
 ## Repository layout
 

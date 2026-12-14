@@ -41,8 +41,17 @@ export const apiEnvSchema = z
      */
     SMS_PROVIDER: z.enum(['log', 'none']).default('log'),
     SEED_SUPER_ADMIN_EMAIL: z.string().optional(),
+    /** Turns off login and code rate limits for end-to-end tests. Refused in production. */
+    RATE_LIMITS_ENABLED: booleanString.default(true),
   })
   .superRefine((env, ctx) => {
+    if (env.NODE_ENV === 'production' && !env.RATE_LIMITS_ENABLED) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['RATE_LIMITS_ENABLED'],
+        message: 'rate limits cannot be turned off in production',
+      });
+    }
     if (env.NODE_ENV === 'production' && env.SMS_PROVIDER === 'log') {
       ctx.addIssue({
         code: 'custom',

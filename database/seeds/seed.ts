@@ -34,7 +34,7 @@ async function main(): Promise<void> {
     log(`Seeded ${access.permissions} permissions and ${access.roles} system roles.`);
 
     await seedCatalogue(prisma);
-    log(`Seeded ${SECTORS.length} sectors and ${FEATURE_FLAGS.length} feature flags.`);
+    log(`Seeded sectors (${SECTORS.length}) and feature flags (${FEATURE_FLAGS.length}).`);
 
     const adminEmail = process.env['SEED_SUPER_ADMIN_EMAIL']?.trim().toLowerCase();
     if (adminEmail) {

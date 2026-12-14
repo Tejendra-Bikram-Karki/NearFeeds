@@ -180,7 +180,11 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
           </p>
         </article>
         <aside id="apply" className="space-y-4 lg:sticky lg:top-6 lg:self-start">
-          <ApplyCard jobId={job.id} organizationName={job.organization.name} />
+          <ApplyCard
+            jobId={job.id}
+            organizationName={job.organization.name}
+            questions={job.screeningQuestions}
+          />
           <SaveJobButton jobId={job.id} variant="button" className="w-full [&>button]:w-full" />
           <MatchCard jobId={job.id} />
           {job.workplace ? (

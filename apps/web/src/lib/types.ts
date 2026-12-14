@@ -233,6 +233,23 @@ export interface EmployerJob {
   remoteProvince: string | null;
   requiredSkills: { id: string; name: string }[];
   preferredSkills: { id: string; name: string }[];
+  screeningQuestions: ScreeningQuestion[];
+}
+
+/** A screening question; applicants see only id, prompt and kind. */
+export interface ScreeningQuestion {
+  id: string;
+  prompt: string;
+  kind: 'yes_no' | 'number' | 'text';
+  mustHave?: boolean;
+  ideal?: 'yes' | 'no';
+  min?: number;
+}
+
+/** An answer as the employer sees it. `meets` is null for short answers. */
+export interface ScreeningAnswer extends ScreeningQuestion {
+  answer: boolean | number | string;
+  meets: boolean | null;
 }
 
 export interface PublicJob extends EmployerJob {
@@ -299,6 +316,7 @@ export interface OrgApplicant {
   status: string;
   submittedAt: string;
   matchScore: number | null;
+  screeningPassed: boolean | null;
   coverNote: string | null;
   hasResume: boolean;
   updatedAt: string;
@@ -320,6 +338,8 @@ export interface OrgApplicationDetail {
   status: string;
   coverNote: string | null;
   matchScore: number | null;
+  screeningPassed: boolean | null;
+  screeningAnswers: ScreeningAnswer[];
   submittedAt: string;
   withdrawnAt: string | null;
   job: { id: string; title: string; status: string };

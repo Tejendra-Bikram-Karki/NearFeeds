@@ -7,7 +7,7 @@ import {
   ORGANIZATION_PERMISSIONS,
   RATE_LIMITS,
 } from '@nearfeeds/constants';
-import type { Prisma, PrismaClient } from '@nearfeeds/database';
+import { Prisma, type PrismaClient } from '@nearfeeds/database';
 import type { ApplyInput } from '@nearfeeds/validation';
 import { AuditService } from '../audit/audit.service';
 import { badRequest, conflict, notFound } from '../common/errors';
@@ -16,6 +16,7 @@ import type { RequestMeta } from '../common/request-context';
 import { PRISMA } from '../infrastructure/database.module';
 import { DiscoveryService } from '../jobs/discovery.service';
 import { effectiveStatus } from '../jobs/jobs.service';
+import { readQuestions, scoreAnswers } from '../jobs/screening';
 import { NotificationsService } from '../notifications/notifications.service';
 import { CandidateService } from '../talent/candidate.service';
 
@@ -124,7 +125,12 @@ export class ApplicationsService {
         organization: { status: 'active' },
         job: { isNot: null },
       },
-      select: { id: true, organizationId: true, title: true },
+      select: {
+        id: true,
+        organizationId: true,
+        title: true,
+        job: { select: { screeningQuestions: true } },
+      },
     });
     if (!listing) throw notFound('This job is not taking applications.');
 
@@ -144,6 +150,7 @@ export class ApplicationsService {
     if (!profile?.headline) {
       throw badRequest('Add a headline to your profile before applying.');
     }
+    const screening = scoreAnswers(readQuestions(listing.job?.screeningQuestions), input.answers);
     const snapshot = await this.candidates.applicationSnapshot(userId);
     const match = await this.discovery.matchForJob(jobId, userId).catch(() => null);
     const data = {
@@ -155,6 +162,10 @@ export class ApplicationsService {
       matchAlgorithmVersion: match?.algorithmVersion ?? null,
       submittedAt: new Date(),
       withdrawnAt: null,
+      screeningAnswers: screening.snapshot
+        ? (screening.snapshot as unknown as Prisma.InputJsonValue)
+        : Prisma.DbNull,
+      screeningPassed: screening.passed,
     };
 
     let id: string;

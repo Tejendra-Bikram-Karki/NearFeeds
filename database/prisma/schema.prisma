@@ -984,6 +984,8 @@ model JobPosting {
   benefits           String[]        @default([])
   /// Remote jobs: who may apply. Null district and province means all of Nepal.
   remoteDistrict     String?         @map("remote_district") @db.VarChar(100)
+  /// Screening questions: [{id, prompt, kind, mustHave, ideal?, min?}], at most 5.
+  screeningQuestions Json            @default("[]") @map("screening_questions")
   remoteProvince     String?         @map("remote_province") @db.VarChar(100)
 
   listing Listing    @relation(fields: [listingId], references: [id], onDelete: Cascade)
@@ -1071,6 +1073,10 @@ model Application {
   resumeDocumentId      String?           @map("resume_document_id") @db.Uuid
   matchScore            Int?              @map("match_score") @db.SmallInt
   matchAlgorithmVersion String?           @map("match_algorithm_version") @db.VarChar(20)
+  /// Answers with the questions as asked: [{id, prompt, kind, mustHave, answer, meets}].
+  screeningAnswers      Json?             @map("screening_answers")
+  /// All must-have questions met (null when the job asked none).
+  screeningPassed       Boolean?          @map("screening_passed")
   submittedAt           DateTime          @default(now()) @map("submitted_at") @db.Timestamptz(3)
   withdrawnAt           DateTime?         @map("withdrawn_at") @db.Timestamptz(3)
   /// The teammate who has the next step (HR screening, an interviewer...).

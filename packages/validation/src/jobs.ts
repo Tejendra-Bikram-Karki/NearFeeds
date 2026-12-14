@@ -2,6 +2,9 @@ import {
   EDUCATION_LEVELS,
   EMPLOYMENT_TYPES,
   JOB_LIFETIME_DAYS,
+  SCREENING_KINDS,
+  SCREENING_PROMPT_MAX,
+  SCREENING_QUESTIONS_MAX,
   MAX_RADIUS_KM,
   MIN_RADIUS_KM,
   WORK_MODES,
@@ -14,6 +17,43 @@ const optionalInt = (min: number, max: number) =>
     .union([z.literal(''), z.null(), z.coerce.number().int().min(min).max(max)])
     .optional()
     .transform((v) => (v === '' || v === null ? undefined : v));
+
+/**
+ * A screening question. Must-have questions decide "meets requirements":
+ * yes/no needs the ideal answer, number needs at least `min`. Short answers
+ * are read by people, so they can't be must-haves.
+ */
+export const screeningQuestionSchema = z
+  .object({
+    id: z.uuid().optional(),
+    prompt: z
+      .string()
+      .trim()
+      .min(5, 'Write the question.')
+      .max(SCREENING_PROMPT_MAX, `Keep questions under ${SCREENING_PROMPT_MAX} characters.`),
+    kind: z.enum(SCREENING_KINDS),
+    mustHave: z.boolean().default(false),
+    ideal: z.enum(['yes', 'no']).optional(),
+    min: optionalInt(0, 100_000),
+  })
+  .superRefine((q, ctx) => {
+    if (q.mustHave && q.kind === 'text') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['mustHave'],
+        message: 'Short answers cannot be must-haves.',
+      });
+    }
+    if (q.mustHave && q.kind === 'number' && q.min === undefined) {
+      ctx.addIssue({ code: 'custom', path: ['min'], message: 'Enter the minimum to accept.' });
+    }
+  })
+  .transform((q) => ({
+    ...q,
+    ideal: q.kind === 'yes_no' ? (q.ideal ?? 'yes') : undefined,
+    min: q.kind === 'number' ? q.min : undefined,
+  }));
+export type ScreeningQuestionInput = z.output<typeof screeningQuestionSchema>;
 
 const jobFields = z.object({
   title: z.string().trim().min(3, 'Enter a job title.').max(150),
@@ -37,6 +77,10 @@ const jobFields = z.object({
   benefits: z.array(z.string().trim().min(1).max(100)).max(15).default([]),
   requiredSkills: z.array(z.string().trim().min(1).max(80)).max(20).default([]),
   preferredSkills: z.array(z.string().trim().min(1).max(80)).max(20).default([]),
+  screeningQuestions: z
+    .array(screeningQuestionSchema)
+    .max(SCREENING_QUESTIONS_MAX, `Ask up to ${SCREENING_QUESTIONS_MAX} questions.`)
+    .default([]),
   remoteDistrict: optionalText(100),
   remoteProvince: optionalText(100),
   lifetimeDays: z.coerce

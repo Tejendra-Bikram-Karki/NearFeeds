@@ -5,6 +5,8 @@ import {
   EMPLOYER_APPLICATION_STATUSES,
   INTERVIEW_MODES,
   INTERVIEW_RECOMMENDATIONS,
+  SCREENING_QUESTIONS_MAX,
+  SCREENING_TEXT_ANSWER_MAX,
 } from '@nearfeeds/constants';
 import { z } from 'zod';
 
@@ -23,6 +25,20 @@ export const applySchema = z.object({
     .max(COVER_NOTE_MAX, `Keep the note under ${COVER_NOTE_MAX} characters.`)
     .optional()
     .transform((v) => (v ? v : null)),
+  /** Answers to the job's screening questions. */
+  answers: z
+    .array(
+      z.object({
+        questionId: z.uuid(),
+        answer: z.union([
+          z.boolean(),
+          z.number().min(0).max(100_000),
+          z.string().trim().max(SCREENING_TEXT_ANSWER_MAX),
+        ]),
+      }),
+    )
+    .max(SCREENING_QUESTIONS_MAX)
+    .default([]),
 });
 export type ApplyInput = z.output<typeof applySchema>;
 
@@ -52,6 +68,8 @@ export const orgApplicationsQuerySchema = z.object({
   status: z.enum(APPLICATION_STATUSES).optional(),
   /** "me" lists only applications assigned to the caller. */
   assigned: z.enum(['me']).optional(),
+  /** "passed" lists only applicants who meet every must-have screening answer. */
+  screening: z.enum(['passed']).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),
   cursor: z.uuid().optional(),
 });

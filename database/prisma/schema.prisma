@@ -1,18 +1,285 @@
 // NearFeeds database schema.
 // One PostgreSQL schema per module (see docs/DATABASE.md). Spatial columns,
-// GiST indexes, row-level security and triggers are added in hand-written
-// SQL inside migrations, because Prisma cannot express them.
+// GiST indexes, row-level security, CHECK constraints and triggers are added
+// in hand-written SQL inside migrations, because Prisma cannot express them.
 
 generator client {
-  provider     = "prisma-client"
-  output       = "../generated/prisma"
-  moduleFormat = "cjs"
+  provider        = "prisma-client"
+  output          = "../generated/prisma"
+  moduleFormat    = "cjs"
+  previewFeatures = ["partialIndexes"]
 }
 
 datasource db {
   provider = "postgresql"
-  schemas  = ["public", "ops"]
+  schemas  = ["public", "identity", "access", "market", "ops"]
 }
+
+// ---------------------------------------------------------------------------
+// identity: people, credentials, sessions, verification codes, 2FA
+// ---------------------------------------------------------------------------
+
+enum UserStatus {
+  pending_verification
+  active
+  disabled
+
+  @@schema("identity")
+}
+
+/// A person. One account can be a job seeker and an organization member.
+model User {
+  id              String     @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  email           String?    @unique @db.Citext
+  emailVerifiedAt DateTime?  @map("email_verified_at") @db.Timestamptz(3)
+  phone           String?    @unique @db.VarChar(16)
+  phoneVerifiedAt DateTime?  @map("phone_verified_at") @db.Timestamptz(3)
+  fullName        String     @map("full_name") @db.VarChar(150)
+  status          UserStatus @default(pending_verification)
+  disabledAt      DateTime?  @map("disabled_at") @db.Timestamptz(3)
+  disabledReason  String?    @map("disabled_reason") @db.VarChar(500)
+  locale          String     @default("en") @db.VarChar(10)
+  timezone        String     @default("Asia/Kathmandu") @db.VarChar(64)
+  lastLoginAt     DateTime?  @map("last_login_at") @db.Timestamptz(3)
+  createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  credential    UserCredential?
+  sessions      UserSession[]
+  verifications UserVerification[]
+  mfaFactors    MfaFactor[]
+  recoveryCodes MfaRecoveryCode[]
+  loginEvents   LoginEvent[]
+  platformRoles PlatformUserRole[] @relation("PlatformRoleHolder")
+  grantedRoles  PlatformUserRole[] @relation("PlatformRoleGrantor")
+
+  @@map("users")
+  @@schema("identity")
+}
+
+model UserCredential {
+  userId            String   @id @map("user_id") @db.Uuid
+  passwordHash      String   @map("password_hash")
+  passwordUpdatedAt DateTime @default(now()) @map("password_updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_credentials")
+  @@schema("identity")
+}
+
+/// Server-side session. Only a SHA-256 hash of the cookie token is stored.
+model UserSession {
+  id            String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId        String    @map("user_id") @db.Uuid
+  tokenHash     String    @unique @map("token_hash") @db.Char(64)
+  mfaVerifiedAt DateTime? @map("mfa_verified_at") @db.Timestamptz(3)
+  ip            String?   @db.Inet
+  userAgent     String?   @map("user_agent") @db.VarChar(512)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  lastSeenAt    DateTime  @default(now()) @map("last_seen_at") @db.Timestamptz(3)
+  expiresAt     DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt     DateTime? @map("revoked_at") @db.Timestamptz(3)
+  revokedReason String?   @map("revoked_reason") @db.VarChar(64)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
+  @@map("user_sessions")
+  @@schema("identity")
+}
+
+enum VerificationPurpose {
+  email_verification
+  phone_verification
+  password_reset
+
+  @@schema("identity")
+}
+
+enum VerificationChannel {
+  email
+  sms
+
+  @@schema("identity")
+}
+
+/// One-time codes for verification and password reset. Codes are hashed.
+model UserVerification {
+  id          String              @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId      String              @map("user_id") @db.Uuid
+  purpose     VerificationPurpose
+  channel     VerificationChannel
+  target      String              @db.VarChar(320)
+  codeHash    String              @map("code_hash") @db.Char(64)
+  attempts    Int                 @default(0) @db.SmallInt
+  maxAttempts Int                 @default(5) @map("max_attempts") @db.SmallInt
+  expiresAt   DateTime            @map("expires_at") @db.Timestamptz(3)
+  consumedAt  DateTime?           @map("consumed_at") @db.Timestamptz(3)
+  createdAt   DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose, createdAt])
+  @@map("user_verifications")
+  @@schema("identity")
+}
+
+/// TOTP authenticator (RFC 6238). The secret is encrypted with AES-256-GCM.
+model MfaFactor {
+  id              String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId          String    @map("user_id") @db.Uuid
+  secretEncrypted String    @map("secret_encrypted")
+  confirmedAt     DateTime? @map("confirmed_at") @db.Timestamptz(3)
+  lastUsedStep    BigInt?   @map("last_used_step")
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("mfa_factors")
+  @@schema("identity")
+}
+
+model MfaRecoveryCode {
+  id        String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  codeHash  String    @map("code_hash") @db.Char(64)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, codeHash])
+  @@map("mfa_recovery_codes")
+  @@schema("identity")
+}
+
+enum LoginOutcome {
+  success
+  invalid_credentials
+  not_verified
+  disabled
+  rate_limited
+  mfa_required
+  mfa_failed
+
+  @@schema("identity")
+}
+
+/// Login history (SRS 5) and brute-force evidence.
+model LoginEvent {
+  id         String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId     String?      @map("user_id") @db.Uuid
+  outcome    LoginOutcome
+  ip         String?      @db.Inet
+  userAgent  String?      @map("user_agent") @db.VarChar(512)
+  occurredAt DateTime     @default(now()) @map("occurred_at") @db.Timestamptz(3)
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId, occurredAt(sort: Desc)])
+  @@map("login_events")
+  @@schema("identity")
+}
+
+// ---------------------------------------------------------------------------
+// access: permission catalogue, roles, platform role assignments
+// ---------------------------------------------------------------------------
+
+enum PermissionScope {
+  platform
+  organization
+
+  @@schema("access")
+}
+
+model Permission {
+  key         String          @id @db.VarChar(100)
+  scope       PermissionScope
+  description String          @db.VarChar(300)
+
+  roles RolePermission[]
+
+  @@map("permissions")
+  @@schema("access")
+}
+
+/// A named bundle of permissions. System roles are seeded and cannot be edited.
+/// organization_id is set only for custom organization roles (M3).
+model Role {
+  id             String          @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  key            String          @db.VarChar(64)
+  scope          PermissionScope
+  organizationId String?         @map("organization_id") @db.Uuid
+  name           String          @db.VarChar(100)
+  description    String?         @db.VarChar(300)
+  isSystem       Boolean         @default(false) @map("is_system")
+  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  permissions   RolePermission[]
+  platformUsers PlatformUserRole[]
+
+  /// System roles: one per scope and key.
+  @@unique([scope, key], where: raw("organization_id IS NULL"), map: "roles_system_scope_key_key")
+  /// Custom organization roles: one per organization and key.
+  @@unique([organizationId, key], map: "roles_organization_key_key")
+  @@map("roles")
+  @@schema("access")
+}
+
+model RolePermission {
+  roleId        String @map("role_id") @db.Uuid
+  permissionKey String @map("permission_key") @db.VarChar(100)
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionKey], references: [key], onDelete: Cascade)
+
+  @@id([roleId, permissionKey])
+  @@map("role_permissions")
+  @@schema("access")
+}
+
+model PlatformUserRole {
+  userId    String   @map("user_id") @db.Uuid
+  roleId    String   @map("role_id") @db.Uuid
+  grantedBy String?  @map("granted_by") @db.Uuid
+  grantedAt DateTime @default(now()) @map("granted_at") @db.Timestamptz(3)
+
+  user    User  @relation("PlatformRoleHolder", fields: [userId], references: [id], onDelete: Cascade)
+  role    Role  @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  grantor User? @relation("PlatformRoleGrantor", fields: [grantedBy], references: [id], onDelete: SetNull)
+
+  @@id([userId, roleId])
+  @@map("platform_user_roles")
+  @@schema("access")
+}
+
+// ---------------------------------------------------------------------------
+// market: sector registry (SRS 22)
+// ---------------------------------------------------------------------------
+
+model Sector {
+  id          String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  slug        String   @unique @db.VarChar(50)
+  name        String   @db.VarChar(100)
+  description String?  @db.VarChar(500)
+  icon        String?  @db.VarChar(50)
+  isActive    Boolean  @default(false) @map("is_active")
+  sortOrder   Int      @default(0) @map("sort_order")
+  /// Sector configuration (modules, filters, publication rules) as the registry grows.
+  config      Json     @default("{}")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("sectors")
+  @@schema("market")
+}
+
+// ---------------------------------------------------------------------------
+// ops: settings, feature flags, audit log
+// ---------------------------------------------------------------------------
 
 /// Platform-wide configuration flags and values (SRS 17.1, 23).
 /// Billing switches live here and default to off.
@@ -24,5 +291,38 @@ model SystemSetting {
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   @@map("system_settings")
+  @@schema("ops")
+}
+
+model FeatureFlag {
+  key         String   @id @db.VarChar(100)
+  enabled     Boolean  @default(false)
+  description String   @db.VarChar(300)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@map("feature_flags")
+  @@schema("ops")
+}
+
+/// Append-only record of security events and privileged operations.
+/// A trigger rejects UPDATE and DELETE.
+model AuditLog {
+  id             String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  occurredAt     DateTime @default(now()) @map("occurred_at") @db.Timestamptz(3)
+  actorUserId    String?  @map("actor_user_id") @db.Uuid
+  action         String   @db.VarChar(100)
+  targetType     String?  @map("target_type") @db.VarChar(50)
+  targetId       String?  @map("target_id") @db.VarChar(100)
+  organizationId String?  @map("organization_id") @db.Uuid
+  ip             String?  @db.Inet
+  userAgent      String?  @map("user_agent") @db.VarChar(512)
+  requestId      String?  @map("request_id") @db.VarChar(128)
+  metadata       Json     @default("{}")
+
+  @@index([actorUserId, occurredAt(sort: Desc)])
+  @@index([targetType, targetId])
+  @@index([action, occurredAt(sort: Desc)])
+  @@map("audit_logs")
   @@schema("ops")
 }

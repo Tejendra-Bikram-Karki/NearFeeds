@@ -2,8 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import {
   coordinatesSchema,
+  identifierSchema,
+  mfaCodeSchema,
+  normalizePhone,
   paginationQuerySchema,
   problemDetailsSchema,
+  registerSchema,
   toFieldErrors,
 } from '../src';
 
@@ -49,5 +53,53 @@ describe('toFieldErrors', () => {
     if (!result.success) {
       expect(toFieldErrors(result.error)[0]?.path).toBe('a.b');
     }
+  });
+});
+
+describe('auth schemas', () => {
+  it('normalizes Nepali mobile numbers to E.164', () => {
+    expect(normalizePhone('9841234567')).toBe('+9779841234567');
+    expect(normalizePhone('+977 984-1234567')).toBe('+9779841234567');
+    expect(normalizePhone('12345')).toBeNull();
+  });
+
+  it('reads an identifier as email or phone', () => {
+    expect(identifierSchema.parse(' Asha@Example.COM ')).toEqual({
+      kind: 'email',
+      value: 'asha@example.com',
+    });
+    expect(identifierSchema.parse('9801234567')).toEqual({
+      kind: 'phone',
+      value: '+9779801234567',
+    });
+    expect(identifierSchema.safeParse('not-a-thing').success).toBe(false);
+  });
+
+  it('requires an email or a phone to register, and a 10+ character password', () => {
+    expect(
+      registerSchema.safeParse({ fullName: 'Asha Rai', password: 'long-enough-pass' }).success,
+    ).toBe(false);
+    expect(
+      registerSchema.safeParse({ fullName: 'Asha Rai', email: 'a@b.co', password: 'short' })
+        .success,
+    ).toBe(false);
+    const ok = registerSchema.parse({
+      fullName: 'Asha Rai',
+      email: '',
+      phone: '9841234567',
+      password: 'long-enough-pass',
+    });
+    expect(ok).toEqual({
+      fullName: 'Asha Rai',
+      email: undefined,
+      phone: '+9779841234567',
+      password: 'long-enough-pass',
+    });
+  });
+
+  it('accepts TOTP and recovery codes for MFA', () => {
+    expect(mfaCodeSchema.parse('123456')).toBe('123456');
+    expect(mfaCodeSchema.parse('AB12C-DE34F')).toBe('ab12c-de34f');
+    expect(mfaCodeSchema.safeParse('12345').success).toBe(false);
   });
 });

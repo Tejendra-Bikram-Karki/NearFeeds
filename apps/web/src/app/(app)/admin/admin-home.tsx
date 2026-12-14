@@ -50,7 +50,8 @@ function Stat({
 /** Admin home: what needs attention first, then how the marketplace is doing. */
 export function AdminHome() {
   const { data: o } = useAdminOverview();
-  const waiting = (o.jobs?.pending ?? 0) + (o.verification?.pending ?? 0);
+  const waiting =
+    (o.jobs?.pending ?? 0) + (o.verification?.pending ?? 0) + (o.posts?.reported ?? 0);
 
   return (
     <div className="space-y-8">
@@ -59,7 +60,7 @@ export function AdminHome() {
         {waiting === 0 ? (
           <Card>
             <p className="text-sm text-muted-foreground">
-              Nothing is waiting. New jobs and verification requests show up here.
+              Nothing is waiting. New jobs, verification requests and reported posts show up here.
             </p>
           </Card>
         ) : null}
@@ -79,6 +80,15 @@ export function AdminHome() {
               value={o.verification.pending}
               hint="Employers asking for the Business Verified badge"
               href="/admin/verification"
+              attention
+            />
+          ) : null}
+          {o.posts ? (
+            <Stat
+              label="Reported feed posts"
+              value={o.posts.reported}
+              hint="Posts members flagged as spam, scams or abuse"
+              href={'/admin/posts' as Route}
               attention
             />
           ) : null}

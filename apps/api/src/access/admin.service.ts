@@ -57,7 +57,7 @@ export class AdminService {
     const can = (p: string) => access.permissions.has(p);
     const weekAgo = new Date(Date.now() - 7 * 86_400_000);
     const now = new Date();
-    const [jobs, verification, organizations, users, applications] = await Promise.all([
+    const [jobs, verification, organizations, users, applications, posts] = await Promise.all([
       can(P.LISTINGS_READ)
         ? Promise.all([
             this.prisma.listing.count({ where: { status: 'pending_approval' } }),
@@ -98,8 +98,13 @@ export class AdminService {
             this.prisma.application.count({ where: { submittedAt: { gte: weekAgo } } }),
           ]).then(([total, thisWeek]) => ({ total, thisWeek }))
         : null,
+      can(P.REPORTS_READ)
+        ? this.prisma.post
+            .count({ where: { reports: { some: { resolvedAt: null } } } })
+            .then((reported) => ({ reported }))
+        : null,
     ]);
-    return { roles: access.roles, jobs, verification, organizations, users, applications };
+    return { roles: access.roles, jobs, verification, organizations, users, applications, posts };
   }
 
   async listUsers(query: {

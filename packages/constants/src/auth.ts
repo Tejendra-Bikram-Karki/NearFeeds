@@ -103,5 +103,7 @@ export const AUDIT_ACTIONS = {
   POST_DELETED: 'post.deleted',
   POST_REPORTED: 'post.reported',
   COMMENT_DELETED: 'comment.deleted',
+  POST_REMOVED: 'post.removed',
+  POST_REPORTS_DISMISSED: 'post.reports_dismissed',
 } as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[keyof typeof AUDIT_ACTIONS];

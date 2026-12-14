@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { useApi } from '../../../lib/use-api';
 import { MISSING_LABEL, type CandidateProfile } from '../../../lib/types';
 import { BasicsForm } from './basics-form';
+import { CategoriesCard } from './categories-card';
 import { EducationCard } from './education-card';
 import { ExperienceCard } from './experience-card';
 import { LanguagesCard } from './languages-card';
@@ -55,6 +56,7 @@ export function ProfileEditor() {
       </Card>
 
       <BasicsForm profile={profile} onSaved={setUpdated} />
+      <CategoriesCard profile={profile} onSaved={setUpdated} />
       <LocationCard profile={profile} onSaved={setUpdated} />
       <VisibilityCard profile={profile} onSaved={setUpdated} />
       <ExperienceCard profile={profile} onSaved={setUpdated} />

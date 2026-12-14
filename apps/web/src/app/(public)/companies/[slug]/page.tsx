@@ -1,9 +1,11 @@
 import { LABELS } from '@nearfeeds/constants';
-import { Badge, buttonVariants } from '@nearfeeds/ui';
+import { Badge } from '@nearfeeds/ui';
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
+import { JobCardView } from '@/components/job-card';
+import { SiteHeader } from '@/components/site-header';
+import type { JobCard } from '@/lib/types';
 import { VerificationBadge } from '@/components/verification-badge';
 
 interface PublicOrganization {
@@ -39,6 +41,19 @@ const load = cache(async (slug: string): Promise<PublicOrganization | null> => {
   return body.data;
 });
 
+async function loadJobs(slug: string): Promise<JobCard[]> {
+  const base = (process.env['API_INTERNAL_URL'] ?? 'http://localhost:4000/api/v1').replace(
+    /\/$/,
+    '',
+  );
+  const res = await fetch(`${base}/organizations/${encodeURIComponent(slug)}/jobs`, {
+    headers: { accept: 'application/json' },
+    cache: 'no-store',
+  }).catch(() => null);
+  if (!res?.ok) return [];
+  return ((await res.json()) as { data: JobCard[] }).data;
+}
+
 export async function generateMetadata({
   params,
 }: {
@@ -53,8 +68,10 @@ export async function generateMetadata({
 }
 
 export default async function CompanyPage({ params }: { params: Promise<{ slug: string }> }) {
-  const org = await load((await params).slug);
+  const { slug } = await params;
+  const org = await load(slug);
   if (!org) notFound();
+  const jobs = await loadJobs(slug);
 
   const facts = [
     LABELS.organizationType[org.type],
@@ -65,16 +82,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ slug: 
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="border-b border-border bg-surface">
-        <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-4 sm:px-6">
-          <Link href="/" className="text-lg font-semibold tracking-tight">
-            Near<span className="text-primary">Feeds</span>
-          </Link>
-          <Link href="/login" className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
-            Log in
-          </Link>
-        </div>
-      </header>
+      <SiteHeader />
       <main className="mx-auto w-full max-w-5xl flex-1 space-y-8 px-4 py-10 sm:px-6">
         <div>
           <div className="flex flex-wrap items-center gap-3">
@@ -118,9 +126,20 @@ export default async function CompanyPage({ params }: { params: Promise<{ slug: 
             </ul>
           </section>
         ) : null}
-        <p className="text-sm text-muted-foreground">
-          Open jobs at {org.name} will appear here once job posting launches.
-        </p>
+        <section>
+          <h2 className="font-semibold">Open jobs</h2>
+          {jobs.length ? (
+            <ul className="mt-3 space-y-3">
+              {jobs.map((job) => (
+                <li key={job.id}>
+                  <JobCardView job={job} />
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-2 text-sm text-muted-foreground">No open jobs right now.</p>
+          )}
+        </section>
       </main>
     </div>
   );

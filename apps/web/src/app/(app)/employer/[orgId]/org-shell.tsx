@@ -45,10 +45,14 @@ export function OrgShell({ children }: { children: ReactNode }) {
   const base = `/employer/${org.id}`;
   const tabs = [
     { href: base, label: 'Overview', show: true },
+    { href: `${base}/jobs`, label: 'Jobs', show: can(O.JOBS_READ) },
+    { href: `${base}/candidates`, label: 'Find candidates', show: can(O.CANDIDATES_SEARCH) },
     { href: `${base}/branches`, label: 'Branches', show: can(O.BRANCHES_READ) },
     { href: `${base}/team`, label: 'Team', show: can(O.MEMBERS_MANAGE) },
     { href: `${base}/verification`, label: 'Verification', show: can(O.PROFILE_MANAGE) },
   ].filter((t) => t.show);
+  const isActive = (href: string) =>
+    href === base ? pathname === base : pathname === href || pathname.startsWith(`${href}/`);
 
   return (
     <OrgContext.Provider value={{ org, reload, can, readOnly: org.status !== 'active' }}>
@@ -82,10 +86,10 @@ export function OrgShell({ children }: { children: ReactNode }) {
             <Link
               key={t.href}
               href={t.href as Route}
-              aria-current={pathname === t.href ? 'page' : undefined}
+              aria-current={isActive(t.href) ? 'page' : undefined}
               className={cn(
                 '-mb-px border-b-2 px-3 py-2 text-sm font-medium whitespace-nowrap',
-                pathname === t.href
+                isActive(t.href)
                   ? 'border-primary text-foreground'
                   : 'border-transparent text-muted-foreground hover:text-foreground',
               )}

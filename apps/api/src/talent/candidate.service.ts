@@ -19,6 +19,7 @@ const PROFILE_INCLUDE = {
   skills: { include: { skill: { select: { id: true, name: true } } } },
   languages: { include: { language: { select: { code: true, name: true } } } },
   user: { select: { fullName: true, email: true, phone: true } },
+  categories: { include: { category: { select: { id: true, name: true } } } },
 } as const satisfies Prisma.CandidateProfileInclude;
 
 type FullProfile = Prisma.CandidateProfileGetPayload<{ include: typeof PROFILE_INCLUDE }>;
@@ -27,9 +28,10 @@ const toDate = (iso: string) => new Date(`${iso}T00:00:00Z`);
 const isoDay = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
 
 function shape(p: FullProfile) {
-  const { user, skills, languages, experiences, ...rest } = p;
+  const { user, skills, languages, experiences, categories, ...rest } = p;
   return {
     ...rest,
+    categories: categories.map((c) => c.category),
     dateOfBirth: isoDay(p.dateOfBirth),
     fullName: user.fullName,
     email: user.email,
@@ -291,6 +293,22 @@ export class CandidateService {
       await tx.candidateSkill.deleteMany({ where: { profileId } });
       await tx.candidateSkill.createMany({ data: rows.map((r) => ({ profileId, ...r })) });
     });
+    return this.get(userId);
+  }
+
+  async setCategories(userId: string, categoryIds: string[]) {
+    const profileId = await this.profileId(userId);
+    const unique = [...new Set(categoryIds)];
+    const known = await this.prisma.category.count({
+      where: { id: { in: unique }, isActive: true, sector: { slug: 'jobs' } },
+    });
+    if (known !== unique.length) throw badRequest('Choose categories from the list.');
+    await this.prisma.$transaction([
+      this.prisma.candidateCategory.deleteMany({ where: { profileId } }),
+      this.prisma.candidateCategory.createMany({
+        data: unique.map((categoryId) => ({ profileId, categoryId })),
+      }),
+    ]);
     return this.get(userId);
   }
 

@@ -47,7 +47,7 @@ export function AdminQueue() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Employer verification</h1>
+        <h2 className="text-2xl font-semibold tracking-tight">Employer verification</h2>
         <p className="mt-1 text-sm text-muted-foreground">
           Check the registration certificate and PAN/VAT document against the details the
           organization entered. Every document you open is recorded in the audit log.

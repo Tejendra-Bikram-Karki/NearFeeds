@@ -12,7 +12,7 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  schemas  = ["public", "identity", "access", "org", "geo", "talent", "taxonomy", "trust", "market", "ops"]
+  schemas  = ["public", "identity", "access", "org", "geo", "talent", "taxonomy", "trust", "market", "jobs", "ops"]
 }
 
 // ---------------------------------------------------------------------------
@@ -58,6 +58,7 @@ model User {
   sentInvitations      MemberInvitation[]   @relation("InvitationSender")
   candidateProfile     CandidateProfile?
   documents            Document[]
+  createdListings      Listing[]            @relation("ListingCreator")
 
   @@map("users")
   @@schema("identity")
@@ -357,6 +358,7 @@ model Organization {
   customRoles          Role[]
   verificationRequests VerificationRequest[]
   documents            Document[]
+  listings             Listing[]
   blockedBy            EmployerBlock[]
 
   @@map("organizations")
@@ -377,6 +379,7 @@ model Branch {
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   location     Location     @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  listings     Listing[]
 
   @@unique([organizationId, id])
   /// One headquarters per organization.
@@ -489,6 +492,7 @@ model Skill {
   createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   candidates CandidateSkill[]
+  jobs       JobSkill[]
 
   @@map("skills")
   @@schema("taxonomy")
@@ -608,6 +612,7 @@ model CandidateProfile {
   skills      CandidateSkill[]
   languages   CandidateLanguage[]
   blocks      EmployerBlock[]
+  categories  CandidateCategory[]
 
   @@map("candidate_profiles")
   @@schema("talent")
@@ -781,17 +786,20 @@ model VerificationRequestDocument {
 // ---------------------------------------------------------------------------
 
 model Sector {
-  id          String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  slug        String   @unique @db.VarChar(50)
-  name        String   @db.VarChar(100)
-  description String?  @db.VarChar(500)
-  icon        String?  @db.VarChar(50)
-  isActive    Boolean  @default(false) @map("is_active")
-  sortOrder   Int      @default(0) @map("sort_order")
+  id          String  @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  slug        String  @unique @db.VarChar(50)
+  name        String  @db.VarChar(100)
+  description String? @db.VarChar(500)
+  icon        String? @db.VarChar(50)
+  isActive    Boolean @default(false) @map("is_active")
+  sortOrder   Int     @default(0) @map("sort_order")
   /// Sector configuration (modules, filters, publication rules) as the registry grows.
-  config      Json     @default("{}")
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  config      Json    @default("{}")
+
+  categories Category[]
+  listings   Listing[]
+  createdAt  DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   @@map("sectors")
   @@schema("market")
@@ -845,4 +853,144 @@ model AuditLog {
   @@index([action, occurredAt(sort: Desc)])
   @@map("audit_logs")
   @@schema("ops")
+}
+
+// ---------------------------------------------------------------------------
+// M4: listings (shared across sectors), job postings, categories, localities
+// ---------------------------------------------------------------------------
+
+enum ListingStatus {
+  draft
+  pending_approval
+  published
+  paused
+  closed
+  rejected
+
+  @@schema("market")
+}
+
+/// A sector's category tree (for Jobs: job categories).
+model Category {
+  id        String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  sectorId  String   @map("sector_id") @db.Uuid
+  parentId  String?  @map("parent_id") @db.Uuid
+  slug      String   @db.VarChar(80)
+  name      String   @db.VarChar(100)
+  sortOrder Int      @default(0) @map("sort_order")
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  sector     Sector              @relation(fields: [sectorId], references: [id], onDelete: Cascade)
+  parent     Category?           @relation("CategoryTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children   Category[]          @relation("CategoryTree")
+  listings   Listing[]
+  candidates CandidateCategory[]
+
+  @@unique([sectorId, slug])
+  @@map("categories")
+  @@schema("market")
+}
+
+/// The fields every sector's listing shares; a job posting extends it 1:1.
+model Listing {
+  id               String                   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  sectorId         String                   @map("sector_id") @db.Uuid
+  organizationId   String                   @map("organization_id") @db.Uuid
+  /// The workplace. Null only for remote listings.
+  branchId         String?                  @map("branch_id") @db.Uuid
+  categoryId       String?                  @map("category_id") @db.Uuid
+  createdById      String                   @map("created_by_id") @db.Uuid
+  title            String                   @db.VarChar(150)
+  description      String                   @db.VarChar(10000)
+  status           ListingStatus            @default(draft)
+  moderationReason String?                  @map("moderation_reason") @db.VarChar(1000)
+  lifetimeDays     Int                      @default(30) @map("lifetime_days") @db.SmallInt
+  publishedAt      DateTime?                @map("published_at") @db.Timestamptz(3)
+  expiresAt        DateTime?                @map("expires_at") @db.Timestamptz(3)
+  closedAt         DateTime?                @map("closed_at") @db.Timestamptz(3)
+  createdAt        DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime                 @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  /// Generated column (see migration): title and description for full-text search.
+  search           Unsupported("tsvector")? @default(dbgenerated("to_tsvector('simple'::regconfig, (((title)::text || ' '::text) || (description)::text))"))
+
+  sector       Sector       @relation(fields: [sectorId], references: [id], onDelete: Restrict)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  branch       Branch?      @relation(fields: [organizationId, branchId], references: [organizationId, id], onDelete: Restrict)
+  category     Category?    @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  createdBy    User         @relation("ListingCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  job          JobPosting?
+
+  @@index([organizationId, status])
+  @@index([status, expiresAt])
+  @@index([search], type: Gin, map: "listings_search_idx")
+  @@index([title(ops: raw("gin_trgm_ops"))], type: Gin, map: "listings_title_trgm_idx")
+  @@map("listings")
+  @@schema("market")
+}
+
+model JobPosting {
+  listingId          String          @id @map("listing_id") @db.Uuid
+  employmentType     EmploymentType  @map("employment_type")
+  workMode           WorkMode        @map("work_mode")
+  openings           Int             @default(1) @db.SmallInt
+  salaryMin          Int?            @map("salary_min")
+  salaryMax          Int?            @map("salary_max")
+  salaryVisible      Boolean         @default(true) @map("salary_visible")
+  minExperienceYears Int?            @map("min_experience_years") @db.SmallInt
+  educationLevel     EducationLevel? @map("education_level")
+  benefits           String[]        @default([])
+  /// Remote jobs: who may apply. Null district and province means all of Nepal.
+  remoteDistrict     String?         @map("remote_district") @db.VarChar(100)
+  remoteProvince     String?         @map("remote_province") @db.VarChar(100)
+
+  listing Listing    @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  skills  JobSkill[]
+
+  @@map("job_postings")
+  @@schema("jobs")
+}
+
+model JobSkill {
+  listingId  String  @map("listing_id") @db.Uuid
+  skillId    String  @map("skill_id") @db.Uuid
+  /// Required skills weigh 0.8 of the skills factor, preferred ones 0.2.
+  isRequired Boolean @default(true) @map("is_required")
+
+  job   JobPosting @relation(fields: [listingId], references: [listingId], onDelete: Cascade)
+  skill Skill      @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@id([listingId, skillId])
+  @@index([skillId])
+  @@map("job_skills")
+  @@schema("jobs")
+}
+
+/// Job categories a candidate prefers (the matching "category" factor).
+model CandidateCategory {
+  profileId  String @map("profile_id") @db.Uuid
+  categoryId String @map("category_id") @db.Uuid
+
+  profile  CandidateProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  category Category         @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@id([profileId, categoryId])
+  @@map("candidate_categories")
+  @@schema("talent")
+}
+
+/// Searchable towns and cities (the starting gazetteer; admins add more later).
+model Locality {
+  id        String                                @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  name      String                                @db.VarChar(100)
+  district  String                                @db.VarChar(100)
+  province  String                                @db.VarChar(100)
+  point     Unsupported("geography(Point, 4326)")
+  sortOrder Int                                   @default(0) @map("sort_order")
+
+  @@unique([name, district])
+  @@index([point], type: Gist, map: "localities_point_idx")
+  @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "localities_name_trgm_idx")
+  @@map("localities")
+  @@schema("geo")
 }

@@ -12,6 +12,7 @@ import { Logo } from './logo';
 
 const NAV: { href: Route; label: string }[] = [
   { href: '/dashboard', label: 'Home' },
+  { href: '/jobs', label: 'Find jobs' },
   { href: '/profile', label: 'My profile' },
   { href: '/employer', label: 'Employer' },
   { href: '/account/security', label: 'Account' },

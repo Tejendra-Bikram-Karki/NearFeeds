@@ -38,6 +38,8 @@ test('AT-01: a new user signs up with email, confirms the code and reaches their
 
   await expect(page.getByRole('heading', { name: 'Namaste, Sita' })).toBeVisible();
   await page.getByRole('link', { name: 'Account', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
+  await page.getByRole('link', { name: 'Open security settings' }).click();
   await expect(page.getByRole('heading', { name: 'Account security' })).toBeVisible();
   await expect(page.getByRole('main').getByText('Sita Gurung')).toBeVisible();
   await expect(page.getByText('This device')).toBeVisible();

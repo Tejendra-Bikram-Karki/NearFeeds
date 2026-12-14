@@ -22,7 +22,17 @@ test('an employer creates an organization, adds a branch and invites a colleague
   await logIn(page, owner.email, owner.password);
   await expect(page.getByRole('heading', { name: /^Namaste/ })).toBeVisible();
 
-  await page.getByRole('link', { name: 'Employer' }).first().click();
+  // Job seekers do not see the Employer area until they turn on employer mode.
+  await expect(
+    page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Employer' }),
+  ).toHaveCount(0);
+  await page.getByRole('link', { name: 'Hiring? Turn on employer mode' }).click();
+  await page.getByRole('switch', { name: 'Employer mode' }).click();
+  await expect(page.getByRole('link', { name: 'Open Employer area' })).toBeVisible();
+  await page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link', { name: 'Employer' })
+    .click();
   await page.getByRole('link', { name: 'Create an organization' }).click();
   await page.getByLabel('Name people know you by').fill(name);
   await page.getByLabel('PAN / VAT number').fill('123');

@@ -66,13 +66,13 @@ export function Dashboard() {
             Find jobs nearby
           </Link>
           <Link
-            href="/employer"
+            href={(me.data?.isEmployer ? '/employer' : '/account') as Route}
             className={cn(
               buttonVariants({ variant: 'outline' }),
               'border-white/40 bg-transparent text-primary-foreground hover:bg-white/10',
             )}
           >
-            Hire people
+            {me.data?.isEmployer ? 'Hire people' : 'Hiring? Turn on employer mode'}
           </Link>
         </div>
       </section>
@@ -144,38 +144,40 @@ export function Dashboard() {
           ) : null}
         </Card>
 
-        <Card title="Hiring" description="Organizations you belong to">
-          {orgs.data?.length ? (
-            <ul className="divide-y divide-border">
-              {orgs.data.map((org) => (
-                <li
-                  key={org.id}
-                  className="flex flex-wrap items-center justify-between gap-2 py-2.5"
-                >
-                  <div>
-                    <Link href={`/employer/${org.id}`} className="font-medium hover:underline">
-                      {org.name}
-                    </Link>
-                    <p className="text-xs text-muted-foreground">
-                      {org.roles.map((r) => r.name).join(', ')}
-                    </p>
-                  </div>
-                  <div className="flex gap-2">
-                    {org.status === 'suspended' ? <Badge tone="danger">Suspended</Badge> : null}
-                    <VerificationBadge status={org.verification} />
-                  </div>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="text-sm text-muted-foreground">
-              {orgs.data ? 'You are not part of an organization yet.' : 'Loading...'}
-            </p>
-          )}
-          <Link href="/employer/new" className={`${buttonVariants({ variant: 'outline' })} mt-4`}>
-            Create an organization
-          </Link>
-        </Card>
+        {me.data?.isEmployer ? (
+          <Card title="Hiring" description="Organizations you belong to">
+            {orgs.data?.length ? (
+              <ul className="divide-y divide-border">
+                {orgs.data.map((org) => (
+                  <li
+                    key={org.id}
+                    className="flex flex-wrap items-center justify-between gap-2 py-2.5"
+                  >
+                    <div>
+                      <Link href={`/employer/${org.id}`} className="font-medium hover:underline">
+                        {org.name}
+                      </Link>
+                      <p className="text-xs text-muted-foreground">
+                        {org.roles.map((r) => r.name).join(', ')}
+                      </p>
+                    </div>
+                    <div className="flex gap-2">
+                      {org.status === 'suspended' ? <Badge tone="danger">Suspended</Badge> : null}
+                      <VerificationBadge status={org.verification} />
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                {orgs.data ? 'You are not part of an organization yet.' : 'Loading...'}
+              </p>
+            )}
+            <Link href="/employer/new" className={`${buttonVariants({ variant: 'outline' })} mt-4`}>
+              Create an organization
+            </Link>
+          </Card>
+        ) : null}
       </div>
 
       {me.data && !me.data.mfa.enabled ? (

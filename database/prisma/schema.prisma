@@ -40,6 +40,8 @@ model User {
   disabledReason  String?    @map("disabled_reason") @db.VarChar(500)
   locale          String     @default("en") @db.VarChar(10)
   timezone        String     @default("Asia/Kathmandu") @db.VarChar(64)
+  /// Shows the Employer area in the menu for people who hire but have no organization yet.
+  employerMode    Boolean    @default(false) @map("employer_mode")
   lastLoginAt     DateTime?  @map("last_login_at") @db.Timestamptz(3)
   createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)

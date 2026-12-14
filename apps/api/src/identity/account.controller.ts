@@ -8,13 +8,19 @@ import {
   Inject,
   Param,
   ParseUUIDPipe,
+  Patch,
   Post,
   Req,
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { AUDIT_ACTIONS, ERROR_CODES } from '@nearfeeds/constants';
 import type { PrismaClient } from '@nearfeeds/database';
-import { changePasswordSchema, mfaConfirmSchema, mfaDisableSchema } from '@nearfeeds/validation';
+import {
+  changePasswordSchema,
+  mfaConfirmSchema,
+  mfaDisableSchema,
+  preferencesSchema,
+} from '@nearfeeds/validation';
 import type { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import { AuditService } from '../audit/audit.service';
@@ -58,19 +64,38 @@ export class AccountController {
           timezone: true,
           lastLoginAt: true,
           createdAt: true,
+          employerMode: true,
+          _count: { select: { memberships: { where: { status: 'active' } } } },
         },
       }),
       this.access.platformAccess(auth.user.id),
       this.mfa.status(auth.user.id),
     ]);
+    const { _count, ...rest } = user;
     return {
       data: {
-        ...user,
+        ...rest,
+        organizationCount: _count.memberships,
+        /** Show the Employer area: turned on, or already part of a team. */
+        isEmployer: rest.employerMode || _count.memberships > 0,
         mfa,
         platformRoles: platform.roles,
         platformPermissions: [...platform.permissions].sort(),
       },
     };
+  }
+
+  @Patch('preferences')
+  async preferences(
+    @Auth() auth: AuthContext,
+    @Body(new ZodPipe(preferencesSchema)) body: z.output<typeof preferencesSchema>,
+  ) {
+    const user = await this.prisma.user.update({
+      where: { id: auth.user.id },
+      data: { employerMode: body.employerMode },
+      select: { employerMode: true },
+    });
+    return { data: user };
   }
 
   @Get('sessions')

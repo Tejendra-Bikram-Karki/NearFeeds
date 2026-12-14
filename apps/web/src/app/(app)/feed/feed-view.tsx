@@ -179,8 +179,8 @@ export function FeedView() {
         </div>
       </div>
 
-      <aside className="hidden space-y-4 lg:block">
-        <section className="rounded-2xl border border-border bg-surface p-4 shadow-sm lg:sticky lg:top-32">
+      <aside className="hidden space-y-4 lg:sticky lg:top-32 lg:block lg:max-h-[calc(100dvh-9rem)] lg:self-start lg:overflow-y-auto lg:pb-4">
+        <section className="rounded-2xl border border-border bg-surface p-4 shadow-sm">
           <h2 className="text-sm font-semibold">Area</h2>
           <p className="mt-1 text-sm">
             <span aria-hidden>📍</span>{' '}

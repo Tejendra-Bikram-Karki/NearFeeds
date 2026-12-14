@@ -169,3 +169,6 @@ export const adminUserListQuerySchema = paginationQuerySchema.extend({
   q: z.string().trim().max(254).optional(),
   status: z.enum(['pending_verification', 'active', 'disabled']).optional(),
 });
+
+/** Personal settings a member can change themselves. */
+export const preferencesSchema = z.object({ employerMode: z.boolean() });

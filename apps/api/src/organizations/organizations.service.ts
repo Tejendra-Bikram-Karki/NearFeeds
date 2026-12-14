@@ -104,6 +104,7 @@ export class OrganizationsService {
         data: { ...data, slug, createdById: userId },
         select: ORGANIZATION_SELECT,
       });
+      await tx.user.update({ where: { id: userId }, data: { employerMode: true } });
       const member = await tx.organizationMember.create({
         data: { organizationId: org.id, userId },
       });

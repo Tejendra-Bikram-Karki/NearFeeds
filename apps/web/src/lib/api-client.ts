@@ -78,6 +78,10 @@ export interface CurrentUser {
   mfa: { enabled: boolean; recoveryCodesLeft: number };
   platformRoles: string[];
   platformPermissions: string[];
+  employerMode: boolean;
+  organizationCount: number;
+  /** Show the Employer area (employer mode on, or already in a team). */
+  isEmployer: boolean;
 }
 
 async function send(path: string, method: string, body: unknown): Promise<Response> {

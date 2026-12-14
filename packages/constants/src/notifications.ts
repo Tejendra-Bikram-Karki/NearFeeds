@@ -1,0 +1,18 @@
+/** What a notification is about. Stored as text so new types need no migration. */
+export const NOTIFICATION_TYPES = {
+  APPLICATION_RECEIVED: 'application.received',
+  APPLICATION_STATUS: 'application.status',
+  APPLICATION_ASSIGNED: 'application.assigned',
+  APPLICATION_WITHDRAWN: 'application.withdrawn',
+  INTERVIEW_SCHEDULED: 'interview.scheduled',
+  INTERVIEW_CANCELLED: 'interview.cancelled',
+  INTERVIEW_FEEDBACK: 'interview.feedback',
+} as const;
+export type NotificationType = (typeof NOTIFICATION_TYPES)[keyof typeof NOTIFICATION_TYPES];
+
+/** The worker looks for emails to send this often. */
+export const NOTIFICATION_DISPATCH_INTERVAL_MS = 5_000;
+/** Emails claimed per run. */
+export const NOTIFICATION_DISPATCH_BATCH = 50;
+/** After this many failed attempts an email is marked failed. */
+export const NOTIFICATION_EMAIL_MAX_ATTEMPTS = 5;

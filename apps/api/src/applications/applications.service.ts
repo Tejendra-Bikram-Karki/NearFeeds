@@ -3,6 +3,8 @@ import {
   APPLICATION_FINAL_STATUSES,
   AUDIT_ACTIONS,
   type ApplicationStatus,
+  NOTIFICATION_TYPES,
+  ORGANIZATION_PERMISSIONS,
   RATE_LIMITS,
 } from '@nearfeeds/constants';
 import type { Prisma, PrismaClient } from '@nearfeeds/database';
@@ -14,6 +16,7 @@ import type { RequestMeta } from '../common/request-context';
 import { PRISMA } from '../infrastructure/database.module';
 import { DiscoveryService } from '../jobs/discovery.service';
 import { effectiveStatus } from '../jobs/jobs.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { CandidateService } from '../talent/candidate.service';
 
 const MINE_SELECT = {
@@ -104,6 +107,7 @@ export class ApplicationsService {
     private readonly discovery: DiscoveryService,
     private readonly audit: AuditService,
     private readonly rateLimits: RateLimitService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   /**
@@ -120,7 +124,7 @@ export class ApplicationsService {
         organization: { status: 'active' },
         job: { isNot: null },
       },
-      select: { id: true, organizationId: true },
+      select: { id: true, organizationId: true, title: true },
     });
     if (!listing) throw notFound('This job is not taking applications.');
 
@@ -189,6 +193,22 @@ export class ApplicationsService {
           meta,
           tx,
         );
+        const managers = await this.notifications.membersWith(
+          listing.organizationId,
+          ORGANIZATION_PERMISSIONS.APPLICATIONS_MANAGE,
+          tx,
+        );
+        await this.notifications.notify(
+          managers.filter((m) => m !== userId),
+          {
+            type: NOTIFICATION_TYPES.APPLICATION_RECEIVED,
+            title: `New applicant for ${listing.title}`,
+            body: `${snapshot.fullName} applied${data.matchScore !== null ? ` (${data.matchScore}% match)` : ''}. Open the application to start screening.`,
+            link: `/employer/${listing.organizationId}/applicants/${app.id}`,
+            email: true,
+          },
+          tx,
+        );
         return app.id;
       });
     } catch (e) {
@@ -253,7 +273,14 @@ export class ApplicationsService {
   async withdraw(userId: string, id: string, meta: RequestMeta) {
     const app = await this.prisma.application.findFirst({
       where: { id, userId },
-      select: { id: true, status: true, organizationId: true },
+      select: {
+        id: true,
+        status: true,
+        organizationId: true,
+        assigneeMemberId: true,
+        profileSnapshot: true,
+        listing: { select: { title: true } },
+      },
     });
     if (!app) throw notFound('Application not found.');
     if (APPLICATION_FINAL_STATUSES.includes(app.status as ApplicationStatus)) {
@@ -279,6 +306,20 @@ export class ApplicationsService {
           actorUserId: userId,
         },
       });
+      const assignee = await this.notifications.memberUser(app.assigneeMemberId, tx);
+      if (assignee) {
+        const name = (app.profileSnapshot as { fullName?: string }).fullName ?? 'A candidate';
+        await this.notifications.notify(
+          [assignee],
+          {
+            type: NOTIFICATION_TYPES.APPLICATION_WITHDRAWN,
+            title: `${name} withdrew their application`,
+            body: `${name} withdrew from ${app.listing.title}. Any upcoming interview was cancelled.`,
+            link: `/employer/${app.organizationId}/applicants/${id}`,
+          },
+          tx,
+        );
+      }
       await this.audit.record(
         {
           action: AUDIT_ACTIONS.APPLICATION_WITHDRAWN,

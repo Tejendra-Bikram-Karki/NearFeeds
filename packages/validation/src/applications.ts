@@ -110,3 +110,8 @@ export const interviewUpdateSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('cancel'), reason: optionalNote }),
 ]);
 export type InterviewUpdateInput = z.output<typeof interviewUpdateSchema>;
+
+/** Marking notifications read: the given ones, or all when none are given. */
+export const notificationsReadSchema = z.object({
+  ids: z.array(z.uuid()).max(100).optional(),
+});

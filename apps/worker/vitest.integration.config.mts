@@ -7,5 +7,7 @@ export default defineConfig({
     include: ['test/**/*.int.test.ts'],
     testTimeout: 30_000,
     hookTimeout: 30_000,
+    // Both files touch the shared email outbox; run them one after another.
+    fileParallelism: false,
   },
 });

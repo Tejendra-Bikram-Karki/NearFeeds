@@ -19,7 +19,7 @@
     "db:generate": "pnpm --filter @nearfeeds/database db:generate",
     "db:migrate": "pnpm --filter @nearfeeds/database db:migrate",
     "db:deploy": "pnpm --filter @nearfeeds/database db:deploy",
-    "db:seed": "pnpm --filter @nearfeeds/database db:seed",
+    "db:seed": "turbo run db:seed --filter=@nearfeeds/database",
     "db:studio": "pnpm --filter @nearfeeds/database db:studio",
     "db:reset": "pnpm --filter @nearfeeds/database db:reset",
     "services:up": "docker compose up -d --wait",

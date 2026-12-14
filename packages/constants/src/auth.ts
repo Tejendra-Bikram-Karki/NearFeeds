@@ -44,6 +44,9 @@ export const RATE_LIMITS = {
   /** Feed posts a person can publish in a day, and comments in an hour. */
   POST_PER_USER: [20, 24 * 60 * 60],
   COMMENT_PER_USER: [60, 60 * 60],
+  /** New conversations a person can start in a day, and messages they can send in an hour. */
+  CONVERSATION_PER_USER: [20, 24 * 60 * 60],
+  MESSAGE_PER_USER: [120, 60 * 60],
 } as const satisfies Record<string, readonly [number, number]>;
 
 /** Default country for phone numbers entered without a country code. */

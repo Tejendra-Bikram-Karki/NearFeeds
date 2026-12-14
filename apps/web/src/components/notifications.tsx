@@ -17,6 +17,8 @@ const ICON: Record<string, string> = {
   [N.INTERVIEW_SCHEDULED]: '📅',
   [N.INTERVIEW_CANCELLED]: '✖️',
   [N.INTERVIEW_FEEDBACK]: '✅',
+  [N.POST_COMMENT]: '💬',
+  [N.MESSAGE_REQUEST]: '✉️',
 };
 
 /** One notification row, shared by the bell panel and the notifications page. */

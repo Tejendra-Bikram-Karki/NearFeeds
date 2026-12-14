@@ -256,13 +256,22 @@ export function PostCard({
         >
           <span aria-hidden>💬</span> Comment
         </button>
-        <button
-          type="button"
-          onClick={() => void share()}
-          className="flex items-center justify-center gap-1.5 rounded-lg py-2 hover:bg-muted"
-        >
-          <span aria-hidden>🔗</span> Share
-        </button>
+        {post.mine ? (
+          <button
+            type="button"
+            onClick={() => void share()}
+            className="flex items-center justify-center gap-1.5 rounded-lg py-2 hover:bg-muted"
+          >
+            <span aria-hidden>🔗</span> Share
+          </button>
+        ) : (
+          <Link
+            href={`/messages/new?to=${post.author.id}` as Route}
+            className="flex items-center justify-center gap-1.5 rounded-lg py-2 hover:bg-muted"
+          >
+            <span aria-hidden>✉️</span> Message
+          </Link>
+        )}
       </div>
 
       {reporting ? (

@@ -455,11 +455,28 @@ export interface FeedPost {
   author: { id: string; name: string; headline: string | null; avatarId: string | null };
   area: { id: string; name: string; district: string };
   distanceKm: number | null;
+  /** Photo document ids, in order. */
+  images: string[];
   reactionCount: number;
   commentCount: number;
+  repostCount: number;
+  /** This post shares another post (repostOf is null if that post is gone). */
+  isRepost: boolean;
+  repostOf: SharedPost | null;
   reactions: { type: 'like' | 'celebrate' | 'support' | 'insightful'; count: number }[];
   myReaction: 'like' | 'celebrate' | 'support' | 'insightful' | null;
   mine: boolean;
+}
+
+/** The original post shown inside a repost. */
+export interface SharedPost {
+  id: string;
+  kind: FeedPost['kind'];
+  body: string;
+  createdAt: string;
+  author: FeedPost['author'];
+  area: FeedPost['area'];
+  images: string[];
 }
 
 export interface FeedComment {

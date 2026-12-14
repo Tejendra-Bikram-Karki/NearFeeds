@@ -137,6 +137,10 @@ export function FeedView() {
               key={p.id}
               post={p}
               onDeleted={(id) => setPosts((prev) => prev.filter((x) => x.id !== id))}
+              onCreated={(p) => {
+                setPosts((prev) => [p, ...prev]);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
             />
           ))}
           {loading && !posts.length

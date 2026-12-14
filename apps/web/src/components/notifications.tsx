@@ -18,6 +18,8 @@ const ICON: Record<string, string> = {
   [N.INTERVIEW_CANCELLED]: '✖️',
   [N.INTERVIEW_FEEDBACK]: '✅',
   [N.POST_COMMENT]: '💬',
+  [N.POST_MENTION]: '🏷️',
+  [N.POST_REPOST]: '🔁',
   [N.MESSAGE_REQUEST]: '✉️',
   [N.POST_REMOVED]: '🛡️',
 };

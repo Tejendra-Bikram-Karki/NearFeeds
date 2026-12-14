@@ -3,18 +3,22 @@ import {
   AUDIT_ACTIONS,
   COMMENT_PAGE_SIZE,
   FEED_PAGE_SIZE,
+  MENTIONS_MAX,
+  mentionedUserIds,
   NOTIFICATION_TYPES,
+  plainMentions,
   RATE_LIMITS,
   type ReactionType,
 } from '@nearfeeds/constants';
 import { Prisma, type PrismaClient } from '@nearfeeds/database';
 import type { FeedQuery, PostCreateInput } from '@nearfeeds/validation';
 import { AuditService } from '../audit/audit.service';
-import { conflict, forbidden, notFound } from '../common/errors';
+import { badRequest, conflict, forbidden, notFound } from '../common/errors';
 import { RateLimitService } from '../common/rate-limit.service';
 import type { RequestMeta } from '../common/request-context';
 import type { AuthUser } from '../identity/auth.types';
 import { PRISMA } from '../infrastructure/database.module';
+import { StorageService } from '../infrastructure/storage.service';
 import { NotificationsService } from '../notifications/notifications.service';
 
 const AUTHOR = {
@@ -26,6 +30,20 @@ const AUTHOR = {
   },
 } as const;
 
+const IMAGES = { orderBy: { position: 'asc' }, select: { documentId: true } } as const;
+
+/** The shared post inside a repost. */
+const SHARED_SELECT = {
+  id: true,
+  kind: true,
+  body: true,
+  status: true,
+  createdAt: true,
+  author: { select: { ...AUTHOR.select, status: true } },
+  locality: { select: { id: true, name: true, district: true } },
+  images: IMAGES,
+} satisfies Prisma.PostSelect;
+
 const POST_SELECT = {
   id: true,
   kind: true,
@@ -33,9 +51,13 @@ const POST_SELECT = {
   status: true,
   reactionCount: true,
   commentCount: true,
+  repostCount: true,
+  repostOfId: true,
   createdAt: true,
   author: AUTHOR,
   locality: { select: { id: true, name: true, district: true } },
+  images: IMAGES,
+  repostOf: { select: SHARED_SELECT },
 } satisfies Prisma.PostSelect;
 
 type PostRow = Prisma.PostGetPayload<{ select: typeof POST_SELECT }>;
@@ -54,7 +76,47 @@ export class FeedService {
     private readonly audit: AuditService,
     private readonly notifications: NotificationsService,
     private readonly rateLimits: RateLimitService,
+    private readonly storage: StorageService,
   ) {}
+
+  /**
+   * Tells the people @mentioned in a post or comment. Only active members who
+   * have not blocked (or been blocked by) the writer are told.
+   */
+  private async notifyMentions(
+    tx: Prisma.TransactionClient,
+    author: AuthUser,
+    text: string,
+    link: string,
+    where: 'post' | 'comment',
+    skip: string[] = [],
+  ) {
+    const ids = mentionedUserIds(text)
+      .filter((id) => id !== author.id && !skip.includes(id))
+      .slice(0, MENTIONS_MAX);
+    if (!ids.length) return;
+    const people = await tx.user.findMany({
+      where: {
+        id: { in: ids },
+        status: 'active',
+        blocksMade: { none: { blockedUserId: author.id } },
+        blocksReceived: { none: { blockerUserId: author.id } },
+      },
+      select: { id: true },
+    });
+    if (!people.length) return;
+    const plain = plainMentions(text);
+    await this.notifications.notify(
+      people.map((p) => p.id),
+      {
+        type: NOTIFICATION_TYPES.POST_MENTION,
+        title: `${author.fullName} mentioned you in a ${where}`,
+        body: plain.length > 140 ? `${plain.slice(0, 139)}…` : plain,
+        link,
+      },
+      tx,
+    );
+  }
 
   private requireActive(user: AuthUser) {
     if (user.status !== 'active') {
@@ -95,8 +157,33 @@ export class FeedService {
       },
       area: { id: r.locality.id, name: r.locality.name, district: r.locality.district },
       distanceKm: km.get(r.id) ?? null,
+      images: r.images.map((i) => i.documentId),
       reactionCount: r.reactionCount,
       commentCount: r.commentCount,
+      repostCount: r.repostCount,
+      isRepost: r.repostOfId !== null || (r.body === '' && r.images.length === 0),
+      /** The shared post, or null when it was deleted or removed. */
+      repostOf:
+        r.repostOf && r.repostOf.status === 'published' && r.repostOf.author.status !== 'disabled'
+          ? {
+              id: r.repostOf.id,
+              kind: r.repostOf.kind,
+              body: r.repostOf.body,
+              createdAt: r.repostOf.createdAt,
+              author: {
+                id: r.repostOf.author.id,
+                name: r.repostOf.author.fullName,
+                headline: r.repostOf.author.candidateProfile?.headline ?? null,
+                avatarId: r.repostOf.author.avatarDocumentId,
+              },
+              area: {
+                id: r.repostOf.locality.id,
+                name: r.repostOf.locality.name,
+                district: r.repostOf.locality.district,
+              },
+              images: r.repostOf.images.map((i) => i.documentId),
+            }
+          : null,
       reactions: (top.get(r.id) ?? []).sort((a, b) => b.count - a.count).slice(0, 3),
       myReaction: myReaction.get(r.id) ?? null,
       mine: r.author.id === viewerId,
@@ -108,14 +195,67 @@ export class FeedService {
     await this.rateLimits.consume('post', user.id, RATE_LIMITS.POST_PER_USER);
     const locality = await this.prisma.locality.findUnique({ where: { id: input.localityId } });
     if (!locality) throw notFound('Choose an area from the list.');
-    const post = await this.prisma.post.create({
-      data: {
-        authorUserId: user.id,
-        kind: input.kind,
-        body: input.body,
-        localityId: input.localityId,
-      },
-      select: POST_SELECT,
+    if (input.imageIds.length) {
+      const ready = await this.prisma.document.count({
+        where: {
+          id: { in: input.imageIds },
+          ownerUserId: user.id,
+          kind: 'post_image',
+          status: 'ready',
+          postImage: null,
+        },
+      });
+      if (ready !== input.imageIds.length) {
+        throw badRequest('One of the photos is not uploaded yet. Add it again.');
+      }
+    }
+    // Sharing a share shares the original post.
+    let shared: { id: string; authorId: string } | null = null;
+    if (input.repostOfId) {
+      const target = await this.visiblePost(input.repostOfId);
+      const original =
+        target.repostOf && !target.body && !target.images.length ? target.repostOf : null;
+      if (original && original.status !== 'published') {
+        throw notFound('This post is no longer available.');
+      }
+      shared = original
+        ? { id: original.id, authorId: original.author.id }
+        : { id: target.id, authorId: target.author.id };
+    }
+    const post = await this.prisma.$transaction(async (tx) => {
+      const created = await tx.post.create({
+        data: {
+          authorUserId: user.id,
+          kind: input.kind,
+          body: input.body,
+          localityId: input.localityId,
+          repostOfId: shared?.id ?? null,
+          images: {
+            create: input.imageIds.map((documentId, position) => ({ documentId, position })),
+          },
+        },
+        select: POST_SELECT,
+      });
+      if (shared) {
+        await tx.post.update({
+          where: { id: shared.id },
+          data: { repostCount: { increment: 1 } },
+        });
+        if (shared.authorId !== user.id) {
+          await this.notifications.notify(
+            [shared.authorId],
+            {
+              type: NOTIFICATION_TYPES.POST_REPOST,
+              title: `${user.fullName} shared your post`,
+              body: input.body ? plainMentions(input.body).slice(0, 140) : 'Tap to see it.',
+              link: `/feed/${created.id}`,
+            },
+            tx,
+          );
+        }
+      }
+      await this.notifyMentions(tx, user, input.body, `/feed/${created.id}`, 'post');
+      return created;
     });
     return (await this.shape([post], user.id, new Map()))[0]!;
   }
@@ -175,8 +315,24 @@ export class FeedService {
     const post = await this.prisma.post.findUnique({ where: { id: postId } });
     if (!post) throw notFound('This post is no longer available.');
     if (post.authorUserId !== user.id) throw forbidden('Only the author can delete this post.');
+    const images = await this.prisma.postImage.findMany({
+      where: { postId },
+      select: { document: { select: { id: true, storageKey: true } } },
+    });
     await this.prisma.$transaction(async (tx) => {
       await tx.post.delete({ where: { id: postId } });
+      if (post.repostOfId) {
+        await tx.post.updateMany({
+          where: { id: post.repostOfId, repostCount: { gt: 0 } },
+          data: { repostCount: { decrement: 1 } },
+        });
+      }
+      if (images.length) {
+        await tx.document.updateMany({
+          where: { id: { in: images.map((i) => i.document.id) } },
+          data: { status: 'deleted', deletedAt: new Date() },
+        });
+      }
       await this.audit.record(
         {
           action: AUDIT_ACTIONS.POST_DELETED,
@@ -188,6 +344,7 @@ export class FeedService {
         tx,
       );
     });
+    for (const i of images) await this.storage.delete(i.document.storageKey).catch(() => undefined);
   }
 
   /** Sets, changes or (with null) clears my reaction. Returns the post's new totals. */
@@ -265,12 +422,14 @@ export class FeedService {
           {
             type: NOTIFICATION_TYPES.POST_COMMENT,
             title: `${user.fullName} commented on your post`,
-            body: body.length > 140 ? `${body.slice(0, 139)}…` : body,
+            body: plainMentions(body).slice(0, 140),
             link: `/feed/${postId}`,
           },
           tx,
         );
       }
+      // The post's author already heard about this comment.
+      await this.notifyMentions(tx, user, body, `/feed/${postId}`, 'comment', [post.author.id]);
       return c;
     });
     return {

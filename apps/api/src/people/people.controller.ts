@@ -1,6 +1,16 @@
-import { Body, Controller, Get, Header, Param, ParseUUIDPipe, Put, Res } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Header,
+  Param,
+  ParseUUIDPipe,
+  Put,
+  Query,
+  Res,
+} from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
-import { profilePhotoSchema } from '@nearfeeds/validation';
+import { peopleSuggestSchema, profilePhotoSchema } from '@nearfeeds/validation';
 import type { Response } from 'express';
 import type { z } from 'zod';
 import { ZodPipe } from '../common/zod-body.pipe';
@@ -26,6 +36,14 @@ export class PeopleController {
   @Header('cache-control', 'private, max-age=300')
   async media(@Param('documentId', new ParseUUIDPipe()) documentId: string, @Res() res: Response) {
     res.redirect(302, await this.people.imageUrl(documentId));
+  }
+
+  @Get('people/suggest')
+  async suggest(
+    @Auth() auth: AuthContext,
+    @Query(new ZodPipe(peopleSuggestSchema)) query: z.output<typeof peopleSuggestSchema>,
+  ) {
+    return { data: await this.people.suggest(auth.user.id, query.q) };
   }
 
   @Get('people/:userId')

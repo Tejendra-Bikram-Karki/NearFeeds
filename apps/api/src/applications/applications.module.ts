@@ -5,12 +5,14 @@ import { DiscoveryService } from '../jobs/discovery.service';
 import { CandidateService } from '../talent/candidate.service';
 import { ApplicationsController } from './applications.controller';
 import { ApplicationsService } from './applications.service';
+import { OrgApplicationsService } from './org-applications.service';
 
 /** Candidates applying to jobs and following their applications. */
 @Module({
   controllers: [ApplicationsController],
   providers: [
     ApplicationsService,
+    OrgApplicationsService,
     CandidateService,
     LocationService,
     DiscoveryService,

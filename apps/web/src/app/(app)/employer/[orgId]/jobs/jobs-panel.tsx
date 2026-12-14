@@ -71,7 +71,18 @@ export function JobsPanel() {
                   <p className="mt-1 text-danger">Not approved: {job.moderationReason}</p>
                 ) : null}
               </div>
-              <JobStatus status={job.displayStatus} />
+              <div className="flex flex-col items-end gap-1">
+                <JobStatus status={job.displayStatus} />
+                {job.applicants ? (
+                  <Link
+                    href={`/employer/${org.id}/applicants?jobId=${job.id}` as Route}
+                    className="text-sm font-medium text-primary hover:underline"
+                  >
+                    {job.applicants} {job.applicants === 1 ? 'applicant' : 'applicants'}
+                    {job.newApplicants ? ` · ${job.newApplicants} new` : ''}
+                  </Link>
+                ) : null}
+              </div>
             </li>
           ))}
         </ul>

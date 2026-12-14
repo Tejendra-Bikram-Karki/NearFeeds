@@ -205,6 +205,9 @@ export interface JobDiscoveryMeta {
 
 export interface EmployerJob {
   id: string;
+  /** On the employer jobs list only. */
+  applicants?: number;
+  newApplicants?: number;
   title: string;
   description: string;
   status: string;
@@ -278,4 +281,82 @@ export interface MyApplication {
     organization: { name: string; slug: string; verification: string };
   };
   events?: { type: string; toStatus: string | null; createdAt: string }[];
+}
+
+/** An applicant in the employer's list. */
+export interface OrgApplicant {
+  id: string;
+  status: string;
+  submittedAt: string;
+  matchScore: number | null;
+  coverNote: string | null;
+  hasResume: boolean;
+  job: { id: string; title: string };
+  candidate: {
+    fullName: string;
+    headline: string | null;
+    area: string | null;
+    totalExperienceMonths: number;
+    skills: string[];
+  };
+}
+
+/** One application as the employer sees it, with the profile the candidate sent. */
+export interface OrgApplicationDetail {
+  id: string;
+  status: string;
+  coverNote: string | null;
+  matchScore: number | null;
+  submittedAt: string;
+  withdrawnAt: string | null;
+  job: { id: string; title: string; status: string };
+  profile: {
+    fullName?: string;
+    headline?: string | null;
+    summary?: string | null;
+    area?: string | null;
+    availability?: string;
+    employmentTypes?: string[];
+    workModes?: string[];
+    expectedSalaryMin?: number | null;
+    expectedSalaryMax?: number | null;
+    totalExperienceMonths?: number;
+    experiences?: {
+      id: string;
+      title: string;
+      companyName: string;
+      startDate: string;
+      endDate: string | null;
+      description?: string | null;
+    }[];
+    educations?: {
+      id: string;
+      level: string;
+      institution: string;
+      fieldOfStudy?: string | null;
+      endYear?: number | null;
+    }[];
+    skills?: { name: string; years?: number | null }[];
+    languages?: { name: string; proficiency: string }[];
+    contact: { email: string | null; phone: string | null } | null;
+    snapshotAt?: string;
+  };
+  resume: { fileName: string; sizeBytes: number } | null;
+  events: {
+    type: string;
+    fromStatus: string | null;
+    toStatus: string | null;
+    createdAt: string;
+    actorName: string | null;
+  }[];
+}
+
+/** "3 yrs 2 mos" from months. */
+export function experienceLabel(months: number): string {
+  if (months < 1) return 'No work history';
+  const y = Math.floor(months / 12);
+  const m = months % 12;
+  return [y ? `${y} yr${y > 1 ? 's' : ''}` : '', m ? `${m} mo${m > 1 ? 's' : ''}` : '']
+    .filter(Boolean)
+    .join(' ');
 }

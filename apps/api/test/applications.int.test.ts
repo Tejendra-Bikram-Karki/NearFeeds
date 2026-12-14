@@ -181,4 +181,100 @@ describe('applying to jobs', () => {
       .post(`/jobs/${employer.jobId}/applications`, { coverNote: 'x'.repeat(2001) })
       .then(expectStatus(422));
   });
+
+  it('lets the employer review applicants, open one and move it through the pipeline', async () => {
+    const employer = await liveJob('review-employer');
+    const seeker = await candidate('review-seeker');
+    const resume = await uploadDocument(seeker.client, {
+      kind: 'resume',
+      fileName: 'cv.pdf',
+      contentType: 'application/pdf',
+    });
+    await seeker.client
+      .put('/candidates/me/resume', { documentId: resume.id })
+      .then(expectStatus(200));
+    const sent = await seeker.client
+      .post(`/jobs/${employer.jobId}/applications`, { coverNote: 'Ready to start.' })
+      .then(expectStatus(201));
+    const id = sent.body.data.id;
+
+    const list = await employer.client
+      .get(`/orgs/${employer.orgId}/applications?jobId=${employer.jobId}`)
+      .then(expectStatus(200));
+    expect(list.body.data).toHaveLength(1);
+    expect(list.body.data[0]).toMatchObject({
+      id,
+      status: 'submitted',
+      hasResume: true,
+      candidate: { headline: 'Cashier with 3 years in retail', skills: ['Cash handling'] },
+    });
+    expect(list.body.meta.counts).toEqual({ submitted: 1 });
+
+    // Opening it shows contact details, marks it as being reviewed and is audited.
+    const opened = await employer.client
+      .get(`/orgs/${employer.orgId}/applications/${id}`)
+      .then(expectStatus(200));
+    expect(opened.body.data).toMatchObject({
+      status: 'reviewing',
+      coverNote: 'Ready to start.',
+      profile: { contact: { email: seeker.email } },
+      resume: { fileName: 'cv.pdf' },
+    });
+    const resumeLink = await employer.client
+      .get(`/orgs/${employer.orgId}/applications/${id}/resume`)
+      .then(expectStatus(200));
+    expect(resumeLink.body.data.url).toContain('http');
+
+    const shortlisted = await employer.client
+      .post(`/orgs/${employer.orgId}/applications/${id}/move`, { status: 'shortlisted' })
+      .then(expectStatus(200));
+    expect(shortlisted.body.data.events.map((e: { type: string }) => e.type)).toEqual([
+      'submitted',
+      'viewed',
+      'moved',
+    ]);
+    await employer.client
+      .post(`/orgs/${employer.orgId}/applications/${id}/move`, { status: 'withdrawn' })
+      .then(expectStatus(422));
+
+    // The candidate sees the new status.
+    const mine = await seeker.client.get(`/me/applications/${id}`).then(expectStatus(200));
+    expect(mine.body.data.status).toBe('shortlisted');
+    const audits = await h.prisma.auditLog.count({
+      where: { targetId: id, action: { in: ['org.application_viewed', 'application.moved'] } },
+    });
+    expect(audits).toBe(2);
+
+    // Other organizations and read-only members.
+    const stranger = await liveJob('review-stranger');
+    await stranger.client.get(`/orgs/${stranger.orgId}/applications/${id}`).then(expectStatus(404));
+    await stranger.client.get(`/orgs/${employer.orgId}/applications`).then(expectStatus(404));
+    const viewer = await signUpAndLogin(h, 'review-viewer');
+    const role = await h.prisma.role.findFirstOrThrow({
+      where: { scope: 'organization', key: 'viewer', organizationId: null },
+    });
+    const member = await h.prisma.organizationMember.create({
+      data: { organizationId: employer.orgId, userId: viewer.userId },
+    });
+    await h.prisma.memberRole.create({
+      data: { memberId: member.id, organizationId: employer.orgId, roleId: role.id },
+    });
+    await viewer.client
+      .post(`/orgs/${employer.orgId}/applications/${id}/move`, { status: 'hired' })
+      .then(expectStatus(403));
+
+    // After the candidate withdraws, contact details and the resume are hidden.
+    await seeker.client.post(`/me/applications/${id}/withdraw`).then(expectStatus(200));
+    const after = await employer.client
+      .get(`/orgs/${employer.orgId}/applications/${id}`)
+      .then(expectStatus(200));
+    expect(after.body.data).toMatchObject({ status: 'withdrawn', resume: null, coverNote: null });
+    expect(after.body.data.profile.contact).toBeNull();
+    await employer.client
+      .get(`/orgs/${employer.orgId}/applications/${id}/resume`)
+      .then(expectStatus(404));
+    await employer.client
+      .post(`/orgs/${employer.orgId}/applications/${id}/move`, { status: 'hired' })
+      .then(expectStatus(409));
+  });
 });

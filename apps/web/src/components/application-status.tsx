@@ -1,4 +1,8 @@
-import { APPLICATION_STATUS_LABELS, type ApplicationStatus } from '@nearfeeds/constants';
+import {
+  APPLICATION_STATUS_LABELS,
+  type ApplicationStatus,
+  EMPLOYER_APPLICATION_STATUS_LABELS,
+} from '@nearfeeds/constants';
 import { Badge } from '@nearfeeds/ui';
 
 const TONE: Record<ApplicationStatus, 'neutral' | 'success' | 'warning' | 'danger'> = {
@@ -10,7 +14,15 @@ const TONE: Record<ApplicationStatus, 'neutral' | 'success' | 'warning' | 'dange
   withdrawn: 'neutral',
 };
 
-export function ApplicationStatusBadge({ status }: { status: string }) {
+/** Status badge; employers see "New" where candidates see "Sent". */
+export function ApplicationStatusBadge({
+  status,
+  employer = false,
+}: {
+  status: string;
+  employer?: boolean;
+}) {
   const key = status as ApplicationStatus;
-  return <Badge tone={TONE[key] ?? 'neutral'}>{APPLICATION_STATUS_LABELS[key] ?? status}</Badge>;
+  const labels = employer ? EMPLOYER_APPLICATION_STATUS_LABELS : APPLICATION_STATUS_LABELS;
+  return <Badge tone={TONE[key] ?? 'neutral'}>{labels[key] ?? status}</Badge>;
 }

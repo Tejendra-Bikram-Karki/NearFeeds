@@ -48,3 +48,19 @@ export const postReportSchema = z.object({
     .min(3, 'Tell us briefly what is wrong.')
     .max(POST_REPORT_REASON_MAX, `Keep it under ${POST_REPORT_REASON_MAX} characters.`),
 });
+
+/** A moderator's decision on a reported post. Removing needs a reason the author will see. */
+export const postDecisionSchema = z
+  .object({
+    action: z.enum(['remove', 'keep']),
+    reason: z.string().trim().max(POST_REPORT_REASON_MAX).optional(),
+  })
+  .refine((v) => v.action === 'keep' || (v.reason?.length ?? 0) >= 3, {
+    message: 'Give the author a reason for removing the post.',
+    path: ['reason'],
+  });
+export type PostDecisionInput = z.output<typeof postDecisionSchema>;
+
+export const postReportsQuerySchema = z.object({
+  status: z.enum(['open', 'resolved']).default('open'),
+});

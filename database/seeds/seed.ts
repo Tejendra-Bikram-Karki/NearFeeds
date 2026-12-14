@@ -3,6 +3,7 @@ import { createPrismaClient } from '../src/client';
 import { grantSuperAdmin, seedAccess } from './access';
 import { FEATURE_FLAGS, SECTORS, seedCatalogue } from './catalogue';
 import { PHASE_1_SYSTEM_SETTINGS } from './system-settings';
+import { LANGUAGES, SKILLS, seedTaxonomy } from './taxonomy';
 
 config({ path: ['../.env', '.env'], quiet: true });
 
@@ -35,6 +36,9 @@ async function main(): Promise<void> {
 
     await seedCatalogue(prisma);
     log(`Seeded sectors (${SECTORS.length}) and feature flags (${FEATURE_FLAGS.length}).`);
+
+    await seedTaxonomy(prisma);
+    log(`Seeded languages (${LANGUAGES.length}) and starter skills (${SKILLS.length}).`);
 
     const adminEmail = process.env['SEED_SUPER_ADMIN_EMAIL']?.trim().toLowerCase();
     if (adminEmail) {

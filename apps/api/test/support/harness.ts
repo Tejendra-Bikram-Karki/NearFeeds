@@ -6,6 +6,7 @@ import { CSRF_COOKIE, CSRF_HEADER } from '@nearfeeds/constants';
 import type { PrismaClient } from '@nearfeeds/database';
 import request from 'supertest';
 import { AppModule } from '../../src/app.module';
+import { hotp, totpStep } from '../../src/identity/totp';
 import { configureApp } from '../../src/bootstrap';
 import { loadLocalEnvFile } from '../../src/config/env';
 import { PRISMA } from '../../src/infrastructure/database.module';
@@ -37,6 +38,8 @@ export async function createHarness(): Promise<Harness> {
   process.env['SWAGGER_ENABLED'] = 'true';
   process.env['SMS_PROVIDER'] = 'log';
   process.env['MFA_ENCRYPTION_KEY'] ??= Buffer.alloc(32, 7).toString('base64');
+  process.env['S3_ENDPOINT'] ??= 'http://localhost:8333';
+  process.env['S3_FORCE_PATH_STYLE'] ??= 'true';
 
   const outbox = new Outbox();
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
@@ -117,7 +120,7 @@ export class Client {
   }
 
   async send(
-    method: 'get' | 'post' | 'delete',
+    method: 'get' | 'post' | 'delete' | 'put' | 'patch',
     path: string,
     body?: object,
     options: { csrf?: boolean } = {},
@@ -143,6 +146,12 @@ export class Client {
   }
   delete(path: string) {
     return this.send('delete', path);
+  }
+  put(path: string, body: object) {
+    return this.send('put', path, body);
+  }
+  patch(path: string, body: object) {
+    return this.send('patch', path, body);
   }
 }
 
@@ -174,3 +183,67 @@ export function expectStatus(status: number) {
     return res;
   };
 }
+
+/** Grants a platform role directly in the database (role grants have their own tests). */
+export async function grantPlatformRole(
+  h: Harness,
+  userId: string,
+  roleKey: string,
+): Promise<void> {
+  const role = await h.prisma.role.findFirstOrThrow({
+    where: { scope: 'platform', key: roleKey, organizationId: null },
+  });
+  await h.prisma.platformUserRole.create({ data: { userId, roleId: role.id } });
+}
+
+/** Signs up a user with a platform role and two-factor sign-in on. */
+export async function platformAdmin(h: Harness, roleKey: string) {
+  const account = await signUpAndLogin(h, roleKey);
+  await grantPlatformRole(h, account.userId, roleKey);
+  const setup = await account.client.post('/me/mfa/totp').then(expectStatus(200));
+  await account.client
+    .post('/me/mfa/totp/confirm', { code: hotp(setup.body.data.secret, totpStep()) })
+    .then(expectStatus(200));
+  return account;
+}
+
+/** Uploads bytes through the signed-URL flow and returns the ready document. */
+export async function uploadDocument(
+  client: Client,
+  input: {
+    kind: 'resume' | 'verification';
+    fileName: string;
+    contentType: string;
+    organizationId?: string;
+  },
+  bytes: Buffer = Buffer.from('%PDF-1.4 test document'),
+): Promise<{ id: string }> {
+  const created = await client
+    .post('/documents/upload-url', { ...input, sizeBytes: bytes.length })
+    .then(expectStatus(201));
+  const { url, headers } = created.body.data.upload;
+  const put = await fetch(url, { method: 'PUT', headers, body: bytes });
+  if (!put.ok) throw new Error(`Storage upload failed: ${put.status} ${await put.text()}`);
+  await client.post(`/documents/${created.body.data.document.id}/complete`).then(expectStatus(200));
+  return { id: created.body.data.document.id };
+}
+
+/** Kathmandu Durbar Square, and a point in Balkot (Bhaktapur). */
+export const PLACES = {
+  basantapur: {
+    lat: 27.7042,
+    lng: 85.3067,
+    source: 'manual',
+    municipality: 'Kathmandu',
+    district: 'Kathmandu',
+    province: 'Bagmati',
+  },
+  balkot: {
+    lat: 27.6727,
+    lng: 85.3654,
+    source: 'gps_consented',
+    municipality: 'Suryabinayak',
+    district: 'Bhaktapur',
+    province: 'Bagmati',
+  },
+} as const;

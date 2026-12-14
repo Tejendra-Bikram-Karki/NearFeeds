@@ -6,3 +6,4 @@ export * from './http';
 export * from './permissions';
 export * from './queues';
 export * from './sectors';
+export * from './talent';

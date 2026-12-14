@@ -44,7 +44,7 @@ export function AppHeader() {
   const links = isAdmin ? [...NAV, { href: '/admin' as Route, label: 'Admin' }] : NAV;
 
   return (
-    <header className="border-b border-border bg-surface">
+    <header className="sticky top-0 z-40 border-b border-border bg-surface/90 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-4 px-4 sm:px-6">
         <Logo />
         <div className="flex items-center gap-3">

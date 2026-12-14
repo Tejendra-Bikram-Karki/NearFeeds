@@ -1,29 +1,117 @@
 'use client';
 
-import { LABELS } from '@nearfeeds/constants';
-import { Badge, Card, Progress, buttonVariants } from '@nearfeeds/ui';
+import {
+  APPLICATION_FINAL_STATUSES,
+  type ApplicationStatus,
+  INTERVIEW_MODE_LABELS,
+  type InterviewMode,
+  LABELS,
+} from '@nearfeeds/constants';
+import { Badge, Card, Progress, buttonVariants, cn } from '@nearfeeds/ui';
+import type { Route } from 'next';
 import Link from 'next/link';
 import type { CurrentUser } from '../../../lib/api-client';
 import { useApi } from '../../../lib/use-api';
-import { MISSING_LABEL, type CandidateProfile, type MyOrganization } from '../../../lib/types';
+import {
+  MISSING_LABEL,
+  type CandidateProfile,
+  type MyApplication,
+  type MyOrganization,
+  formatWhen,
+} from '../../../lib/types';
 import { VerificationBadge } from '../../../components/verification-badge';
 
 export function Dashboard() {
   const me = useApi<CurrentUser>('/me');
   const profile = useApi<CandidateProfile>('/candidates/me');
   const orgs = useApi<MyOrganization[]>('/me/organizations');
+  const apps = useApi<MyApplication[]>('/me/applications?limit=100');
+  const unread = useApi<{ unread: number }>('/me/notifications/unread-count');
+  const active = apps.data?.filter(
+    (a) => !APPLICATION_FINAL_STATUSES.includes(a.status as ApplicationStatus),
+  );
+  const interviews = (apps.data ?? [])
+    .filter((a) => a.nextInterview && new Date(a.nextInterview.scheduledAt) > new Date())
+    .sort((a, b) => a.nextInterview!.scheduledAt.localeCompare(b.nextInterview!.scheduledAt));
+  const next = interviews[0];
+  const stats: { label: string; value: number | undefined; href: Route }[] = [
+    { label: 'Active applications', value: active?.length, href: '/applications' },
+    {
+      label: 'Upcoming interviews',
+      value: apps.data ? interviews.length : undefined,
+      href: '/applications',
+    },
+    { label: 'Unread updates', value: unread.data?.unread, href: '/notifications' as Route },
+  ];
 
   const firstName = me.data?.fullName.split(' ')[0];
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">
+      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-primary to-primary-hover p-6 text-primary-foreground sm:p-8">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -top-16 -right-10 size-64 rounded-full bg-white/10 blur-2xl"
+        />
+        <h1 className="relative text-2xl font-bold tracking-tight sm:text-3xl">
           {firstName ? `Namaste, ${firstName}` : 'Welcome'}
         </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Build your profile to be found for jobs nearby, or set up your organization to hire.
+        <p className="relative mt-1 max-w-xl text-sm opacity-90">
+          Find work near you, follow your applications, or hire for your business.
         </p>
+        <div className="relative mt-5 flex flex-wrap gap-2">
+          <Link
+            href="/jobs"
+            className={cn(buttonVariants(), 'bg-surface text-primary hover:bg-primary-soft')}
+          >
+            Find jobs nearby
+          </Link>
+          <Link
+            href="/employer"
+            className={cn(
+              buttonVariants({ variant: 'outline' }),
+              'border-white/40 bg-transparent text-primary-foreground hover:bg-white/10',
+            )}
+          >
+            Hire people
+          </Link>
+        </div>
+      </section>
+
+      <div className="grid grid-cols-3 gap-3">
+        {stats.map((s) => (
+          <Link
+            key={s.label}
+            href={s.href}
+            className="rounded-xl border border-border bg-surface p-4 transition hover:-translate-y-0.5 hover:shadow-md"
+          >
+            <p className="text-2xl font-bold tabular-nums">
+              {s.value ?? <span className="inline-block h-7 w-8 animate-pulse rounded bg-muted" />}
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground sm:text-sm">{s.label}</p>
+          </Link>
+        ))}
       </div>
+
+      {next?.nextInterview ? (
+        <Link
+          href="/applications"
+          className="flex items-center gap-4 rounded-2xl border border-primary/30 bg-primary-soft/60 p-5 transition hover:shadow-md"
+        >
+          <span aria-hidden className="text-3xl">
+            📅
+          </span>
+          <span className="min-w-0">
+            <span className="block text-sm font-medium text-primary">Next interview</span>
+            <span className="block font-semibold">
+              {next.job.title} at {next.job.organization.name}
+            </span>
+            <span className="block text-sm text-muted-foreground">
+              {formatWhen(next.nextInterview.scheduledAt)} ·{' '}
+              {INTERVIEW_MODE_LABELS[next.nextInterview.mode as InterviewMode]}
+            </span>
+          </span>
+        </Link>
+      ) : null}
 
       <div className="grid gap-6 md:grid-cols-2">
         <Card

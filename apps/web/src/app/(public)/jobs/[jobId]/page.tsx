@@ -1,9 +1,10 @@
 import { LABELS } from '@nearfeeds/constants';
-import { Badge } from '@nearfeeds/ui';
+import { Badge, buttonVariants } from '@nearfeeds/ui';
 import type { Metadata, Route } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
+import { CompanyMark } from '@/components/job-card';
 import { JobMapStatic } from '@/components/map/job-map-static';
 import { SiteHeader } from '@/components/site-header';
 import { VerificationBadge } from '@/components/verification-badge';
@@ -53,63 +54,125 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
     <div className="flex min-h-dvh flex-col">
       <SiteHeader />
       <main className="mx-auto grid w-full max-w-6xl flex-1 gap-8 px-4 py-8 sm:px-6 lg:grid-cols-[1fr_22rem]">
-        <article className="space-y-6">
-          <div>
-            <Link href="/jobs" className="text-sm text-muted-foreground hover:underline">
-              Jobs near you
-            </Link>
-            <h1 className="mt-1 text-3xl font-semibold tracking-tight">{job.title}</h1>
-            <p className="mt-2 flex flex-wrap items-center gap-2">
-              <Link
-                href={`/companies/${job.organization.slug}` as Route}
-                className="font-medium hover:underline"
-              >
-                {job.organization.name}
-              </Link>
-              {job.organization.verification === 'verified' ? (
-                <VerificationBadge status="verified" />
-              ) : null}
-            </p>
-            {place ? <p className="mt-1 text-muted-foreground">{place}</p> : null}
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Badge>
-              {LABELS.employmentType[job.employmentType as keyof typeof LABELS.employmentType]}
-            </Badge>
-            <Badge>{LABELS.workMode[job.workMode as keyof typeof LABELS.workMode]}</Badge>
-            {job.category ? <Badge>{job.category.name}</Badge> : null}
-            {salary ? <Badge tone="success">{salary}</Badge> : null}
-            {job.openings > 1 ? <Badge>{job.openings} openings</Badge> : null}
-          </div>
-          <section>
+        <article className="space-y-5">
+          <Link href="/jobs" className="text-sm text-muted-foreground hover:text-primary">
+            ← Jobs near you
+          </Link>
+          <header className="rounded-2xl border border-border bg-surface p-6">
+            <div className="flex items-start gap-4">
+              <CompanyMark name={job.organization.name} className="size-14 text-lg" />
+              <div className="min-w-0">
+                <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{job.title}</h1>
+                <p className="mt-1 flex flex-wrap items-center gap-2">
+                  <Link
+                    href={`/companies/${job.organization.slug}` as Route}
+                    className="font-medium hover:text-primary hover:underline"
+                  >
+                    {job.organization.name}
+                  </Link>
+                  {job.organization.verification === 'verified' ? (
+                    <VerificationBadge status="verified" />
+                  ) : null}
+                </p>
+                {place ? (
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    <span aria-hidden>📍</span> {place}
+                  </p>
+                ) : null}
+              </div>
+            </div>
+            <dl className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {[
+                ['Salary', salary ?? 'Not shown'],
+                [
+                  'Job type',
+                  LABELS.employmentType[job.employmentType as keyof typeof LABELS.employmentType],
+                ],
+                ['Work mode', LABELS.workMode[job.workMode as keyof typeof LABELS.workMode]],
+                ['Openings', String(job.openings)],
+              ].map(([k, v]) => (
+                <div key={k} className="rounded-xl bg-muted/70 px-3 py-2.5">
+                  <dt className="text-xs text-muted-foreground">{k}</dt>
+                  <dd className="mt-0.5 text-sm font-semibold">{v}</dd>
+                </div>
+              ))}
+            </dl>
+            {job.category ? (
+              <div className="mt-4 flex flex-wrap gap-2">
+                <Badge tone="info">{job.category.name}</Badge>
+              </div>
+            ) : null}
+          </header>
+          <section className="rounded-2xl border border-border bg-surface p-6">
             <h2 className="font-semibold">About the job</h2>
-            <p className="mt-2 whitespace-pre-line">{job.description}</p>
+            <p className="mt-3 leading-7 whitespace-pre-line">{job.description}</p>
           </section>
-          <section>
-            <h2 className="font-semibold">What they are looking for</h2>
-            <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">
+          {job.requiredSkills.length ||
+          job.preferredSkills.length ||
+          job.minExperienceYears ||
+          job.educationLevel ? (
+            <section className="rounded-2xl border border-border bg-surface p-6">
+              <h2 className="font-semibold">What they are looking for</h2>
               {job.requiredSkills.length ? (
-                <li>Skills: {job.requiredSkills.map((s) => s.name).join(', ')}</li>
+                <div className="mt-3">
+                  <p className="text-xs font-medium text-muted-foreground">Skills</p>
+                  <div className="mt-1.5 flex flex-wrap gap-2">
+                    {job.requiredSkills.map((s) => (
+                      <span
+                        key={s.name}
+                        className="rounded-full bg-primary-soft px-3 py-1 text-sm text-primary"
+                      >
+                        {s.name}
+                      </span>
+                    ))}
+                  </div>
+                </div>
               ) : null}
               {job.preferredSkills.length ? (
-                <li>Nice to have: {job.preferredSkills.map((s) => s.name).join(', ')}</li>
+                <div className="mt-3">
+                  <p className="text-xs font-medium text-muted-foreground">Nice to have</p>
+                  <div className="mt-1.5 flex flex-wrap gap-2">
+                    {job.preferredSkills.map((s) => (
+                      <span key={s.name} className="rounded-full bg-muted px-3 py-1 text-sm">
+                        {s.name}
+                      </span>
+                    ))}
+                  </div>
+                </div>
               ) : null}
-              {job.minExperienceYears ? (
-                <li>{job.minExperienceYears}+ years of experience</li>
-              ) : null}
-              {job.educationLevel ? (
-                <li>
-                  Education:{' '}
-                  {LABELS.educationLevel[job.educationLevel as keyof typeof LABELS.educationLevel]}{' '}
-                  or higher
-                </li>
-              ) : null}
-            </ul>
-          </section>
+              <ul className="mt-3 space-y-1 text-sm">
+                {job.minExperienceYears ? (
+                  <li>
+                    <span aria-hidden>💼</span> {job.minExperienceYears}+ years of experience
+                  </li>
+                ) : null}
+                {job.educationLevel ? (
+                  <li>
+                    <span aria-hidden>🎓</span>{' '}
+                    {
+                      LABELS.educationLevel[
+                        job.educationLevel as keyof typeof LABELS.educationLevel
+                      ]
+                    }{' '}
+                    or higher
+                  </li>
+                ) : null}
+              </ul>
+            </section>
+          ) : null}
           {job.benefits.length ? (
-            <section>
+            <section className="rounded-2xl border border-border bg-surface p-6">
               <h2 className="font-semibold">Benefits</h2>
-              <p className="mt-2 text-sm">{job.benefits.join(' · ')}</p>
+              <ul className="mt-3 grid gap-2 sm:grid-cols-2">
+                {job.benefits.map((b) => (
+                  <li key={b} className="flex gap-2 text-sm">
+                    <span aria-hidden className="text-success">
+                      ✓
+                    </span>
+                    {b}
+                  </li>
+                ))}
+              </ul>
             </section>
           ) : null}
           <p className="text-sm text-muted-foreground">
@@ -117,7 +180,7 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
             {new Date(job.expiresAt!).toLocaleDateString('en-GB')}
           </p>
         </article>
-        <aside className="space-y-4">
+        <aside id="apply" className="space-y-4 lg:sticky lg:top-6 lg:self-start">
           <ApplyCard jobId={job.id} organizationName={job.organization.name} />
           <MatchCard jobId={job.id} />
           {job.workplace ? (
@@ -125,6 +188,12 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
           ) : null}
         </aside>
       </main>
+      {/* On phones the apply card sits below the description; keep a way to it in reach. */}
+      <div className="sticky bottom-0 border-t border-border bg-surface/95 p-3 backdrop-blur lg:hidden">
+        <a href="#apply" className={`${buttonVariants()} w-full`}>
+          Apply for this job
+        </a>
+      </div>
     </div>
   );
 }

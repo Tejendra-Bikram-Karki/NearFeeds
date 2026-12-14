@@ -1,13 +1,50 @@
 import type { ReactNode } from 'react';
 import { Logo } from '../../components/logo';
 
+const POINTS = [
+  ['📍', 'Jobs ranked by fit and distance from the place you choose'],
+  ['📈', 'Every application tracked, from screening to interview to offer'],
+  ['🔒', 'Your exact location and contact details stay private'],
+] as const;
+
+/** Sign-in pages: the form, with a brand panel beside it on wide screens. */
 export default function AuthLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-h-dvh flex-col items-center px-4 py-10 sm:py-16">
-      <Logo />
-      <main className="mt-8 w-full max-w-md rounded-lg border border-border bg-surface p-6 sm:p-8">
-        {children}
-      </main>
+    <div className="grid min-h-dvh lg:grid-cols-[1fr_1.1fr]">
+      <aside className="relative hidden overflow-hidden bg-gradient-to-br from-primary to-primary-hover p-12 text-primary-foreground lg:flex lg:flex-col lg:justify-between">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -right-24 -bottom-24 size-96 rounded-full bg-accent/30 blur-3xl"
+        />
+        <p className="relative text-xl font-semibold tracking-tight">NearFeeds</p>
+        <div className="relative">
+          <h2 className="max-w-md text-4xl leading-tight font-bold tracking-tight">
+            Opportunities around you.
+          </h2>
+          <ul className="mt-8 max-w-md space-y-4">
+            {POINTS.map(([icon, text]) => (
+              <li key={text} className="flex items-start gap-3 text-base opacity-95">
+                <span
+                  aria-hidden
+                  className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-white/15"
+                >
+                  {icon}
+                </span>
+                <span className="pt-1.5">{text}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <p className="relative text-sm opacity-75">
+          Made for Nepal&apos;s job seekers and employers.
+        </p>
+      </aside>
+      <div className="flex flex-col items-center px-4 py-10 sm:py-16 lg:justify-center">
+        <Logo />
+        <main className="mt-8 w-full max-w-md rounded-2xl border border-border bg-surface p-6 shadow-xl shadow-primary/5 sm:p-8">
+          {children}
+        </main>
+      </div>
     </div>
   );
 }

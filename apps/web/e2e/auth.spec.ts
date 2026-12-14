@@ -36,8 +36,10 @@ test('AT-01: a new user signs up with email, confirms the code and reaches their
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Log in' }).click();
 
+  await expect(page.getByRole('heading', { name: 'Namaste, Sita' })).toBeVisible();
+  await page.getByRole('link', { name: 'Account', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Account security' })).toBeVisible();
-  await expect(page.getByText('Sita Gurung')).toBeVisible();
+  await expect(page.getByRole('main').getByText('Sita Gurung')).toBeVisible();
   await expect(page.getByText('This device')).toBeVisible();
   await expect(page.getByRole('cell', { name: 'Signed in' })).toBeVisible();
 });
@@ -63,7 +65,7 @@ test('AT-17: disabling an account signs the user out at once and blocks login', 
   await page.getByLabel('Email or mobile number').fill(email);
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Log in' }).click();
-  await expect(page.getByRole('heading', { name: 'Account security' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^Namaste/ })).toBeVisible();
 
   // A platform admin with two-factor sign-in disables the account.
   const admin = await apiSignUp('at17-admin');
@@ -97,6 +99,8 @@ test('two-factor sign-in can be turned on from account security and is asked at 
   await page.getByLabel('Email or mobile number').fill(email);
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Log in' }).click();
+  await expect(page.getByRole('heading', { name: /^Namaste/ })).toBeVisible();
+  await page.goto('/account/security');
 
   await page.getByRole('button', { name: 'Turn on two-factor sign-in' }).click();
   await expect(page.getByAltText('QR code to scan with your authenticator app')).toBeVisible();
@@ -116,5 +120,5 @@ test('two-factor sign-in can be turned on from account security and is asked at 
   await expect(page.getByRole('heading', { name: 'Two-factor sign-in' })).toBeVisible();
   await page.getByLabel('Authentication code').fill(totp(secret, 1));
   await page.getByRole('button', { name: 'Verify' }).click();
-  await expect(page.getByRole('heading', { name: 'Account security' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^Namaste/ })).toBeVisible();
 });

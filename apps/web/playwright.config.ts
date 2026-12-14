@@ -19,6 +19,10 @@ export default defineConfig({
     trace: 'retain-on-failure',
     // Set PLAYWRIGHT_CHANNEL=chrome to use an installed Chrome instead of the bundled Chromium.
     ...(process.env['PLAYWRIGHT_CHANNEL'] ? { channel: process.env['PLAYWRIGHT_CHANNEL'] } : {}),
+    // Or point at any Chromium binary with PLAYWRIGHT_EXECUTABLE_PATH.
+    ...(process.env['PLAYWRIGHT_EXECUTABLE_PATH']
+      ? { launchOptions: { executablePath: process.env['PLAYWRIGHT_EXECUTABLE_PATH'] } }
+      : {}),
   },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'] } },

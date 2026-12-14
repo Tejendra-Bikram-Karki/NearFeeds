@@ -40,12 +40,19 @@ S3 API locally. Production uses a managed S3 service; the code only speaks S3.
 | End-to-end  | Playwright                  | `apps/web/e2e`                     |
 
 To run Playwright with an installed Chrome instead of downloading Chromium:
-`PLAYWRIGHT_CHANNEL=chrome pnpm test:e2e`.
+`PLAYWRIGHT_CHANNEL=chrome pnpm test:e2e`, or point at any Chromium binary with
+`PLAYWRIGHT_EXECUTABLE_PATH`.
 
 End-to-end tests start the built API and web app (`pnpm build` first), need the
 Docker services running, and read email codes from Mailpit. They switch the API's rate
 limits off (`RATE_LIMITS_ENABLED=false`, refused in production); the integration tests
 cover the limits.
+
+## File uploads
+
+Resumes and verification documents go to the S3-compatible storage service, so
+`pnpm services:up` must be running. The API creates the bucket (`S3_BUCKET`) on start
+outside production. Team invitation emails link to `WEB_PUBLIC_URL`.
 
 ## Accounts in development
 
@@ -54,4 +61,5 @@ cover the limits.
 - First Super Admin: register and confirm, then
   `SEED_SUPER_ADMIN_EMAIL=you@example.com pnpm db:seed`, then turn on two-factor sign-in
   at http://localhost:3000/account/security. Admin API routes are under `/api/v1/admin`
-  (Swagger at http://localhost:4000/docs); the admin screens arrive in M7.
+  (Swagger at http://localhost:4000/docs). The employer verification queue is at
+  http://localhost:3000/admin; the other admin screens arrive in M7.

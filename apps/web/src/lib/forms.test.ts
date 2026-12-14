@@ -5,9 +5,9 @@ import { applyApiError, safeNext } from './forms';
 describe('safeNext', () => {
   it('keeps relative paths and rejects other origins', () => {
     expect(safeNext('/account/security')).toBe('/account/security');
-    expect(safeNext('//evil.example')).toBe('/account/security');
-    expect(safeNext('https://evil.example')).toBe('/account/security');
-    expect(safeNext('/\\evil.example')).toBe('/account/security');
+    expect(safeNext('//evil.example')).toBe('/dashboard');
+    expect(safeNext('https://evil.example')).toBe('/dashboard');
+    expect(safeNext('/\\evil.example')).toBe('/dashboard');
     expect(safeNext(undefined, '/')).toBe('/');
   });
 });

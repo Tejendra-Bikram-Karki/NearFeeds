@@ -8,7 +8,7 @@ import { useEffect } from 'react';
 import { api, type CurrentUser } from '../../../../lib/api-client';
 import { ChangePassword } from './change-password';
 import { TwoFactor } from './two-factor';
-import { useApi } from './use-api';
+import { useApi } from '../../../../lib/use-api';
 
 interface SessionRow {
   id: string;

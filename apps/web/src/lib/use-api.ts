@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { ApiError, api } from '../../../../lib/api-client';
+import { ApiError, api } from './api-client';
 
 /** Loads a GET endpoint; `reload` fetches it again after a change. */
 export function useApi<T>(path: string) {

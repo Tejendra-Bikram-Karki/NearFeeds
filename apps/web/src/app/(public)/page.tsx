@@ -1,5 +1,6 @@
-import { APP_NAME, APP_TAGLINE, RADIUS_STOPS_KM } from '@nearfeeds/constants';
+import { APP_NAME, APP_TAGLINE, RADIUS_STOPS_KM, SESSION_COOKIE } from '@nearfeeds/constants';
 import { buttonVariants } from '@nearfeeds/ui';
+import { cookies } from 'next/headers';
 import Link from 'next/link';
 import { Suspense } from 'react';
 import { PlatformStatus } from './platform-status';
@@ -22,7 +23,8 @@ const AUDIENCES = [
   },
 ] as const;
 
-export default function HomePage() {
+export default async function HomePage() {
+  const signedIn = (await cookies()).has(SESSION_COOKIE);
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="border-b border-border bg-surface">
@@ -31,12 +33,20 @@ export default function HomePage() {
             Near<span className="text-primary">Feeds</span>
           </span>
           <nav aria-label="Account" className="flex items-center gap-2">
-            <Link href="/login" className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
-              Log in
-            </Link>
-            <Link href="/register" className={buttonVariants({ size: 'sm' })}>
-              Sign up
-            </Link>
+            {signedIn ? (
+              <Link href="/dashboard" className={buttonVariants({ size: 'sm' })}>
+                Go to dashboard
+              </Link>
+            ) : (
+              <>
+                <Link href="/login" className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
+                  Log in
+                </Link>
+                <Link href="/register" className={buttonVariants({ size: 'sm' })}>
+                  Sign up
+                </Link>
+              </>
+            )}
           </nav>
         </div>
       </header>

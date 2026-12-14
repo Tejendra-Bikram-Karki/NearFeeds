@@ -1,0 +1,83 @@
+'use client';
+
+import { ERROR_CODES } from '@nearfeeds/constants';
+import { Button, cn } from '@nearfeeds/ui';
+import type { Route } from 'next';
+import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
+import { useEffect } from 'react';
+import { api, type CurrentUser } from '../lib/api-client';
+import { useApi } from '../lib/use-api';
+import { Logo } from './logo';
+
+const NAV: { href: Route; label: string }[] = [
+  { href: '/dashboard', label: 'Home' },
+  { href: '/profile', label: 'My profile' },
+  { href: '/employer', label: 'Employer' },
+  { href: '/account/security', label: 'Account' },
+];
+
+/** Header for signed-in pages. Sends expired sessions back to login. */
+export function AppHeader() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const me = useApi<CurrentUser>('/me');
+  const code = me.error?.code;
+
+  useEffect(() => {
+    const next = encodeURIComponent(pathname);
+    if (code === ERROR_CODES.UNAUTHENTICATED) router.replace(`/login?next=${next}` as Route);
+    if (code === ERROR_CODES.MFA_REQUIRED)
+      router.replace(`/login/two-factor?next=${next}` as Route);
+  }, [code, pathname, router]);
+
+  const logout = async () => {
+    await api('/auth/logout', { method: 'POST' }).catch(() => undefined);
+    router.push('/login');
+    router.refresh();
+  };
+
+  const isAdmin = (me.data?.platformRoles.length ?? 0) > 0;
+  const links = isAdmin ? [...NAV, { href: '/admin' as Route, label: 'Admin' }] : NAV;
+
+  return (
+    <header className="border-b border-border bg-surface">
+      <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-4 px-4 sm:px-6">
+        <Logo />
+        <div className="flex items-center gap-3">
+          {me.data ? (
+            <span className="hidden text-sm text-muted-foreground sm:inline">
+              {me.data.fullName}
+            </span>
+          ) : null}
+          <Button variant="outline" size="sm" onClick={() => void logout()}>
+            Log out
+          </Button>
+        </div>
+      </div>
+      <nav aria-label="Main" className="mx-auto max-w-5xl overflow-x-auto px-2 sm:px-4">
+        <ul className="flex gap-1">
+          {links.map((item) => {
+            const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+            return (
+              <li key={item.href}>
+                <Link
+                  href={item.href}
+                  aria-current={active ? 'page' : undefined}
+                  className={cn(
+                    'inline-block border-b-2 px-3 py-2.5 text-sm font-medium whitespace-nowrap',
+                    active
+                      ? 'border-primary text-primary'
+                      : 'border-transparent text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  {item.label}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+    </header>
+  );
+}

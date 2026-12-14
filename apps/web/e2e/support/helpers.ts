@@ -28,6 +28,30 @@ export async function emailedCode(to: string): Promise<string> {
   return code!;
 }
 
+/** Finds the first link matching `pattern` in the newest email to `to`. */
+export async function emailedLink(to: string, pattern: RegExp): Promise<string> {
+  let link: string | undefined;
+  await expect
+    .poll(
+      async () => {
+        const res = await fetch(
+          `${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:"${to}"`)}`,
+        );
+        const body = (await res.json()) as { messages: { ID: string }[] };
+        const id = body.messages[0]?.ID;
+        if (!id) return undefined;
+        const message = (await (await fetch(`${MAILPIT}/api/v1/message/${id}`)).json()) as {
+          Text: string;
+        };
+        link = message.Text.match(pattern)?.[0];
+        return link;
+      },
+      { timeout: 10_000 },
+    )
+    .toBeTruthy();
+  return link!;
+}
+
 function base32Decode(input: string): Buffer {
   const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
   let bits = 0;

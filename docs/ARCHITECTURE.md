@@ -69,9 +69,45 @@ API and worker communicate through the database outbox (from M2) and Redis queue
   sign-ups, confirmations, logins, password and two-factor changes, session revocations,
   account disable/enable and role grants. Login attempts also go to `identity.login_events`.
 
+## Organizations and candidate profiles (implemented in M3)
+
+- **Organizations:** anyone signed in can create one (up to 10) and becomes its owner. The
+  slug is generated from the name (`-2` style suffix when taken) and gives the public
+  page `/companies/<slug>`. Statuses: active, suspended (read-only for members, set by
+  platform admins with a reason) and closed.
+- **Tenant access:** org routes live under `/orgs/:orgId`. `OrgPermissionsGuard`
+  (`@RequireOrgPermissions(...)`) loads the caller's membership and role permissions;
+  non-members get 404 (the organization's existence is not disclosed), members without
+  the permission get 403 `TENANT_FORBIDDEN`, and suspended organizations refuse unsafe
+  methods. A database trigger stops a member from holding a platform role or another
+  organization's custom role.
+- **Team:** invitations by email only, token stored hashed, 7-day expiry. Accepting needs a
+  signed-in account whose confirmed email matches. The owner role moves only by
+  ownership transfer, which asks for the owner's password; the old owner becomes an
+  admin. Custom roles cannot include `org.ownership.transfer`.
+- **Branches:** each has one location; at most one head office per organization (partial
+  unique index).
+- **Verification ("Business Verified"):** the organization uploads its registration
+  certificate and PAN/VAT document (Q8) and a platform reviewer approves or declines with
+  a reason. Changing name, legal name, PAN or registration number after approval resets
+  the badge. Opening a document as an admin is audited.
+- **Locations:** `geo.locations` stores a `geography(Point, 4326)` with GiST indexes,
+  limited to Nepal's bounding box. For candidates a display point snapped to a 500 m grid
+  (EPSG:3857) is stored too; the API never returns coordinates. Until the map arrives in
+  M4 the web offers a town list and "Use my current location".
+- **Candidate profiles:** one per user; headline, summary, salary range, availability, job
+  types, work modes, radius, experience (total merges overlapping periods), education,
+  skills (unknown names are stored unapproved and never suggested), languages and a
+  resume. Visibility: private, discoverable by employers, or public (Q4: signed-in users
+  only, reduced fields, never indexed); profiles can be paused and contact details hidden.
+  Minimum age 18 (Q7). Completeness is shown to the candidate only, never used for ranking.
+- **Documents:** uploaded straight to S3 with a presigned PUT, then confirmed by the API,
+  which checks size and type. Resumes: PDF/DOC/DOCX up to 5 MB. Verification documents:
+  PDF/JPG/PNG up to 10 MB. Downloads are presigned URLs that live 5 minutes.
+
 ## Milestones
 
-M1 foundation → M2 identity, access and audit (this) → M3 organizations and candidate
-profiles → M4 jobs, discovery and matching → M5 applications (closed beta) → M6
+M1 foundation → M2 identity, access and audit → M3 organizations and candidate
+profiles (this) → M4 jobs, discovery and matching → M5 applications (closed beta) → M6
 recruitment and communication → M7 alerts, analytics and administration → M8 SaaS
 foundations and hardening → M9 production launch.

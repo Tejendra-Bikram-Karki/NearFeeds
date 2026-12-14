@@ -61,6 +61,8 @@ jobs:
       NODE_ENV: test
       DATABASE_URL: postgresql://nearfeeds:nearfeeds@localhost:5432/nearfeeds
       REDIS_URL: redis://localhost:6379
+      S3_ENDPOINT: http://localhost:8333
+      S3_FORCE_PATH_STYLE: 'true'
       # Test-only key (not a secret): encrypts TOTP secrets in the CI database.
       MFA_ENCRYPTION_KEY: Y2ktb25seS1tZmEta2V5LW5vdC1hLXNlY3JldC0wMDA=
     steps:
@@ -72,6 +74,11 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm db:generate
+      - name: Start object storage (SeaweedFS S3)
+        run: |
+          docker run -d --name storage -p 8333:8333 chrislusf/seaweedfs:4.57 server -dir=/data -s3 -s3.port=8333 -master.volumeSizeLimitMB=256
+          for i in $(seq 1 60); do curl -fsS http://localhost:8333/status >/dev/null && exit 0; sleep 2; done
+          docker logs storage; exit 1
       - run: pnpm db:deploy
       - run: pnpm db:seed
       - run: pnpm test:integration
@@ -105,6 +112,8 @@ jobs:
       DATABASE_URL: postgresql://nearfeeds:nearfeeds@localhost:5432/nearfeeds
       REDIS_URL: redis://localhost:6379
       API_INTERNAL_URL: http://localhost:4000/api/v1
+      S3_ENDPOINT: http://localhost:8333
+      S3_FORCE_PATH_STYLE: 'true'
       SMTP_HOST: localhost
       SMTP_PORT: '1025'
       MAILPIT_URL: http://localhost:8025
@@ -119,6 +128,11 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm db:generate
+      - name: Start object storage (SeaweedFS S3)
+        run: |
+          docker run -d --name storage -p 8333:8333 chrislusf/seaweedfs:4.57 server -dir=/data -s3 -s3.port=8333 -master.volumeSizeLimitMB=256
+          for i in $(seq 1 60); do curl -fsS http://localhost:8333/status >/dev/null && exit 0; sleep 2; done
+          docker logs storage; exit 1
       - run: pnpm db:deploy
       - run: pnpm db:seed
       - run: pnpm turbo run build --filter=@nearfeeds/web --filter=@nearfeeds/api

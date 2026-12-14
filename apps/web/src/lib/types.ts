@@ -423,3 +423,25 @@ export function experienceLabel(months: number): string {
     .filter(Boolean)
     .join(' ');
 }
+
+/** One in-app notification. */
+export interface AppNotification {
+  id: string;
+  type: string;
+  title: string;
+  body: string;
+  link: string | null;
+  readAt: string | null;
+  createdAt: string;
+}
+
+/** "just now", "5 min ago", "3 h ago", "2 days ago", then the date. */
+export function timeAgo(iso: string): string {
+  const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
+  if (s < 60) return 'just now';
+  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
+  if (s < 86_400) return `${Math.floor(s / 3600)} h ago`;
+  const d = Math.floor(s / 86_400);
+  if (d === 1) return 'yesterday';
+  return d < 7 ? `${d} days ago` : new Date(iso).toLocaleDateString('en-GB');
+}

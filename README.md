@@ -51,7 +51,7 @@ search.
 apps/
   web/          Next.js app: public site, seeker, employer and admin areas
   api/          NestJS API
-  worker/       NestJS background worker
+  worker/       NestJS background worker (heartbeat, notification emails)
 packages/
   config/       Shared TypeScript and ESLint config
   constants/    Platform constants (radius stops, error codes, queues, sectors)

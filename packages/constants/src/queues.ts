@@ -1,6 +1,7 @@
 /** BullMQ queue names. One place so the API and worker never drift. */
 export const QUEUES = {
   SYSTEM: 'system',
+  NOTIFICATIONS: 'notifications',
 } as const;
 
 export type QueueName = (typeof QUEUES)[keyof typeof QUEUES];

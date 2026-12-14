@@ -67,6 +67,14 @@ test('an employer screens, shortlists, interviews and hires an applicant', async
   await expect(candidate.getByText('Head office, New Road')).toBeVisible();
   await expect(candidate.getByText('Strong retail background.')).toHaveCount(0);
 
+  // The bell shows unread updates; the interview invitation is among them.
+  await candidate.getByRole('button', { name: /^Notifications, \d+ unread$/ }).click();
+  const panel = candidate.getByRole('dialog', { name: 'Notifications' });
+  await expect(panel.getByText(/^Interview invitation: /)).toBeVisible();
+  await panel.getByRole('button', { name: 'Mark all as read' }).click();
+  await expect(candidate.getByRole('button', { name: 'Notifications', exact: true })).toBeVisible();
+  await candidate.keyboard.press('Escape');
+
   // Feedback, then hire.
   await page.getByRole('button', { name: 'Record feedback' }).click();
   await page.getByRole('radio', { name: 'Strong yes' }).click();

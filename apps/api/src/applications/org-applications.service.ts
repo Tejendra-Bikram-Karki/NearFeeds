@@ -2,6 +2,8 @@ import { Inject, Injectable } from '@nestjs/common';
 import {
   APPLICATION_FINAL_STATUSES,
   AUDIT_ACTIONS,
+  INTERVIEW_MODE_LABELS,
+  NOTIFICATION_TYPES as N,
   type ApplicationStatus,
   type EmployerApplicationStatus,
   ORGANIZATION_PERMISSIONS as O,
@@ -13,6 +15,7 @@ import { badRequest, conflict, forbidden, notFound } from '../common/errors';
 import type { RequestMeta } from '../common/request-context';
 import { PRISMA } from '../infrastructure/database.module';
 import { StorageService } from '../infrastructure/storage.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import type { OrgAccess } from '../organizations/org-access.service';
 
 /** The parts of the frozen profile snapshot the employer pages use. */
@@ -27,6 +30,17 @@ interface Snapshot {
 }
 
 type Tx = Prisma.TransactionClient;
+
+/** "Wed 16 Dec, 11:00" in Nepal time, for messages. */
+const kathmanduTime = (iso: string) =>
+  new Date(iso).toLocaleString('en-GB', {
+    timeZone: 'Asia/Kathmandu',
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
 
 /** Permissions that make a teammate someone an application can be handed to. */
 const ASSIGNABLE_PERMISSIONS = [O.APPLICATIONS_MANAGE, O.INTERVIEWS_FEEDBACK_WRITE] as const;
@@ -50,7 +64,69 @@ export class OrgApplicationsService {
     @Inject(PRISMA) private readonly prisma: PrismaClient,
     private readonly audit: AuditService,
     private readonly storage: StorageService,
+    private readonly notifications: NotificationsService,
   ) {}
+
+  // --- Notifications ------------------------------------------------------------------
+
+  private async context(tx: Tx, id: string) {
+    const row = await tx.application.findUniqueOrThrow({
+      where: { id },
+      select: {
+        userId: true,
+        organizationId: true,
+        profileSnapshot: true,
+        listing: { select: { title: true, organization: { select: { name: true } } } },
+      },
+    });
+    return {
+      userId: row.userId,
+      orgId: row.organizationId,
+      title: row.listing.title,
+      org: row.listing.organization.name,
+      candidate: (row.profileSnapshot as Snapshot).fullName ?? 'A candidate',
+      link: `/employer/${row.organizationId}/applicants/${id}`,
+    };
+  }
+
+  /** Tells the candidate about a stage change they should know about. */
+  private async notifyCandidateOfStatus(tx: Tx, id: string, status: ApplicationStatus) {
+    const c = await this.context(tx, id);
+    const messages: Partial<Record<ApplicationStatus, [string, string, boolean]>> = {
+      screening: [
+        'Your application is being reviewed',
+        `${c.org} started reviewing your application for ${c.title}.`,
+        false,
+      ],
+      shortlisted: [
+        `You're shortlisted for ${c.title}`,
+        `${c.org} shortlisted you for ${c.title}. They may contact you or invite you to an interview soon.`,
+        true,
+      ],
+      interviewed: [
+        `Interview done for ${c.title}`,
+        `${c.org} has your interview on record and will let you know the next step.`,
+        false,
+      ],
+      hired: [
+        `Congratulations! You got the job at ${c.org}`,
+        `${c.org} marked you as hired for ${c.title}. They will contact you about the next steps.`,
+        true,
+      ],
+      rejected: [
+        `Update on your application for ${c.title}`,
+        `${c.org} decided not to move forward with your application this time. Keep going: new jobs near you are added every day.`,
+        true,
+      ],
+    };
+    const m = messages[status];
+    if (!m) return;
+    await this.notifications.notify(
+      [c.userId],
+      { type: N.APPLICATION_STATUS, title: m[0], body: m[1], link: '/applications', email: m[2] },
+      tx,
+    );
+  }
 
   // --- Reading ------------------------------------------------------------------------
 
@@ -188,6 +264,7 @@ export class OrgApplicationsService {
             fromStatus: 'submitted',
             toStatus: 'screening',
           });
+          await this.notifyCandidateOfStatus(tx, id, 'screening');
         }
       }
       await this.audit.record(
@@ -429,6 +506,7 @@ export class OrgApplicationsService {
             data: { status: 'cancelled', cancelledAt: new Date() },
           });
         }
+        await this.notifyCandidateOfStatus(tx, id, input.status);
       }
       await this.event(tx, access, id, userId, {
         type: app.status === input.status ? 'note' : 'moved',
@@ -502,6 +580,27 @@ export class OrgApplicationsService {
         note: input.note,
         metadata: member ? { memberId: member.id, name: member.user.fullName } : {},
       });
+      if (member && member.id !== access.memberId) {
+        const c = await this.context(tx, id);
+        const to = await this.notifications.memberUser(member.id, tx);
+        const actor = await tx.user.findUniqueOrThrow({
+          where: { id: userId },
+          select: { fullName: true },
+        });
+        if (to) {
+          await this.notifications.notify(
+            [to],
+            {
+              type: N.APPLICATION_ASSIGNED,
+              title: `${actor.fullName} handed you ${c.candidate}`,
+              body: `${c.candidate} applied for ${c.title}.${input.note ? ` Note: ${input.note}` : ''}`,
+              link: c.link,
+              email: true,
+            },
+            tx,
+          );
+        }
+      }
       await this.audit.record(
         {
           action: AUDIT_ACTIONS.APPLICATION_ASSIGNED,
@@ -590,6 +689,36 @@ export class OrgApplicationsService {
           interviewer: interviewer.user.fullName,
         },
       });
+      const c = await this.context(tx, id);
+      const when = kathmanduTime(input.scheduledAt);
+      const how = INTERVIEW_MODE_LABELS[input.mode].toLowerCase();
+      await this.notifications.notify(
+        [c.userId],
+        {
+          type: N.INTERVIEW_SCHEDULED,
+          title: `Interview invitation: ${c.title}`,
+          body: `${c.org} invited you to an interview on ${when} Nepal time (${how}, ${input.durationMinutes} minutes)${input.location ? ` at ${input.location}` : ''}.${input.messageToCandidate ? ` Message: ${input.messageToCandidate}` : ''}`,
+          link: '/applications',
+          email: true,
+        },
+        tx,
+      );
+      if (interviewer.id !== access.memberId) {
+        const to = await this.notifications.memberUser(interviewer.id, tx);
+        if (to) {
+          await this.notifications.notify(
+            [to],
+            {
+              type: N.INTERVIEW_SCHEDULED,
+              title: `You're interviewing ${c.candidate}`,
+              body: `${c.title}: interview on ${when} Nepal time (${how}). Record your feedback on the applicant page afterwards.`,
+              link: c.link,
+              email: true,
+            },
+            tx,
+          );
+        }
+      }
       await this.audit.record(
         {
           action: AUDIT_ACTIONS.INTERVIEW_SCHEDULED,
@@ -677,6 +806,31 @@ export class OrgApplicationsService {
             ...(input.action === 'complete' && scheduler ? { assigneeMemberId: scheduler.id } : {}),
           },
         });
+      }
+      const c = await this.context(tx, id);
+      if (input.action === 'cancel') {
+        await this.notifications.notify(
+          [c.userId],
+          {
+            type: N.INTERVIEW_CANCELLED,
+            title: `Interview cancelled: ${c.title}`,
+            body: `${c.org} cancelled your interview. They will be in touch if they set a new time.`,
+            link: '/applications',
+            email: true,
+          },
+          tx,
+        );
+      } else if (interview.createdById && interview.createdById !== userId) {
+        await this.notifications.notify(
+          [interview.createdById],
+          {
+            type: N.INTERVIEW_FEEDBACK,
+            title: `Interview feedback for ${c.candidate}`,
+            body: `Feedback is in for ${c.title}. The applicant is back with you for the next step.`,
+            link: c.link,
+          },
+          tx,
+        );
       }
       await this.event(tx, access, id, userId, {
         type: input.action === 'complete' ? 'interview_completed' : 'interview_cancelled',

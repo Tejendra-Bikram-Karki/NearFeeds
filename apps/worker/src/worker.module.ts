@@ -4,6 +4,7 @@ import { LoggerModule } from 'nestjs-pino';
 import { ConfigModule, WORKER_CONFIG } from './config/config.module';
 import type { WorkerEnv } from './config/env';
 import { RedisModule } from './redis.module';
+import { NotificationsModule } from './notifications/notifications.module';
 import { SystemModule } from './system/system.module';
 
 @Module({
@@ -36,6 +37,7 @@ import { SystemModule } from './system/system.module';
     }),
     RedisModule,
     SystemModule,
+    NotificationsModule,
   ],
 })
 export class WorkerModule {}

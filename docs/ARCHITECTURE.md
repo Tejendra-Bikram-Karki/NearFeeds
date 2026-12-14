@@ -149,7 +149,7 @@ API and worker communicate through the database outbox (from M2) and Redis queue
   reviewing, shortlisted, not selected or hired; the candidate sees the new status.
   Opening a new application moves it to reviewing (now called screening). Views and moves are audited. After a
   candidate withdraws, contact details, note and resume are hidden from the employer.
-- **Sprint 3 (this): hiring pipeline.** Stages are New, Screening, Shortlisted,
+- **Sprint 3: hiring pipeline.** Stages are New, Screening, Shortlisted,
   Interview scheduled, Interviewed, On hold, Hired, Declined (the candidate turned it
   down), Rejected (the team did not select them) and Withdrawn. A step tracker shows the
   main path; on hold, declined, rejected and withdrawn branch off it.
@@ -169,8 +169,22 @@ API and worker communicate through the database outbox (from M2) and Redis queue
   - **Activity:** `application_events` gains a private `note` and `metadata`. Candidates
     see only status changes and interviews, never notes or hand-offs, and see On hold as
     "Being reviewed".
-- **Next sprints:** status notifications by email and in the app, then screening
-  questions and saved jobs, then candidate invitations.
+- **Sprint 4 (this): notifications.** `ops.notifications` holds in-app notifications and
+  is also the email outbox: the API writes the row in the same transaction as the change
+  it describes, and the worker (`notifications` queue, every 5 s) claims pending emails
+  with `FOR UPDATE SKIP LOCKED` and a 2-minute lease, sends them over SMTP, and retries
+  failures with back-off (2, 4, 8, 16 min; failed after 5 attempts). Emails go only to
+  verified addresses of active accounts.
+  - Candidates: being reviewed and interview done (in-app); shortlisted, interview
+    invitation or cancellation, hired and rejected (in-app and email). On hold and
+    hand-offs are never shown.
+  - Team: new applicants reach members who manage applications; hand-offs and interview
+    assignments reach that teammate; feedback reaches whoever scheduled the interview;
+    withdrawals reach the assignee.
+  - Web: a bell with the unread count (refreshed every 30 s and on focus), a panel of
+    recent updates and `/notifications`.
+- **Next sprints:** screening questions and saved jobs, then candidate invitations and
+  email preferences.
 
 ## Milestones
 

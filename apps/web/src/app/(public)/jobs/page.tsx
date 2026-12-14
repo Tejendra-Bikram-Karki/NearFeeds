@@ -2,18 +2,26 @@ import type { Metadata } from 'next';
 import { SiteHeader } from '../../../components/site-header';
 import { JobSearch } from './job-search';
 
-export const metadata: Metadata = {
-  title: 'Find jobs near you',
-  description: 'Search jobs within a few kilometres of any place in Nepal.',
-};
+type Search = { searchParams: Promise<{ q?: string | string[] }> };
 
-export default async function JobsPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ q?: string | string[] }>;
-}) {
-  const { q } = await searchParams;
-  const query = (Array.isArray(q) ? q[0] : q)?.slice(0, 100) ?? '';
+function keyword(q: string | string[] | undefined): string {
+  return (Array.isArray(q) ? q[0] : q)?.trim().slice(0, 100) ?? '';
+}
+
+export async function generateMetadata({ searchParams }: Search): Promise<Metadata> {
+  const q = keyword((await searchParams).q);
+  return {
+    title: q ? `${q} jobs near you` : 'Find jobs near you',
+    description: q
+      ? `Search ${q} jobs within a few kilometres of any place in Nepal, ranked by fit and distance.`
+      : 'Search jobs within a few kilometres of any place in Nepal, ranked by fit and distance.',
+    // One canonical list page; keyword variants are not separate pages.
+    alternates: { canonical: '/jobs' },
+  };
+}
+
+export default async function JobsPage({ searchParams }: Search) {
+  const query = keyword((await searchParams).q);
   return (
     <div className="flex min-h-dvh flex-col">
       <SiteHeader />

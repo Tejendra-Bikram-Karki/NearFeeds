@@ -170,6 +170,13 @@ export class JobsController {
     return { data: await this.discovery.mapJobs(query, requestMeta(req)) };
   }
 
+  /** Live jobs and companies for the web sitemap. */
+  @Public()
+  @Get('sitemap')
+  async sitemap() {
+    return { data: await this.jobs.sitemapEntries() };
+  }
+
   @Public()
   @Get('jobs/:jobId')
   async publicJob(@Param('jobId', uuid) jobId: string) {

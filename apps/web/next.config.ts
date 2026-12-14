@@ -15,6 +15,22 @@ const nextConfig: NextConfig = {
   typedRoutes: true,
   // The browser talks to the API on the same origin, so session cookies are
   // first-party and CORS is not involved.
+  async headers() {
+    return [
+      {
+        source: '/:path*',
+        headers: [
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+          { key: 'X-Frame-Options', value: 'DENY' },
+          { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(self)' },
+          ...(process.env['NODE_ENV'] === 'production'
+            ? [{ key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains' }]
+            : []),
+        ],
+      },
+    ];
+  },
   async rewrites() {
     const api = (process.env['API_INTERNAL_URL'] ?? 'http://localhost:4000/api/v1').replace(
       /\/$/,

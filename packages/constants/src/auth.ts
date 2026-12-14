@@ -91,5 +91,7 @@ export const AUDIT_ACTIONS = {
   ORG_CANDIDATE_SEARCHED: 'org.candidate_searched',
   APPLICATION_SUBMITTED: 'application.submitted',
   APPLICATION_WITHDRAWN: 'application.withdrawn',
+  APPLICATION_MOVED: 'application.moved',
+  ORG_APPLICATION_VIEWED: 'org.application_viewed',
 } as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[keyof typeof AUDIT_ACTIONS];

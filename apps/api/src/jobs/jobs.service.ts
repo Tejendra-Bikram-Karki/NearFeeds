@@ -153,7 +153,20 @@ export class JobsService {
       orderBy: { updatedAt: 'desc' },
       take: 200,
     });
-    return rows.map(shapeJob);
+    const counts = await this.prisma.application.groupBy({
+      by: ['listingId', 'status'],
+      where: { organizationId: orgId, status: { not: 'withdrawn' } },
+      _count: true,
+    });
+    const tally = (id: string, status?: string) =>
+      counts
+        .filter((c) => c.listingId === id && (!status || c.status === status))
+        .reduce((n, c) => n + c._count, 0);
+    return rows.map((row) => ({
+      ...shapeJob(row),
+      applicants: tally(row.id),
+      newApplicants: tally(row.id, 'submitted'),
+    }));
   }
 
   async get(orgId: string, jobId: string) {

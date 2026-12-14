@@ -134,7 +134,7 @@ API and worker communicate through the database outbox (from M2) and Redis queue
 
 ## Applications (M5, in sprints)
 
-- **Sprint 1 (this):** a signed-in candidate with a profile headline applies to a live job
+- **Sprint 1:** a signed-in candidate with a profile headline applies to a live job
   with an optional note, follows it under "My applications" and can withdraw it (and apply
   again later). Applying twice returns the first application: the unique job-and-candidate
   pair makes it idempotent, so no `Idempotency-Key` header is needed for this endpoint.
@@ -144,8 +144,13 @@ API and worker communicate through the database outbox (from M2) and Redis queue
   that is not withdrawn cannot be deleted.
 - **History:** `recruit.application_events` is append-only (a trigger refuses UPDATE and
   direct DELETE; foreign-key cascades still work). Submitting and withdrawing are audited.
-- **Next sprints:** employer applicant list and pipeline moves, notifications by email,
-  screening questions and saved jobs, then candidate invitations.
+- **Sprint 2 (this):** employers see applicants per job with stage counts, open an
+  application (the frozen profile, contact details, resume link, history) and move it to
+  reviewing, shortlisted, not selected or hired; the candidate sees the new status.
+  Opening a new application moves it to reviewing. Views and moves are audited. After a
+  candidate withdraws, contact details, note and resume are hidden from the employer.
+- **Next sprints:** notifications by email, screening questions and saved jobs, then
+  candidate invitations.
 
 ## Milestones
 

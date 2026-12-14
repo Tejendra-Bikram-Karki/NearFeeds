@@ -7,7 +7,7 @@ import Link from 'next/link';
 export async function SiteHeader() {
   const signedIn = (await cookies()).has(SESSION_COOKIE);
   return (
-    <header className="border-b border-border bg-surface">
+    <header className="sticky top-0 z-40 border-b border-border bg-surface/90 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
         <Link href="/" className="text-lg font-semibold tracking-tight">
           Near<span className="text-primary">Feeds</span>

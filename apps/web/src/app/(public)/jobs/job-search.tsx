@@ -21,12 +21,12 @@ interface Filters {
   sort: 'best' | 'nearest' | 'newest';
 }
 
-export function JobSearch() {
+export function JobSearch({ initialQuery = '' }: { initialQuery?: string }) {
   const [me, setMe] = useState<{ signedIn: boolean; hasLocation: boolean } | null>(null);
   const [origin, setOrigin] = useState<Origin | null>(null);
   const [radiusKm, setRadiusKm] = useState(5);
   const [filters, setFilters] = useState<Filters>({
-    q: '',
+    q: initialQuery,
     categoryId: '',
     employmentType: '',
     sort: 'best',

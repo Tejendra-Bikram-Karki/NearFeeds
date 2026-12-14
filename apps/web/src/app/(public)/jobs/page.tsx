@@ -7,12 +7,18 @@ export const metadata: Metadata = {
   description: 'Search jobs within a few kilometres of any place in Nepal.',
 };
 
-export default function JobsPage() {
+export default async function JobsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string | string[] }>;
+}) {
+  const { q } = await searchParams;
+  const query = (Array.isArray(q) ? q[0] : q)?.slice(0, 100) ?? '';
   return (
     <div className="flex min-h-dvh flex-col">
       <SiteHeader />
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">
-        <JobSearch />
+        <JobSearch initialQuery={query} />
       </main>
     </div>
   );

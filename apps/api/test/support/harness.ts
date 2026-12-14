@@ -78,9 +78,13 @@ export function uniqueEmail(label: string): string {
   return `${label}-${randomUUID().slice(0, 8)}@example.com`;
 }
 
-/** A valid, unused Nepali mobile number (98x-xxxxxxx). */
+/** Mobile prefixes that libphonenumber accepts for Nepal (983, 987 and 989 are not allocated). */
+const NEPAL_MOBILE_PREFIXES = ['980', '981', '982', '984', '985', '986', '988'] as const;
+
+/** A valid, unused Nepali mobile number. */
 export function uniquePhone(): { local: string; e164: string } {
-  const local = `98${randomInt(0, 9)}${String(randomInt(0, 10_000_000)).padStart(7, '0')}`;
+  const prefix = NEPAL_MOBILE_PREFIXES[randomInt(0, NEPAL_MOBILE_PREFIXES.length)];
+  const local = `${prefix}${String(randomInt(0, 10_000_000)).padStart(7, '0')}`;
   return { local, e164: `+977${local}` };
 }
 

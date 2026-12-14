@@ -46,7 +46,11 @@ export function OrgShell({ children }: { children: ReactNode }) {
   const tabs = [
     { href: base, label: 'Overview', show: true },
     { href: `${base}/jobs`, label: 'Jobs', show: can(O.JOBS_READ) },
-    { href: `${base}/applicants`, label: 'Applicants', show: can(O.APPLICATIONS_READ) },
+    {
+      href: `${base}/applicants`,
+      label: 'Applicants',
+      show: can(O.APPLICATIONS_READ) || can(O.INTERVIEWS_FEEDBACK_WRITE),
+    },
     { href: `${base}/candidates`, label: 'Find candidates', show: can(O.CANDIDATES_SEARCH) },
     { href: `${base}/branches`, label: 'Branches', show: can(O.BRANCHES_READ) },
     { href: `${base}/team`, label: 'Team', show: can(O.MEMBERS_MANAGE) },

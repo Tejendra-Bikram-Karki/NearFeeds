@@ -14,8 +14,14 @@ import {
 import { ApiTags } from '@nestjs/swagger';
 import { ORGANIZATION_PERMISSIONS as O } from '@nearfeeds/constants';
 import {
+  applicationAssignSchema,
   applicationMoveSchema,
+  applicationNoteSchema,
   applySchema,
+  type InterviewScheduleInput,
+  type InterviewUpdateInput,
+  interviewScheduleSchema,
+  interviewUpdateSchema,
   orgApplicationsQuerySchema,
   paginationQuerySchema,
 } from '@nearfeeds/validation';
@@ -25,7 +31,7 @@ import { requestMeta } from '../common/request-context';
 import { ZodPipe } from '../common/zod-body.pipe';
 import type { AuthContext, AuthedRequest } from '../identity/auth.types';
 import { Auth } from '../identity/decorators';
-import { RequireOrgPermissions } from '../organizations/org-permissions.guard';
+import { type OrgRequest, RequireOrgPermissions } from '../organizations/org-permissions.guard';
 import { ApplicationsService } from './applications.service';
 import { OrgApplicationsService } from './org-applications.service';
 
@@ -43,30 +49,34 @@ export class ApplicationsController {
   // --- Employer -------------------------------------------------------------------
 
   @Get('orgs/:orgId/applications')
-  @RequireOrgPermissions(O.APPLICATIONS_READ)
+  @RequireOrgPermissions()
   async orgList(
-    @Param('orgId') orgId: string,
+    @Req() req: OrgRequest,
     @Query(new ZodPipe(orgApplicationsQuerySchema))
     query: z.output<typeof orgApplicationsQuerySchema>,
   ) {
-    return this.orgApplications.list(orgId, query);
+    return this.orgApplications.list(req.orgAccess!, query);
+  }
+
+  /** Teammates an application can be handed to or who can run an interview. */
+  @Get('orgs/:orgId/applications/assignees')
+  @RequireOrgPermissions()
+  async orgAssignees(@Req() req: OrgRequest) {
+    return { data: await this.orgApplications.assignees(req.orgAccess!) };
   }
 
   @Get('orgs/:orgId/applications/:id')
-  @RequireOrgPermissions(O.APPLICATIONS_READ)
-  async orgGet(
-    @Auth() auth: AuthContext,
-    @Param('orgId') orgId: string,
-    @Param('id', uuid) id: string,
-    @Req() req: AuthedRequest,
-  ) {
-    return { data: await this.orgApplications.get(orgId, id, auth.user.id, requestMeta(req)) };
+  @RequireOrgPermissions()
+  async orgGet(@Auth() auth: AuthContext, @Param('id', uuid) id: string, @Req() req: OrgRequest) {
+    return {
+      data: await this.orgApplications.get(req.orgAccess!, id, auth.user.id, requestMeta(req)),
+    };
   }
 
   @Get('orgs/:orgId/applications/:id/resume')
-  @RequireOrgPermissions(O.APPLICATIONS_READ)
-  async orgResume(@Param('orgId') orgId: string, @Param('id', uuid) id: string) {
-    return { data: await this.orgApplications.resumeUrl(orgId, id) };
+  @RequireOrgPermissions()
+  async orgResume(@Param('id', uuid) id: string, @Req() req: OrgRequest) {
+    return { data: await this.orgApplications.resumeUrl(req.orgAccess!, id) };
   }
 
   @Post('orgs/:orgId/applications/:id/move')
@@ -74,13 +84,102 @@ export class ApplicationsController {
   @RequireOrgPermissions(O.APPLICATIONS_MANAGE)
   async orgMove(
     @Auth() auth: AuthContext,
-    @Param('orgId') orgId: string,
     @Param('id', uuid) id: string,
     @Body(new ZodPipe(applicationMoveSchema)) body: z.output<typeof applicationMoveSchema>,
-    @Req() req: AuthedRequest,
+    @Req() req: OrgRequest,
   ) {
     return {
-      data: await this.orgApplications.move(orgId, id, body.status, auth.user.id, requestMeta(req)),
+      data: await this.orgApplications.move(
+        req.orgAccess!,
+        id,
+        body,
+        auth.user.id,
+        requestMeta(req),
+      ),
+    };
+  }
+
+  /** Hand the application to a teammate. The service checks who may do this. */
+  @Post('orgs/:orgId/applications/:id/assign')
+  @HttpCode(HttpStatus.OK)
+  @RequireOrgPermissions()
+  async orgAssign(
+    @Auth() auth: AuthContext,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(applicationAssignSchema)) body: z.output<typeof applicationAssignSchema>,
+    @Req() req: OrgRequest,
+  ) {
+    return {
+      data: await this.orgApplications.assign(
+        req.orgAccess!,
+        id,
+        body,
+        auth.user.id,
+        requestMeta(req),
+      ),
+    };
+  }
+
+  @Post('orgs/:orgId/applications/:id/notes')
+  @HttpCode(HttpStatus.OK)
+  @RequireOrgPermissions(O.NOTES_MANAGE)
+  async orgNote(
+    @Auth() auth: AuthContext,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(applicationNoteSchema)) body: z.output<typeof applicationNoteSchema>,
+    @Req() req: OrgRequest,
+  ) {
+    return {
+      data: await this.orgApplications.addNote(
+        req.orgAccess!,
+        id,
+        body.note,
+        auth.user.id,
+        requestMeta(req),
+      ),
+    };
+  }
+
+  @Post('orgs/:orgId/applications/:id/interviews')
+  @HttpCode(HttpStatus.OK)
+  @RequireOrgPermissions(O.INTERVIEWS_SCHEDULE)
+  async orgSchedule(
+    @Auth() auth: AuthContext,
+    @Param('id', uuid) id: string,
+    @Body(new ZodPipe(interviewScheduleSchema)) body: InterviewScheduleInput,
+    @Req() req: OrgRequest,
+  ) {
+    return {
+      data: await this.orgApplications.scheduleInterview(
+        req.orgAccess!,
+        id,
+        body,
+        auth.user.id,
+        requestMeta(req),
+      ),
+    };
+  }
+
+  /** Record feedback on an interview, or cancel it. The service checks who may do this. */
+  @Post('orgs/:orgId/applications/:id/interviews/:interviewId')
+  @HttpCode(HttpStatus.OK)
+  @RequireOrgPermissions()
+  async orgInterviewUpdate(
+    @Auth() auth: AuthContext,
+    @Param('id', uuid) id: string,
+    @Param('interviewId', uuid) interviewId: string,
+    @Body(new ZodPipe(interviewUpdateSchema)) body: InterviewUpdateInput,
+    @Req() req: OrgRequest,
+  ) {
+    return {
+      data: await this.orgApplications.updateInterview(
+        req.orgAccess!,
+        id,
+        interviewId,
+        body,
+        auth.user.id,
+        requestMeta(req),
+      ),
     };
   }
 

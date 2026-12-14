@@ -61,6 +61,7 @@ model User {
   createdListings      Listing[]            @relation("ListingCreator")
   applications         Application[]
   applicationEvents    ApplicationEvent[]   @relation("ApplicationEventActor")
+  createdInterviews    Interview[]          @relation("InterviewCreator")
 
   @@map("users")
   @@schema("identity")
@@ -408,9 +409,11 @@ model OrganizationMember {
   joinedAt       DateTime     @default(now()) @map("joined_at") @db.Timestamptz(3)
   removedAt      DateTime?    @map("removed_at") @db.Timestamptz(3)
 
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  user         User         @relation("MemberUser", fields: [userId], references: [id], onDelete: Cascade)
-  roles        MemberRole[]
+  organization         Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user                 User          @relation("MemberUser", fields: [userId], references: [id], onDelete: Cascade)
+  roles                MemberRole[]
+  assignedApplications Application[] @relation("ApplicationAssignee")
+  interviews           Interview[]   @relation("InterviewInterviewer")
 
   @@unique([organizationId, userId])
   @@unique([organizationId, id])
@@ -1008,10 +1011,14 @@ model Locality {
 
 enum ApplicationStatus {
   submitted
-  reviewing
+  screening
   shortlisted
-  rejected
+  interview_scheduled
+  interviewed
+  on_hold
   hired
+  declined
+  rejected
   withdrawn
 
   @@schema("recruit")
@@ -1033,20 +1040,25 @@ model Application {
   matchAlgorithmVersion String?           @map("match_algorithm_version") @db.VarChar(20)
   submittedAt           DateTime          @default(now()) @map("submitted_at") @db.Timestamptz(3)
   withdrawnAt           DateTime?         @map("withdrawn_at") @db.Timestamptz(3)
+  /// The teammate who has the next step (HR screening, an interviewer...).
+  assigneeMemberId      String?           @map("assignee_member_id") @db.Uuid
   createdAt             DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt             DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  organization     Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  listing          Listing            @relation(fields: [organizationId, listingId], references: [organizationId, id], onDelete: Cascade)
-  candidateProfile CandidateProfile   @relation(fields: [candidateProfileId], references: [id], onDelete: Cascade)
-  user             User               @relation(fields: [userId], references: [id], onDelete: Cascade)
-  resume           Document?          @relation("ApplicationResume", fields: [resumeDocumentId], references: [id], onDelete: SetNull)
+  assignee         OrganizationMember? @relation("ApplicationAssignee", fields: [assigneeMemberId], references: [id], onDelete: SetNull)
+  interviews       Interview[]
+  organization     Organization        @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  listing          Listing             @relation(fields: [organizationId, listingId], references: [organizationId, id], onDelete: Cascade)
+  candidateProfile CandidateProfile    @relation(fields: [candidateProfileId], references: [id], onDelete: Cascade)
+  user             User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  resume           Document?           @relation("ApplicationResume", fields: [resumeDocumentId], references: [id], onDelete: SetNull)
   events           ApplicationEvent[]
 
   @@unique([listingId, userId])
   @@unique([organizationId, id])
   @@index([userId, submittedAt(sort: Desc)])
   @@index([organizationId, listingId, status])
+  @@index([assigneeMemberId])
   @@map("applications")
   @@schema("recruit")
 }
@@ -1060,6 +1072,10 @@ model ApplicationEvent {
   fromStatus     ApplicationStatus? @map("from_status")
   toStatus       ApplicationStatus? @map("to_status")
   actorUserId    String?            @map("actor_user_id") @db.Uuid
+  /// A private team note. Never shown to the candidate.
+  note           String?            @db.VarChar(2000)
+  /// Details for the event, such as who it was assigned to or the interview time.
+  metadata       Json?
   createdAt      DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
 
   application Application @relation(fields: [organizationId, applicationId], references: [organizationId, id], onDelete: Cascade)
@@ -1067,5 +1083,53 @@ model ApplicationEvent {
 
   @@index([applicationId, createdAt])
   @@map("application_events")
+  @@schema("recruit")
+}
+
+enum InterviewMode {
+  in_person
+  phone
+  video
+
+  @@schema("recruit")
+}
+
+enum InterviewStatus {
+  scheduled
+  completed
+  cancelled
+
+  @@schema("recruit")
+}
+
+/// An interview for one application, with the teammate who runs it and their feedback.
+model Interview {
+  id                  String          @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  organizationId      String          @map("organization_id") @db.Uuid
+  applicationId       String          @map("application_id") @db.Uuid
+  scheduledAt         DateTime        @map("scheduled_at") @db.Timestamptz(3)
+  durationMinutes     Int             @default(30) @map("duration_minutes") @db.SmallInt
+  mode                InterviewMode
+  location            String?         @db.VarChar(300)
+  messageToCandidate  String?         @map("message_to_candidate") @db.VarChar(2000)
+  interviewerMemberId String?         @map("interviewer_member_id") @db.Uuid
+  status              InterviewStatus @default(scheduled)
+  recommendation      String?         @db.VarChar(20)
+  feedback            String?         @db.VarChar(2000)
+  completedAt         DateTime?       @map("completed_at") @db.Timestamptz(3)
+  cancelledAt         DateTime?       @map("cancelled_at") @db.Timestamptz(3)
+  createdById         String?         @map("created_by_id") @db.Uuid
+  createdAt           DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  application Application         @relation(fields: [organizationId, applicationId], references: [organizationId, id], onDelete: Cascade)
+  interviewer OrganizationMember? @relation("InterviewInterviewer", fields: [interviewerMemberId], references: [id], onDelete: SetNull)
+  createdBy   User?               @relation("InterviewCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  /// At most one upcoming interview per application.
+  @@unique([applicationId], where: raw("status = 'scheduled'"), map: "interviews_one_scheduled_key")
+  @@index([applicationId, scheduledAt])
+  @@index([interviewerMemberId, scheduledAt])
+  @@map("interviews")
   @@schema("recruit")
 }

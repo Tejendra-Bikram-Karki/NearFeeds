@@ -280,7 +280,17 @@ export interface MyApplication {
     area: string | null;
     organization: { name: string; slug: string; verification: string };
   };
+  nextInterview: CandidateInterview | null;
   events?: { type: string; toStatus: string | null; createdAt: string }[];
+}
+
+/** An upcoming interview, as the candidate sees it. */
+export interface CandidateInterview {
+  scheduledAt: string;
+  durationMinutes: number;
+  mode: string;
+  location: string | null;
+  messageToCandidate: string | null;
 }
 
 /** An applicant in the employer's list. */
@@ -291,7 +301,10 @@ export interface OrgApplicant {
   matchScore: number | null;
   coverNote: string | null;
   hasResume: boolean;
+  updatedAt: string;
   job: { id: string; title: string };
+  assignee: { memberId: string; name: string } | null;
+  nextInterview: { scheduledAt: string; mode: string } | null;
   candidate: {
     fullName: string;
     headline: string | null;
@@ -342,14 +355,64 @@ export interface OrgApplicationDetail {
     snapshotAt?: string;
   };
   resume: { fileName: string; sizeBytes: number } | null;
+  assignee: { memberId: string; name: string } | null;
+  interviews: OrgInterview[];
   events: {
+    id: string;
     type: string;
     fromStatus: string | null;
     toStatus: string | null;
+    note: string | null;
+    metadata: Record<string, unknown> | null;
     createdAt: string;
     actorName: string | null;
   }[];
+  can: { move: boolean; assign: boolean; note: boolean; schedule: boolean };
 }
+
+export interface OrgInterview {
+  id: string;
+  scheduledAt: string;
+  durationMinutes: number;
+  mode: string;
+  location: string | null;
+  messageToCandidate: string | null;
+  status: 'scheduled' | 'completed' | 'cancelled';
+  completedAt: string | null;
+  interviewer: { memberId: string; name: string } | null;
+  recommendation: string | null;
+  feedback: string | null;
+  canComplete: boolean;
+  canCancel: boolean;
+}
+
+/** A teammate an application can be handed to. */
+export interface Assignee {
+  memberId: string;
+  name: string;
+  title: string | null;
+  roles: string[];
+  isMe: boolean;
+}
+
+/** "Sat 21 Dec, 10:30" in the viewer's time zone. */
+export function formatWhen(iso: string): string {
+  return new Date(iso).toLocaleString('en-GB', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+export const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]!.toUpperCase())
+    .join('');
 
 /** "3 yrs 2 mos" from months. */
 export function experienceLabel(months: number): string {

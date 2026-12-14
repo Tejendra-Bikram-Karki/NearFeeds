@@ -1,13 +1,13 @@
 'use client';
 
-import { LABELS } from '@nearfeeds/constants';
+import { INTERVIEW_MODE_LABELS, type InterviewMode, LABELS } from '@nearfeeds/constants';
 import { Alert, Button, Card, buttonVariants } from '@nearfeeds/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { useState } from 'react';
-import { ApplicationStatusBadge } from '../../../components/application-status';
+import { ApplicationStatusBadge, PipelineTracker } from '../../../components/application-status';
 import { ApiError, api } from '../../../lib/api-client';
-import type { MyApplication } from '../../../lib/types';
+import { type MyApplication, formatWhen } from '../../../lib/types';
 import { useApi } from '../../../lib/use-api';
 
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB');
@@ -88,6 +88,48 @@ export function ApplicationsList() {
                 </div>
                 <ApplicationStatusBadge status={app.status} />
               </div>
+              {['declined', 'rejected', 'withdrawn'].includes(app.status) ? null : (
+                <div className="mt-4">
+                  <PipelineTracker status={app.status} />
+                </div>
+              )}
+              {app.nextInterview ? (
+                <div className="mt-4 flex gap-3 rounded-xl border border-primary/30 bg-primary-soft/60 p-4">
+                  <span aria-hidden className="text-2xl">
+                    📅
+                  </span>
+                  <div className="min-w-0 space-y-1 text-sm">
+                    <p className="font-semibold">
+                      Interview on {formatWhen(app.nextInterview.scheduledAt)}
+                    </p>
+                    <p className="text-muted-foreground">
+                      {INTERVIEW_MODE_LABELS[app.nextInterview.mode as InterviewMode]} ·{' '}
+                      {app.nextInterview.durationMinutes} minutes
+                    </p>
+                    {app.nextInterview.location ? (
+                      app.nextInterview.location.startsWith('http') ? (
+                        <a
+                          href={app.nextInterview.location}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="block break-all font-medium text-primary hover:underline"
+                        >
+                          Join the call
+                        </a>
+                      ) : (
+                        <p className="break-words">{app.nextInterview.location}</p>
+                      )
+                    ) : app.nextInterview.mode === 'phone' ? (
+                      <p>The employer will call you.</p>
+                    ) : null}
+                    {app.nextInterview.messageToCandidate ? (
+                      <p className="whitespace-pre-line text-muted-foreground">
+                        “{app.nextInterview.messageToCandidate}”
+                      </p>
+                    ) : null}
+                  </div>
+                </div>
+              ) : null}
               {app.coverNote ? (
                 <p className="mt-3 whitespace-pre-line rounded-md bg-muted p-3 text-sm">
                   {app.coverNote}

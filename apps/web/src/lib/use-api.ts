@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ApiError, api } from './api-client';
 
-/** Loads a GET endpoint; `reload` fetches it again after a change. */
-export function useApi<T, M = Record<string, unknown>>(path: string) {
+/** Loads a GET endpoint; `reload` fetches it again after a change. A null path loads nothing. */
+export function useApi<T, M = Record<string, unknown>>(path: string | null) {
   const [state, setState] = useState<{ data: T | null; meta: M | null; error: ApiError | null }>({
     data: null,
     meta: null,
@@ -14,6 +14,7 @@ export function useApi<T, M = Record<string, unknown>>(path: string) {
 
   useEffect(() => {
     let cancelled = false;
+    if (path === null) return;
     api<{ data: T; meta?: M }>(path).then(
       (res) => {
         if (!cancelled) setState({ data: res.data, meta: res.meta ?? null, error: null });

@@ -39,6 +39,8 @@ export const RATE_LIMITS = {
   DISCOVERY_PER_IP: [120, 60],
   CANDIDATE_DISCOVERY_PER_ORG: [60, 60 * 60],
   CANDIDATE_VIEW_PER_ORG: [200, 60 * 60],
+  /** Applications a candidate can send in a day. */
+  APPLY_PER_USER: [30, 24 * 60 * 60],
 } as const satisfies Record<string, readonly [number, number]>;
 
 /** Default country for phone numbers entered without a country code. */
@@ -87,5 +89,7 @@ export const AUDIT_ACTIONS = {
   ADMIN_JOB_DECIDED: 'admin.job_decided',
   ORG_CANDIDATE_VIEWED: 'org.candidate_viewed',
   ORG_CANDIDATE_SEARCHED: 'org.candidate_searched',
+  APPLICATION_SUBMITTED: 'application.submitted',
+  APPLICATION_WITHDRAWN: 'application.withdrawn',
 } as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[keyof typeof AUDIT_ACTIONS];

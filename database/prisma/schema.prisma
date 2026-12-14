@@ -12,7 +12,7 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  schemas  = ["public", "identity", "access", "org", "geo", "talent", "taxonomy", "trust", "market", "jobs", "ops"]
+  schemas  = ["public", "identity", "access", "org", "geo", "talent", "taxonomy", "trust", "market", "jobs", "recruit", "ops"]
 }
 
 // ---------------------------------------------------------------------------
@@ -59,6 +59,8 @@ model User {
   candidateProfile     CandidateProfile?
   documents            Document[]
   createdListings      Listing[]            @relation("ListingCreator")
+  applications         Application[]
+  applicationEvents    ApplicationEvent[]   @relation("ApplicationEventActor")
 
   @@map("users")
   @@schema("identity")
@@ -360,6 +362,7 @@ model Organization {
   documents            Document[]
   listings             Listing[]
   blockedBy            EmployerBlock[]
+  applications         Application[]
 
   @@map("organizations")
   @@schema("org")
@@ -604,15 +607,16 @@ model CandidateProfile {
   createdAt         DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt         DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  user        User                @relation(fields: [userId], references: [id], onDelete: Cascade)
-  location    Location?           @relation(fields: [locationId], references: [id], onDelete: SetNull)
-  resume      Document?           @relation("ProfileResume", fields: [resumeDocumentId], references: [id], onDelete: SetNull)
-  experiences Experience[]
-  educations  Education[]
-  skills      CandidateSkill[]
-  languages   CandidateLanguage[]
-  blocks      EmployerBlock[]
-  categories  CandidateCategory[]
+  user         User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  location     Location?           @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  resume       Document?           @relation("ProfileResume", fields: [resumeDocumentId], references: [id], onDelete: SetNull)
+  experiences  Experience[]
+  educations   Education[]
+  skills       CandidateSkill[]
+  languages    CandidateLanguage[]
+  blocks       EmployerBlock[]
+  categories   CandidateCategory[]
+  applications Application[]
 
   @@map("candidate_profiles")
   @@schema("talent")
@@ -728,6 +732,7 @@ model Document {
   owner                User                          @relation(fields: [ownerUserId], references: [id], onDelete: Cascade)
   organization         Organization?                 @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   resumeOf             CandidateProfile?             @relation("ProfileResume")
+  sentWithApplications Application[]                 @relation("ApplicationResume")
   verificationRequests VerificationRequestDocument[]
 
   @@index([ownerUserId, kind])
@@ -914,13 +919,15 @@ model Listing {
   /// Generated column (see migration): title and description for full-text search.
   search           Unsupported("tsvector")? @default(dbgenerated("to_tsvector('simple'::regconfig, (((title)::text || ' '::text) || (description)::text))"))
 
-  sector       Sector       @relation(fields: [sectorId], references: [id], onDelete: Restrict)
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  branch       Branch?      @relation(fields: [organizationId, branchId], references: [organizationId, id], onDelete: Restrict)
-  category     Category?    @relation(fields: [categoryId], references: [id], onDelete: SetNull)
-  createdBy    User         @relation("ListingCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  sector       Sector        @relation(fields: [sectorId], references: [id], onDelete: Restrict)
+  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  branch       Branch?       @relation(fields: [organizationId, branchId], references: [organizationId, id], onDelete: Restrict)
+  category     Category?     @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  createdBy    User          @relation("ListingCreator", fields: [createdById], references: [id], onDelete: Restrict)
   job          JobPosting?
+  applications Application[]
 
+  @@unique([organizationId, id])
   @@index([organizationId, status])
   @@index([status, expiresAt])
   @@index([search], type: Gin, map: "listings_search_idx")
@@ -993,4 +1000,72 @@ model Locality {
   @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "localities_name_trgm_idx")
   @@map("localities")
   @@schema("geo")
+}
+
+// ---------------------------------------------------------------------------
+// recruit: applications (SRS 6.2, architecture section 5)
+// ---------------------------------------------------------------------------
+
+enum ApplicationStatus {
+  submitted
+  reviewing
+  shortlisted
+  rejected
+  hired
+  withdrawn
+
+  @@schema("recruit")
+}
+
+/// One candidate's application to one listing. What the employer received is frozen in
+/// profile_snapshot and resume_document_id, so later profile edits do not change it.
+model Application {
+  id                    String            @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  organizationId        String            @map("organization_id") @db.Uuid
+  listingId             String            @map("listing_id") @db.Uuid
+  candidateProfileId    String            @map("candidate_profile_id") @db.Uuid
+  userId                String            @map("user_id") @db.Uuid
+  status                ApplicationStatus @default(submitted)
+  coverNote             String?           @map("cover_note") @db.VarChar(2000)
+  profileSnapshot       Json              @map("profile_snapshot")
+  resumeDocumentId      String?           @map("resume_document_id") @db.Uuid
+  matchScore            Int?              @map("match_score") @db.SmallInt
+  matchAlgorithmVersion String?           @map("match_algorithm_version") @db.VarChar(20)
+  submittedAt           DateTime          @default(now()) @map("submitted_at") @db.Timestamptz(3)
+  withdrawnAt           DateTime?         @map("withdrawn_at") @db.Timestamptz(3)
+  createdAt             DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  organization     Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  listing          Listing            @relation(fields: [organizationId, listingId], references: [organizationId, id], onDelete: Cascade)
+  candidateProfile CandidateProfile   @relation(fields: [candidateProfileId], references: [id], onDelete: Cascade)
+  user             User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  resume           Document?          @relation("ApplicationResume", fields: [resumeDocumentId], references: [id], onDelete: SetNull)
+  events           ApplicationEvent[]
+
+  @@unique([listingId, userId])
+  @@unique([organizationId, id])
+  @@index([userId, submittedAt(sort: Desc)])
+  @@index([organizationId, listingId, status])
+  @@map("applications")
+  @@schema("recruit")
+}
+
+/// Append-only history of an application (a trigger refuses UPDATE and direct DELETE).
+model ApplicationEvent {
+  id             String             @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  organizationId String             @map("organization_id") @db.Uuid
+  applicationId  String             @map("application_id") @db.Uuid
+  type           String             @db.VarChar(50)
+  fromStatus     ApplicationStatus? @map("from_status")
+  toStatus       ApplicationStatus? @map("to_status")
+  actorUserId    String?            @map("actor_user_id") @db.Uuid
+  createdAt      DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  application Application @relation(fields: [organizationId, applicationId], references: [organizationId, id], onDelete: Cascade)
+  actor       User?       @relation("ApplicationEventActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([applicationId, createdAt])
+  @@map("application_events")
+  @@schema("recruit")
 }

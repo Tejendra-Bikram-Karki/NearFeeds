@@ -153,6 +153,14 @@ export class DocumentsService {
     if (doc.verificationRequests.length > 0) {
       throw forbidden('This document is part of a verification request and is kept as a record.');
     }
+    const sent = await this.prisma.application.count({
+      where: { resumeDocumentId: doc.id, status: { not: 'withdrawn' } },
+    });
+    if (sent > 0) {
+      throw forbidden(
+        'This resume was sent with a job application, so the employer keeps it. Upload a new resume for future applications.',
+      );
+    }
     await this.prisma.$transaction([
       this.prisma.candidateProfile.updateMany({
         where: { resumeDocumentId: doc.id },

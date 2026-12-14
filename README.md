@@ -36,6 +36,7 @@ pnpm dev              # web, API and worker with hot reload
 | http://localhost:3000/register            | Create an account (codes go to Mailpit) |
 | http://localhost:3000/dashboard           | Home after login: profile and employer  |
 | http://localhost:3000/jobs                | Find jobs near you, as a list or a map  |
+| http://localhost:3000/applications        | Jobs you applied to                     |
 
 Phone codes are printed in the API log in development (`SMS_PROVIDER=log`). To make
 yourself the first Super Admin, register and confirm your account, then run

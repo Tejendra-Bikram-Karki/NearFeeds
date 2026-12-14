@@ -97,6 +97,10 @@ export class ApiSession {
     return this.ctx.post(`/api/v1${path}`, { data, headers: await this.csrf() });
   }
 
+  async put(path: string, data: object = {}) {
+    return this.ctx.put(`/api/v1${path}`, { data, headers: await this.csrf() });
+  }
+
   async get(path: string) {
     return this.ctx.get(`/api/v1${path}`);
   }
@@ -145,4 +149,57 @@ export async function userIdFor(email: string): Promise<string> {
   } finally {
     await prisma.$disconnect();
   }
+}
+
+/** An organization with a head office at Basantapur, marked verified so jobs go live at once. */
+export async function verifiedEmployer(label = 'jobs-owner') {
+  const owner = await apiSignUp(label);
+  const org = await owner.session.post('/orgs', {
+    name: `Valley Accounts ${randomUUID().slice(0, 6)}`,
+  });
+  expect(org.status()).toBe(201);
+  const orgId = ((await org.json()) as { data: { id: string } }).data.id;
+  const branch = await owner.session.post(`/orgs/${orgId}/branches`, {
+    name: 'Basantapur office',
+    isHeadquarters: true,
+    location: { lat: 27.7042, lng: 85.3067, source: 'manual' },
+  });
+  expect(branch.status()).toBe(201);
+  const branchId = ((await branch.json()) as { data: { id: string } }).data.id;
+
+  const prisma = createPrismaClient({ connectionString: process.env['DATABASE_URL']! });
+  try {
+    await prisma.organization.update({
+      where: { id: orgId },
+      data: { verification: 'verified', verifiedAt: new Date() },
+    });
+  } finally {
+    await prisma.$disconnect();
+  }
+  return { ...owner, orgId, branchId };
+}
+
+/** Posts and publishes a job through the API; returns its id. */
+export async function publishJob(
+  employer: { session: ApiSession; orgId: string; branchId: string },
+  title: string,
+) {
+  const categories = (await (await employer.session.get('/taxonomy/job-categories')).json()) as {
+    data: { id: string }[];
+  };
+  const job = await employer.session.post(`/orgs/${employer.orgId}/jobs`, {
+    title,
+    description: 'Handle the till, count cash at closing and help customers at the counter.',
+    categoryId: categories.data[0]!.id,
+    branchId: employer.branchId,
+    employmentType: 'full_time',
+    workMode: 'on_site',
+  });
+  expect(job.status()).toBe(201);
+  const id = ((await job.json()) as { data: { id: string } }).data.id;
+  const published = await employer.session.post(`/orgs/${employer.orgId}/jobs/${id}/actions`, {
+    action: 'publish',
+  });
+  expect(published.status()).toBe(200);
+  return id;
 }

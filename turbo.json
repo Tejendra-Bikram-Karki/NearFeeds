@@ -3,28 +3,33 @@
   "globalDependencies": [".env"],
   "tasks": {
     "db:generate": {
+      "cache": false,
+      "outputs": ["generated/**"]
+    },
+    "db:seed": {
+      "dependsOn": ["^build", "db:generate"],
       "cache": false
     },
     "build": {
-      "dependsOn": ["^build", "^db:generate"],
+      "dependsOn": ["^build", "db:generate"],
       "outputs": ["dist/**", ".next/**", "!.next/cache/**"],
       "env": ["NEXT_PUBLIC_*"]
     },
     "typecheck": {
-      "dependsOn": ["^build", "^db:generate"]
+      "dependsOn": ["^build", "db:generate"]
     },
     "lint": {
-      "dependsOn": ["^build", "^db:generate"]
+      "dependsOn": ["^build", "db:generate"]
     },
     "test": {
-      "dependsOn": ["^build", "^db:generate"]
+      "dependsOn": ["^build", "db:generate"]
     },
     "test:integration": {
-      "dependsOn": ["^build", "^db:generate"],
+      "dependsOn": ["^build", "db:generate"],
       "cache": false
     },
     "dev": {
-      "dependsOn": ["^build", "^db:generate"],
+      "dependsOn": ["^build", "db:generate"],
       "cache": false,
       "persistent": true
     }
@@ -42,6 +47,12 @@
     "S3_*",
     "SMTP_*",
     "EMAIL_FROM",
-    "PLAYWRIGHT_CHANNEL"
+    "PLAYWRIGHT_CHANNEL",
+    "MFA_ENCRYPTION_KEY",
+    "SESSION_COOKIE_SECURE",
+    "SMS_PROVIDER",
+    "SEED_SUPER_ADMIN_EMAIL",
+    "MAILPIT_URL",
+    "RATE_LIMITS_ENABLED"
   ]
 }

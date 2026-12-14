@@ -1,6 +1,8 @@
 import type { INestApplication } from '@nestjs/common';
 import { API_PREFIX, APP_NAME } from '@nearfeeds/constants';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import cookieParser from 'cookie-parser';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import helmet from 'helmet';
 import { Logger } from 'nestjs-pino';
 import { ProblemDetailsFilter } from './common/problem-details.filter';
@@ -13,7 +15,13 @@ export function configureApp(app: INestApplication): ApiEnv {
 
   app.useLogger(app.get(Logger));
   app.setGlobalPrefix(API_PREFIX);
+  // Behind one reverse proxy in production (load balancer), so req.ip is the client.
+  (app as NestExpressApplication).set(
+    'trust proxy',
+    config.NODE_ENV === 'production' ? 1 : 'loopback',
+  );
   app.use(helmet());
+  app.use(cookieParser());
   app.enableCors({ origin: config.CORS_ORIGINS, credentials: true });
   app.useGlobalFilters(new ProblemDetailsFilter());
   app.enableShutdownHooks();

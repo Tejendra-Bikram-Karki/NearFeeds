@@ -1,0 +1,176 @@
+import 'reflect-metadata';
+import { randomInt, randomUUID } from 'node:crypto';
+import type { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { CSRF_COOKIE, CSRF_HEADER } from '@nearfeeds/constants';
+import type { PrismaClient } from '@nearfeeds/database';
+import request from 'supertest';
+import { AppModule } from '../../src/app.module';
+import { configureApp } from '../../src/bootstrap';
+import { loadLocalEnvFile } from '../../src/config/env';
+import { PRISMA } from '../../src/infrastructure/database.module';
+import { MailService, type MailMessage } from '../../src/infrastructure/messaging/mail.service';
+import { SmsService } from '../../src/infrastructure/messaging/sms.service';
+
+/** Captures outgoing email and SMS so tests can read verification codes. */
+export class Outbox {
+  readonly messages: { to: string; text: string }[] = [];
+
+  lastCode(to: string): string {
+    const message = this.messages.findLast((m) => m.to === to);
+    const code = message?.text.match(/\b(\d{6})\b/)?.[1];
+    if (!code) throw new Error(`No code sent to ${to}`);
+    return code;
+  }
+}
+
+export interface Harness {
+  app: INestApplication;
+  prisma: PrismaClient;
+  outbox: Outbox;
+  close(): Promise<void>;
+}
+
+export async function createHarness(): Promise<Harness> {
+  loadLocalEnvFile();
+  process.env['LOG_LEVEL'] = 'warn';
+  process.env['SWAGGER_ENABLED'] = 'true';
+  process.env['SMS_PROVIDER'] = 'log';
+  process.env['MFA_ENCRYPTION_KEY'] ??= Buffer.alloc(32, 7).toString('base64');
+
+  const outbox = new Outbox();
+  const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+    .overrideProvider(MailService)
+    .useValue({
+      send: (m: MailMessage) => {
+        outbox.messages.push({ to: m.to, text: m.text });
+        return Promise.resolve();
+      },
+      onApplicationShutdown: () => undefined,
+    })
+    .overrideProvider(SmsService)
+    .useValue({
+      available: true,
+      assertAvailable: () => undefined,
+      send: (to: string, text: string) => {
+        outbox.messages.push({ to, text });
+        return Promise.resolve();
+      },
+    })
+    .compile();
+  const app = moduleRef.createNestApplication({ bufferLogs: true });
+  configureApp(app);
+  await app.init();
+  return {
+    app,
+    prisma: app.get<PrismaClient>(PRISMA),
+    outbox,
+    close: () => app.close(),
+  };
+}
+
+/** A random documentation-range IP so rate limits never collide between tests or runs. */
+export function randomIp(): string {
+  return `198.51.${randomInt(0, 255)}.${randomInt(1, 254)}`;
+}
+
+export function uniqueEmail(label: string): string {
+  return `${label}-${randomUUID().slice(0, 8)}@example.com`;
+}
+
+/** Mobile prefixes that libphonenumber accepts for Nepal (983, 987 and 989 are not allocated). */
+const NEPAL_MOBILE_PREFIXES = ['980', '981', '982', '984', '985', '986', '988'] as const;
+
+/** A valid, unused Nepali mobile number. */
+export function uniquePhone(): { local: string; e164: string } {
+  const prefix = NEPAL_MOBILE_PREFIXES[randomInt(0, NEPAL_MOBILE_PREFIXES.length)];
+  const local = `${prefix}${String(randomInt(0, 10_000_000)).padStart(7, '0')}`;
+  return { local, e164: `+977${local}` };
+}
+
+/**
+ * A browser-like client: keeps cookies, sends the CSRF header on unsafe
+ * requests, and comes from its own IP address.
+ */
+export class Client {
+  private readonly cookies = new Map<string, string>();
+  readonly ip = randomIp();
+
+  constructor(private readonly app: INestApplication) {}
+
+  cookie(name: string): string | undefined {
+    return this.cookies.get(name);
+  }
+
+  private remember(res: request.Response): void {
+    const header = res.headers['set-cookie'] as unknown;
+    const list = Array.isArray(header) ? (header as string[]) : header ? [String(header)] : [];
+    for (const raw of list) {
+      const [pair, ...attrs] = raw.split(';');
+      const [name, ...rest] = (pair ?? '').split('=');
+      if (!name) continue;
+      const value = rest.join('=');
+      const expired = attrs.some((a) => /expires=thu, 01 jan 1970/i.test(a.trim()));
+      if (expired || value === '') this.cookies.delete(name.trim());
+      else this.cookies.set(name.trim(), value);
+    }
+  }
+
+  async send(
+    method: 'get' | 'post' | 'delete',
+    path: string,
+    body?: object,
+    options: { csrf?: boolean } = {},
+  ): Promise<request.Response> {
+    let req = request(this.app.getHttpServer())
+      [method](`/api/v1${path}`)
+      .set('x-forwarded-for', this.ip);
+    if (this.cookies.size) {
+      req = req.set('cookie', [...this.cookies].map(([k, v]) => `${k}=${v}`).join('; '));
+    }
+    const csrf = this.cookies.get(CSRF_COOKIE);
+    if (method !== 'get' && csrf && options.csrf !== false) req = req.set(CSRF_HEADER, csrf);
+    const res = body ? await req.send(body) : await req;
+    this.remember(res);
+    return res;
+  }
+
+  get(path: string) {
+    return this.send('get', path);
+  }
+  post(path: string, body?: object, options?: { csrf?: boolean }) {
+    return this.send('post', path, body ?? {}, options);
+  }
+  delete(path: string) {
+    return this.send('delete', path);
+  }
+}
+
+/** Registers, verifies by email and logs in. Returns the signed-in client. */
+export async function signUpAndLogin(
+  h: Harness,
+  label: string,
+  password = 'correct horse battery',
+): Promise<{ client: Client; email: string; userId: string; password: string }> {
+  const client = new Client(h.app);
+  const email = uniqueEmail(label);
+  await client
+    .post('/auth/register', { fullName: `Test ${label}`, email, password })
+    .then(expectStatus(202));
+  await client
+    .post('/auth/verification/confirm', { identifier: email, code: h.outbox.lastCode(email) })
+    .then(expectStatus(204));
+  const login = await client.post('/auth/login', { identifier: email, password });
+  expectStatus(200)(login);
+  const user = await h.prisma.user.findUniqueOrThrow({ where: { email } });
+  return { client, email, userId: user.id, password };
+}
+
+export function expectStatus(status: number) {
+  return (res: request.Response): request.Response => {
+    if (res.status !== status) {
+      throw new Error(`Expected ${status}, got ${res.status}: ${JSON.stringify(res.body)}`);
+    }
+    return res;
+  };
+}

@@ -13,6 +13,15 @@ const nextConfig: NextConfig = {
   // Shared workspace packages ship TypeScript source.
   transpilePackages: ['@nearfeeds/ui'],
   typedRoutes: true,
+  // The browser talks to the API on the same origin, so session cookies are
+  // first-party and CORS is not involved.
+  async rewrites() {
+    const api = (process.env['API_INTERNAL_URL'] ?? 'http://localhost:4000/api/v1').replace(
+      /\/$/,
+      '',
+    );
+    return [{ source: '/api/v1/:path*', destination: `${api}/:path*` }];
+  },
 };
 
 export default nextConfig;

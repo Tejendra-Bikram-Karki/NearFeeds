@@ -1,8 +1,14 @@
 import { config } from 'dotenv';
 import { createPrismaClient } from '../src/client';
+import { grantSuperAdmin, seedAccess } from './access';
+import { FEATURE_FLAGS, SECTORS, seedCatalogue } from './catalogue';
 import { PHASE_1_SYSTEM_SETTINGS } from './system-settings';
 
 config({ path: ['../.env', '.env'], quiet: true });
+
+function log(line: string): void {
+  process.stdout.write(`${line}\n`);
+}
 
 async function main(): Promise<void> {
   const url = process.env['DATABASE_URL'];
@@ -22,7 +28,23 @@ async function main(): Promise<void> {
         update: { description: setting.description },
       });
     }
-    process.stdout.write(`Seeded ${PHASE_1_SYSTEM_SETTINGS.length} system settings.\n`);
+    log(`Seeded ${PHASE_1_SYSTEM_SETTINGS.length} system settings.`);
+
+    const access = await seedAccess(prisma);
+    log(`Seeded ${access.permissions} permissions and ${access.roles} system roles.`);
+
+    await seedCatalogue(prisma);
+    log(`Seeded sectors (${SECTORS.length}) and feature flags (${FEATURE_FLAGS.length}).`);
+
+    const adminEmail = process.env['SEED_SUPER_ADMIN_EMAIL']?.trim().toLowerCase();
+    if (adminEmail) {
+      const granted = await grantSuperAdmin(prisma, adminEmail);
+      log(
+        granted
+          ? `Granted Super Admin to ${adminEmail}.`
+          : `No account for ${adminEmail} yet. Register it, then run db:seed again.`,
+      );
+    }
   } finally {
     await prisma.$disconnect();
   }

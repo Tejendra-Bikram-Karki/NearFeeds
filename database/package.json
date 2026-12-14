@@ -34,6 +34,7 @@
   },
   "devDependencies": {
     "@nearfeeds/config": "workspace:*",
+    "@nearfeeds/constants": "workspace:*",
     "@types/node": "26.6.12",
     "@types/pg": "8.23.1",
     "dotenv": "18.0.10",

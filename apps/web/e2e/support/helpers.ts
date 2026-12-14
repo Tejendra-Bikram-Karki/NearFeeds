@@ -1,0 +1,124 @@
+import { createHmac, randomUUID } from 'node:crypto';
+import { createPrismaClient } from '@nearfeeds/database';
+import { type APIRequestContext, expect, request } from '@playwright/test';
+
+const MAILPIT = process.env['MAILPIT_URL'] ?? 'http://localhost:8025';
+export const BASE_URL = 'http://localhost:3000';
+
+export function uniqueEmail(label: string): string {
+  return `e2e-${label}-${randomUUID().slice(0, 8)}@example.com`;
+}
+
+/** Reads the newest 6-digit code emailed to `to` from Mailpit. */
+export async function emailedCode(to: string): Promise<string> {
+  let code: string | undefined;
+  await expect
+    .poll(
+      async () => {
+        const res = await fetch(
+          `${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:"${to}"`)}`,
+        );
+        const body = (await res.json()) as { messages: { Snippet: string }[] };
+        code = body.messages[0]?.Snippet.match(/\b(\d{6})\b/)?.[1];
+        return code;
+      },
+      { timeout: 10_000 },
+    )
+    .toBeTruthy();
+  return code!;
+}
+
+function base32Decode(input: string): Buffer {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  let bits = 0;
+  let value = 0;
+  const out: number[] = [];
+  for (const char of input) {
+    value = (value << 5) | alphabet.indexOf(char);
+    bits += 5;
+    if (bits >= 8) {
+      out.push((value >>> (bits - 8)) & 255);
+      bits -= 8;
+    }
+  }
+  return Buffer.from(out);
+}
+
+/** RFC 6238 code for a step offset from now (what an authenticator app shows). */
+export function totp(secret: string, stepOffset = 0): string {
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000) + stepOffset));
+  const hmac = createHmac('sha1', base32Decode(secret)).update(counter).digest();
+  const offset = hmac[hmac.length - 1]! & 0xf;
+  return ((hmac.readUInt32BE(offset) & 0x7fffffff) % 1_000_000).toString().padStart(6, '0');
+}
+
+/** An API client with its own cookie jar that sends the CSRF header like the web app. */
+export class ApiSession {
+  private constructor(readonly ctx: APIRequestContext) {}
+
+  static async create(): Promise<ApiSession> {
+    const ctx = await request.newContext({ baseURL: BASE_URL });
+    await ctx.get('/api/v1/health/live');
+    return new ApiSession(ctx);
+  }
+
+  private async csrf(): Promise<Record<string, string>> {
+    const state = await this.ctx.storageState();
+    const token = state.cookies.find((c) => c.name === 'nf_csrf')?.value;
+    return token ? { 'x-csrf-token': token } : {};
+  }
+
+  async post(path: string, data: object = {}) {
+    return this.ctx.post(`/api/v1${path}`, { data, headers: await this.csrf() });
+  }
+
+  async get(path: string) {
+    return this.ctx.get(`/api/v1${path}`);
+  }
+
+  dispose() {
+    return this.ctx.dispose();
+  }
+}
+
+/** Registers, confirms by email and logs in through the API. */
+export async function apiSignUp(label: string, password = 'e2e test password') {
+  const session = await ApiSession.create();
+  const email = uniqueEmail(label);
+  expect(
+    (await session.post('/auth/register', { fullName: `E2E ${label}`, email, password })).status(),
+  ).toBe(202);
+  const confirm = await session.post('/auth/verification/confirm', {
+    identifier: email,
+    code: await emailedCode(email),
+  });
+  expect(confirm.status()).toBe(204);
+  expect((await session.post('/auth/login', { identifier: email, password })).status()).toBe(200);
+  return { session, email, password };
+}
+
+/** Grants a platform role straight in the database (the admin UI arrives in M7). */
+export async function grantPlatformRole(email: string, roleKey: string): Promise<void> {
+  const url = process.env['DATABASE_URL'];
+  if (!url) throw new Error('DATABASE_URL is required for e2e tests');
+  const prisma = createPrismaClient({ connectionString: url });
+  try {
+    const user = await prisma.user.findUniqueOrThrow({ where: { email } });
+    const role = await prisma.role.findFirstOrThrow({
+      where: { scope: 'platform', key: roleKey, organizationId: null },
+    });
+    await prisma.platformUserRole.create({ data: { userId: user.id, roleId: role.id } });
+  } finally {
+    await prisma.$disconnect();
+  }
+}
+
+export async function userIdFor(email: string): Promise<string> {
+  const prisma = createPrismaClient({ connectionString: process.env['DATABASE_URL']! });
+  try {
+    return (await prisma.user.findUniqueOrThrow({ where: { email } })).id;
+  } finally {
+    await prisma.$disconnect();
+  }
+}

@@ -1,0 +1,63 @@
+/** Identity and session rules shared by the API and the web app. */
+
+export const SESSION_COOKIE = 'nf_session';
+export const CSRF_COOKIE = 'nf_csrf';
+export const CSRF_HEADER = 'x-csrf-token';
+
+/** Sliding session lifetime and absolute cap. */
+export const SESSION_IDLE_TTL_SECONDS = 60 * 60 * 24 * 14;
+export const SESSION_ABSOLUTE_TTL_SECONDS = 60 * 60 * 24 * 60;
+/** A session that passed the password but not yet the second factor. */
+export const MFA_PENDING_TTL_SECONDS = 60 * 10;
+/** Last-seen is written at most this often per session. */
+export const SESSION_TOUCH_INTERVAL_SECONDS = 60 * 5;
+
+export const PASSWORD_MIN_LENGTH = 10;
+export const PASSWORD_MAX_LENGTH = 128;
+
+export const OTP_LENGTH = 6;
+export const OTP_TTL_SECONDS = 60 * 10;
+export const OTP_MAX_ATTEMPTS = 5;
+/** Minimum wait before another code can be sent to the same target. */
+export const OTP_RESEND_COOLDOWN_SECONDS = 60;
+export const PASSWORD_RESET_TTL_SECONDS = 60 * 30;
+
+export const TOTP_PERIOD_SECONDS = 30;
+export const TOTP_DIGITS = 6;
+export const MFA_RECOVERY_CODE_COUNT = 10;
+
+/** Rate limits as [max attempts, window in seconds]. */
+export const RATE_LIMITS = {
+  LOGIN_PER_IP: [20, 60 * 15],
+  LOGIN_PER_IDENTIFIER: [8, 60 * 15],
+  REGISTER_PER_IP: [10, 60 * 60],
+  OTP_SEND_PER_TARGET: [5, 60 * 60],
+  OTP_SEND_PER_IP: [20, 60 * 60],
+  OTP_VERIFY_PER_IP: [30, 60 * 15],
+  PASSWORD_RESET_PER_TARGET: [5, 60 * 60],
+  MFA_VERIFY_PER_SESSION: [8, 60 * 10],
+} as const satisfies Record<string, readonly [number, number]>;
+
+/** Default country for phone numbers entered without a country code. */
+export const DEFAULT_PHONE_COUNTRY = 'NP';
+
+export const AUDIT_ACTIONS = {
+  USER_REGISTERED: 'user.registered',
+  USER_EMAIL_VERIFIED: 'user.email_verified',
+  USER_PHONE_VERIFIED: 'user.phone_verified',
+  USER_LOGIN: 'user.login',
+  USER_LOGIN_FAILED: 'user.login_failed',
+  USER_LOGOUT: 'user.logout',
+  USER_PASSWORD_RESET_REQUESTED: 'user.password_reset_requested',
+  USER_PASSWORD_RESET: 'user.password_reset',
+  USER_PASSWORD_CHANGED: 'user.password_changed',
+  USER_SESSION_REVOKED: 'user.session_revoked',
+  USER_MFA_ENABLED: 'user.mfa_enabled',
+  USER_MFA_DISABLED: 'user.mfa_disabled',
+  USER_MFA_RECOVERY_CODE_USED: 'user.mfa_recovery_code_used',
+  ADMIN_USER_DISABLED: 'admin.user_disabled',
+  ADMIN_USER_ENABLED: 'admin.user_enabled',
+  ADMIN_ROLE_GRANTED: 'admin.role_granted',
+  ADMIN_ROLE_REVOKED: 'admin.role_revoked',
+} as const;
+export type AuditAction = (typeof AUDIT_ACTIONS)[keyof typeof AUDIT_ACTIONS];

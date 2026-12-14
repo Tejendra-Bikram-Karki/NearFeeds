@@ -407,6 +407,38 @@ export class JobsService {
   // --- Public --------------------------------------------------------------
 
   /** A live job as anyone sees it. The workplace point is a business address, so it is shown. */
+  /**
+   * What search engines may index: live jobs and the companies that have
+   * them. Ids, slugs and dates only, newest first, capped for one sitemap file.
+   */
+  async sitemapEntries() {
+    const now = new Date();
+    const live = {
+      status: 'published' as const,
+      expiresAt: { gt: now },
+      organization: { status: 'active' as const },
+      job: { isNot: null },
+    };
+    const [jobs, organizations] = await Promise.all([
+      this.prisma.listing.findMany({
+        where: live,
+        select: { id: true, updatedAt: true },
+        orderBy: { updatedAt: 'desc' },
+        take: 40_000,
+      }),
+      this.prisma.organization.findMany({
+        where: {
+          status: 'active',
+          listings: { some: { status: 'published', expiresAt: { gt: now } } },
+        },
+        select: { slug: true, updatedAt: true },
+        orderBy: { updatedAt: 'desc' },
+        take: 5_000,
+      }),
+    ]);
+    return { jobs, organizations };
+  }
+
   async getPublic(jobId: string) {
     const row = await this.prisma.listing.findFirst({
       where: {

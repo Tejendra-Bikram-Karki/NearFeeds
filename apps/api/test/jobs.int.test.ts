@@ -179,7 +179,14 @@ describe('jobs, moderation and discovery', () => {
     expect((await search(new Client(h.app), { origin: THAMEL, q: tag })).body.data).toHaveLength(0);
     await act('publish').then(expectStatus(200));
 
+    const sitemap = await new Client(h.app).get('/sitemap').then(expectStatus(200));
+    expect(sitemap.body.data.jobs.map((j: { id: string }) => j.id)).toContain(jobId);
+    const slug = (await h.prisma.organization.findUniqueOrThrow({ where: { id: e.orgId } })).slug;
+    expect(sitemap.body.data.organizations.map((o: { slug: string }) => o.slug)).toContain(slug);
+
     await act('close').then(expectStatus(200));
+    const after = await new Client(h.app).get('/sitemap').then(expectStatus(200));
+    expect(after.body.data.jobs.map((j: { id: string }) => j.id)).not.toContain(jobId);
     expect(
       (await e.client.put(`/orgs/${e.orgId}/jobs/${jobId}`, jobBody(tag, e.branchId))).status,
     ).toBe(409);

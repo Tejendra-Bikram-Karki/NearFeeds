@@ -3,6 +3,7 @@ import { buttonVariants, cn } from '@nearfeeds/ui';
 import Link from 'next/link';
 import { Suspense } from 'react';
 import { SiteHeader } from '../../components/site-header';
+import { jsonLdString, siteUrl } from '@/lib/seo';
 import { PlatformStatus } from './platform-status';
 
 // The footer shows live API status, so this page renders per request.
@@ -34,9 +35,35 @@ const EMPLOYER_POINTS = [
 ] as const;
 
 export default function HomePage() {
+  const base = siteUrl();
+  const jsonLd = [
+    {
+      '@context': 'https://schema.org',
+      '@type': 'WebSite',
+      name: APP_NAME,
+      url: `${base}/`,
+      potentialAction: {
+        '@type': 'SearchAction',
+        target: { '@type': 'EntryPoint', urlTemplate: `${base}/jobs?q={search_term_string}` },
+        'query-input': 'required name=search_term_string',
+      },
+    },
+    {
+      '@context': 'https://schema.org',
+      '@type': 'Organization',
+      name: APP_NAME,
+      url: `${base}/`,
+      logo: `${base}/icon.svg`,
+      areaServed: { '@type': 'Country', name: 'Nepal' },
+    },
+  ];
   return (
     <div className="flex min-h-dvh flex-col">
       <SiteHeader />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: jsonLdString(jsonLd) }}
+      />
 
       <main className="flex-1">
         <section className="relative overflow-hidden border-b border-border bg-surface">

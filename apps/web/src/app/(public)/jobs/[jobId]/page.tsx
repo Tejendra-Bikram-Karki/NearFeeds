@@ -3,44 +3,38 @@ import { Badge, buttonVariants } from '@nearfeeds/ui';
 import type { Metadata, Route } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { cache } from 'react';
 import { CompanyMark } from '@/components/job-card';
 import { JobMapStatic } from '@/components/map/job-map-static';
 import { SiteHeader } from '@/components/site-header';
 import { VerificationBadge } from '@/components/verification-badge';
-import { areaName, formatSalary, type PublicJob } from '@/lib/types';
+import { areaName, formatSalary } from '@/lib/types';
+import { jobPostingJsonLd, jsonLdString, summary } from '@/lib/seo';
 import { ApplyCard } from './apply-card';
+import { loadPublicJob } from './load';
 import { MatchCard } from './match-card';
-
-const load = cache(async (id: string): Promise<PublicJob | null> => {
-  if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
-  const base = (process.env['API_INTERNAL_URL'] ?? 'http://localhost:4000/api/v1').replace(
-    /\/$/,
-    '',
-  );
-  const res = await fetch(`${base}/jobs/${id}`, {
-    headers: { accept: 'application/json' },
-    cache: 'no-store',
-  }).catch(() => null);
-  if (!res?.ok) return null;
-  return ((await res.json()) as { data: PublicJob }).data;
-});
 
 export async function generateMetadata({
   params,
 }: {
   params: Promise<{ jobId: string }>;
 }): Promise<Metadata> {
-  const job = await load((await params).jobId);
-  if (!job) return { title: 'Job not found' };
+  const job = await loadPublicJob((await params).jobId);
+  if (!job) return { title: 'Job not found', robots: { index: false } };
+  const place = job.branch?.location?.municipality ?? job.branch?.location?.district;
+  const title = `${job.title} at ${job.organization.name}${place ? `, ${place}` : ''}`;
+  const description = summary(job.description);
+  const url = `/jobs/${job.id}`;
   return {
-    title: `${job.title} at ${job.organization.name}`,
-    description: job.description.slice(0, 160),
+    title,
+    description,
+    alternates: { canonical: url },
+    openGraph: { type: 'website', url, title, description },
+    twitter: { card: 'summary_large_image', title, description },
   };
 }
 
 export default async function JobPage({ params }: { params: Promise<{ jobId: string }> }) {
-  const job = await load((await params).jobId);
+  const job = await loadPublicJob((await params).jobId);
   if (!job) notFound();
   const salary = formatSalary(job.salaryMin, job.salaryMax);
   const place =
@@ -53,6 +47,10 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
   return (
     <div className="flex min-h-dvh flex-col">
       <SiteHeader />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: jsonLdString(jobPostingJsonLd(job)) }}
+      />
       <main className="mx-auto grid w-full max-w-6xl flex-1 gap-8 px-4 py-8 sm:px-6 lg:grid-cols-[1fr_22rem]">
         <article className="space-y-5">
           <Link href="/jobs" className="text-sm text-muted-foreground hover:text-primary">

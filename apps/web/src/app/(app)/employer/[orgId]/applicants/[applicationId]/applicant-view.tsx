@@ -11,6 +11,7 @@ import {
   furthestStep,
 } from '../../../../../../components/application-status';
 import { ApiError, api } from '../../../../../../lib/api-client';
+import { AiReviewCard } from './ai-review-card';
 import {
   type Assignee,
   type OrgApplicationDetail,
@@ -135,6 +136,52 @@ export function ApplicantView({ applicationId }: { applicationId: string }) {
             ) : null}
             {p.summary ? <p className="mt-4 text-sm whitespace-pre-line">{p.summary}</p> : null}
           </Card>
+
+          <AiReviewCard
+            orgId={org.id}
+            applicationId={app.id}
+            review={app.aiReview}
+            available={app.aiAvailable}
+            onReviewed={(aiReview) => setApp({ ...app, aiReview })}
+          />
+
+          {app.screeningAnswers.length ? (
+            <Card title="Screening answers">
+              <p
+                className={`mb-3 text-sm font-medium ${
+                  app.screeningPassed ? 'text-success' : 'text-warning'
+                }`}
+              >
+                {app.screeningPassed
+                  ? '✓ Meets every must-have'
+                  : '! Misses at least one must-have'}
+              </p>
+              <dl className="divide-y divide-border">
+                {app.screeningAnswers.map((a) => (
+                  <div key={a.id} className="flex items-start justify-between gap-4 py-2.5">
+                    <dt className="min-w-0 text-sm">
+                      {a.prompt}
+                      {a.mustHave ? (
+                        <span className="ml-2 rounded-full bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
+                          Must-have
+                          {a.kind === 'yes_no' ? `: ${a.ideal === 'no' ? 'No' : 'Yes'}` : ''}
+                          {a.kind === 'number' && a.min !== undefined ? `: ${a.min}+` : ''}
+                        </span>
+                      ) : null}
+                    </dt>
+                    <dd
+                      className={`shrink-0 text-right text-sm font-medium ${
+                        a.meets === false ? 'text-warning' : a.meets ? 'text-success' : ''
+                      }`}
+                    >
+                      {typeof a.answer === 'boolean' ? (a.answer ? 'Yes' : 'No') : String(a.answer)}
+                      {a.meets === true ? ' ✓' : a.meets === false ? ' ✗' : ''}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </Card>
+          ) : null}
 
           {p.experiences?.length ? (
             <Card title="Work history">

@@ -32,6 +32,7 @@ import { ZodPipe } from '../common/zod-body.pipe';
 import type { AuthContext, AuthedRequest } from '../identity/auth.types';
 import { Auth } from '../identity/decorators';
 import { type OrgRequest, RequireOrgPermissions } from '../organizations/org-permissions.guard';
+import { AiReviewService } from './ai-review.service';
 import { ApplicationsService } from './applications.service';
 import { OrgApplicationsService } from './org-applications.service';
 
@@ -44,6 +45,7 @@ export class ApplicationsController {
   constructor(
     private readonly applications: ApplicationsService,
     private readonly orgApplications: OrgApplicationsService,
+    private readonly aiReviews: AiReviewService,
   ) {}
 
   // --- Employer -------------------------------------------------------------------
@@ -70,6 +72,20 @@ export class ApplicationsController {
   async orgGet(@Auth() auth: AuthContext, @Param('id', uuid) id: string, @Req() req: OrgRequest) {
     return {
       data: await this.orgApplications.get(req.orgAccess!, id, auth.user.id, requestMeta(req)),
+    };
+  }
+
+  /** Runs (or re-runs) the AI evaluation on anonymised data and stores it. */
+  @Post('orgs/:orgId/applications/:id/ai-review')
+  @HttpCode(HttpStatus.OK)
+  @RequireOrgPermissions()
+  async orgAiReview(
+    @Auth() auth: AuthContext,
+    @Param('id', uuid) id: string,
+    @Req() req: OrgRequest,
+  ) {
+    return {
+      data: await this.aiReviews.evaluate(req.orgAccess!, id, auth.user.id, requestMeta(req)),
     };
   }
 

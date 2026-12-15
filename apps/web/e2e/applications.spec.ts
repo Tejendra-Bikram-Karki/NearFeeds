@@ -32,7 +32,7 @@ test('a job seeker applies to a job, sees it in My applications and withdraws', 
   await expect(page.getByText(/You applied on/)).toBeVisible();
 
   await page.getByRole('link', { name: 'View my applications' }).click();
-  await expect(page.getByRole('heading', { name: 'My applications' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'My jobs' })).toBeVisible();
   await expect(page.getByRole('link', { name: title })).toBeVisible();
   await expect(page.getByText('I live nearby.')).toBeVisible();
   await expect(page.getByText('Sent', { exact: true })).toBeVisible();

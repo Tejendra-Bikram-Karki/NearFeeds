@@ -41,6 +41,8 @@ export const RATE_LIMITS = {
   CANDIDATE_VIEW_PER_ORG: [200, 60 * 60],
   /** Applications a candidate can send in a day. */
   APPLY_PER_USER: [30, 24 * 60 * 60],
+  /** AI applicant evaluations an organization can run in a day (free Gemini quota). */
+  AI_REVIEW_PER_ORG: [50, 24 * 60 * 60],
   /** Feed posts a person can publish in a day, and comments in an hour. */
   POST_PER_USER: [20, 24 * 60 * 60],
   COMMENT_PER_USER: [60, 60 * 60],
@@ -99,6 +101,7 @@ export const AUDIT_ACTIONS = {
   APPLICATION_WITHDRAWN: 'application.withdrawn',
   APPLICATION_MOVED: 'application.moved',
   ORG_APPLICATION_VIEWED: 'org.application_viewed',
+  ORG_APPLICATION_AI_REVIEWED: 'org.application_ai_reviewed',
   APPLICATION_ASSIGNED: 'application.assigned',
   APPLICATION_NOTE_ADDED: 'application.note_added',
   INTERVIEW_SCHEDULED: 'interview.scheduled',

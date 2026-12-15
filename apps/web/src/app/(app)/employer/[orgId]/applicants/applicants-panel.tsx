@@ -75,6 +75,22 @@ function Avatar({ name, className }: { name: string; className?: string }) {
 function Chips({ a }: { a: OrgApplicant }) {
   return (
     <span className="flex flex-wrap gap-1.5">
+      {a.screeningPassed !== null ? (
+        <span
+          className={cn(
+            'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium',
+            a.screeningPassed ? 'bg-success-soft text-success' : 'bg-warning-soft text-warning',
+          )}
+        >
+          <span aria-hidden>{a.screeningPassed ? '✓' : '!'}</span>{' '}
+          {a.screeningPassed ? 'Meets must-haves' : 'Misses a must-have'}
+        </span>
+      ) : null}
+      {a.aiScore !== null ? (
+        <span className="inline-flex items-center gap-1 rounded-full bg-primary-soft px-2 py-0.5 text-xs font-medium text-primary">
+          <span aria-hidden>✨</span> AI {a.aiScore}/100
+        </span>
+      ) : null}
       {a.assignee ? (
         <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
           <span aria-hidden>👤</span> {a.assignee.name}
@@ -105,19 +121,28 @@ export function ApplicantsPanel() {
   if (jobId) query.set('jobId', jobId);
   if (status && view === 'list') query.set('status', status);
   if (mine) query.set('assigned', 'me');
+  const passedOnly = params.get('screening') === 'passed';
+  if (passedOnly) query.set('screening', 'passed');
   const list = useApi<
     OrgApplicant[],
     { counts: Record<string, number>; assignedToMe: number; onlyMine: boolean }
   >(`/orgs/${org.id}/applications?${query.toString()}`);
   const counts = list.meta?.counts;
 
-  const go = (next: { jobId?: string; status?: string; view?: string; assigned?: string }) => {
+  const go = (next: {
+    jobId?: string;
+    status?: string;
+    view?: string;
+    assigned?: string;
+    screening?: string;
+  }) => {
     const p = new URLSearchParams();
     const values = {
       jobId: next.jobId ?? jobId,
       status: next.status ?? status,
       view: next.view ?? (view === 'board' ? 'board' : ''),
       assigned: next.assigned ?? params.get('assigned') ?? '',
+      screening: next.screening ?? params.get('screening') ?? '',
     };
     for (const [k, v] of Object.entries(values)) if (v) p.set(k, v);
     router.replace(`/employer/${org.id}/applicants${p.size ? `?${p.toString()}` : ''}` as Route);
@@ -160,6 +185,19 @@ export function ApplicantsPanel() {
               ) : null}
             </button>
           ) : null}
+          <button
+            type="button"
+            aria-pressed={passedOnly}
+            onClick={() => go({ screening: passedOnly ? '' : 'passed' })}
+            className={cn(
+              'rounded-lg border px-3 py-2 text-sm font-medium transition-colors',
+              passedOnly
+                ? 'border-primary bg-primary-soft text-primary'
+                : 'border-border bg-surface hover:bg-muted',
+            )}
+          >
+            Meets must-haves
+          </button>
           {jobs.data ? (
             <Select
               aria-label="Job"

@@ -100,3 +100,44 @@ export const INTERVIEW_RECOMMENDATION_LABELS: Record<InterviewRecommendation, st
   no: 'No',
   strong_no: 'Strong no',
 };
+
+/** Screening questions an employer asks with a job (LinkedIn-style). */
+export const SCREENING_KINDS = ['yes_no', 'number', 'text'] as const;
+export type ScreeningKind = (typeof SCREENING_KINDS)[number];
+export const SCREENING_KIND_LABELS: Record<ScreeningKind, string> = {
+  yes_no: 'Yes / No',
+  number: 'Number',
+  text: 'Short answer',
+};
+export const SCREENING_QUESTIONS_MAX = 5;
+export const SCREENING_PROMPT_MAX = 200;
+export const SCREENING_TEXT_ANSWER_MAX = 500;
+
+/** One-tap questions employers can add. */
+export const SCREENING_TEMPLATES: {
+  prompt: string;
+  kind: ScreeningKind;
+  ideal?: 'yes' | 'no';
+  min?: number;
+}[] = [
+  {
+    prompt: 'How many years of experience do you have in this kind of work?',
+    kind: 'number',
+    min: 1,
+  },
+  { prompt: 'Can you start within two weeks?', kind: 'yes_no', ideal: 'yes' },
+  { prompt: 'Can you travel to this workplace every day?', kind: 'yes_no', ideal: 'yes' },
+  { prompt: 'Are you comfortable working weekends?', kind: 'yes_no', ideal: 'yes' },
+  { prompt: 'Do you have a valid driving licence?', kind: 'yes_no', ideal: 'yes' },
+  { prompt: 'Which languages can you speak with customers?', kind: 'text' },
+];
+
+/** AI applicant evaluation: how well an applicant fits, from anonymised data. */
+export const AI_VERDICTS = ['strong', 'good', 'possible', 'weak'] as const;
+export type AiVerdict = (typeof AI_VERDICTS)[number];
+export const AI_VERDICT_LABELS: Record<AiVerdict, string> = {
+  strong: 'Strong fit',
+  good: 'Good fit',
+  possible: 'Possible fit',
+  weak: 'Weak fit',
+};

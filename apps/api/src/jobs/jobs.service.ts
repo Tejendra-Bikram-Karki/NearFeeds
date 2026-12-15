@@ -8,6 +8,7 @@ import { badRequest, conflict, notFound } from '../common/errors';
 import type { RequestMeta } from '../common/request-context';
 import { LOCATION_SUMMARY_SELECT } from '../geo/location.service';
 import { PRISMA } from '../infrastructure/database.module';
+import { publicQuestions, readQuestions, storeQuestions } from './screening';
 
 type JobInput = z.output<typeof jobSchema>;
 type Tx = Prisma.TransactionClient;
@@ -40,6 +41,7 @@ export const JOB_SELECT = {
       benefits: true,
       remoteDistrict: true,
       remoteProvince: true,
+      screeningQuestions: true,
       skills: {
         select: { isRequired: true, skill: { select: { id: true, name: true } } },
         orderBy: { skill: { name: 'asc' } },
@@ -62,10 +64,11 @@ export function effectiveStatus(row: { status: string; expiresAt: Date | null },
 export function shapeJob(row: JobRow) {
   const { job, ...listing } = row;
   if (!job) throw new Error(`Listing ${row.id} has no job posting`);
-  const { skills, ...posting } = job;
+  const { skills, screeningQuestions, ...posting } = job;
   return {
     ...listing,
     ...posting,
+    screeningQuestions: readQuestions(screeningQuestions),
     displayStatus: effectiveStatus(row),
     requiredSkills: skills.filter((s) => s.isRequired).map((s) => s.skill),
     preferredSkills: skills.filter((s) => !s.isRequired).map((s) => s.skill),
@@ -118,6 +121,9 @@ export class JobsService {
       benefits: [...new Set(input.benefits)],
       remoteDistrict: remote ? (input.remoteDistrict ?? null) : null,
       remoteProvince: remote ? (input.remoteProvince ?? null) : null,
+      screeningQuestions: storeQuestions(
+        input.screeningQuestions,
+      ) as unknown as Prisma.InputJsonValue,
     };
   }
 
@@ -471,6 +477,7 @@ export class JobsService {
       salaryMin: job.salaryVisible ? job.salaryMin : null,
       salaryMax: job.salaryVisible ? job.salaryMax : null,
       moderationReason: undefined,
+      screeningQuestions: publicQuestions(job.screeningQuestions),
       organization,
       workplace: point,
     };

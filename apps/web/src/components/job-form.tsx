@@ -11,8 +11,10 @@ import { Alert, Button, Field, Input, Select, Textarea } from '@nearfeeds/ui';
 import { useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { applyApiError } from '../lib/forms';
+import { ApiError } from '../lib/api-client';
 import type { Branch, Category, EmployerJob } from '../lib/types';
 import { useApi } from '../lib/use-api';
+import { type DraftQuestion, fromDrafts, ScreeningEditor, toDrafts } from './screening-editor';
 
 interface Values {
   title: string;
@@ -42,7 +44,7 @@ const list = (s: string) =>
 
 export type JobBody = ReturnType<typeof toBody>;
 
-function toBody(v: Values) {
+function toBody(v: Values, questions: DraftQuestion[]) {
   return {
     title: v.title,
     description: v.description,
@@ -61,6 +63,7 @@ function toBody(v: Values) {
     benefits: list(v.benefits),
     remoteDistrict: v.workMode === 'remote' ? v.remoteDistrict : '',
     lifetimeDays: v.lifetimeDays,
+    screeningQuestions: fromDrafts(questions),
   };
 }
 
@@ -109,6 +112,8 @@ function JobFormFields({
   branches,
 }: FormProps & { categories: Category[]; branches: Branch[] }) {
   const [message, setMessage] = useState<string | null>(null);
+  const [questions, setQuestions] = useState(() => toDrafts(initial?.screeningQuestions));
+  const [questionsError, setQuestionsError] = useState<string | null>(null);
   const {
     register,
     handleSubmit,
@@ -142,10 +147,20 @@ function JobFormFields({
 
   const submit = handleSubmit(async (values) => {
     setMessage(null);
+    setQuestionsError(null);
     try {
-      await onSubmit(toBody(values));
+      await onSubmit(toBody(values, questions));
     } catch (e) {
-      setMessage(applyApiError(e, setError, FIELDS));
+      const q =
+        e instanceof ApiError
+          ? e.fieldErrors.find((f) => f.path.startsWith('screeningQuestions'))
+          : undefined;
+      if (q) {
+        const n = Number(q.path.split('.')[1]);
+        setQuestionsError(Number.isInteger(n) ? `Question ${n + 1}: ${q.message}` : q.message);
+      }
+      const rest = applyApiError(e, setError, FIELDS);
+      setMessage(q ? null : rest);
     }
   });
 
@@ -281,6 +296,7 @@ function JobFormFields({
             {...register('lifetimeDays')}
           />
         </Field>
+        <ScreeningEditor value={questions} onChange={setQuestions} error={questionsError} />
         <Button type="submit" disabled={isSubmitting}>
           {submitLabel}
         </Button>

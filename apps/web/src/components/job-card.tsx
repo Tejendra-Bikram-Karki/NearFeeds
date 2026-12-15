@@ -2,6 +2,7 @@ import { LABELS } from '@nearfeeds/constants';
 import { Badge, cn } from '@nearfeeds/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
+import { SaveJobButton } from './save-job-button';
 import { formatDistance, formatSalary, initials, type JobCard } from '../lib/types';
 
 /** A company's initials on a soft tile, used until employers can upload logos. */
@@ -20,7 +21,13 @@ export function CompanyMark({ name, className }: { name: string; className?: str
 }
 
 /** One job in a list: title, employer, place, pay and (signed in) the match. */
-export function JobCardView({ job }: { job: JobCard }) {
+export function JobCardView({
+  job,
+  onSavedChange,
+}: {
+  job: JobCard;
+  onSavedChange?: (saved: boolean) => void;
+}) {
   const salary = formatSalary(job.salaryMin, job.salaryMax);
   const distance = formatDistance(job.distanceKm);
   return (
@@ -66,6 +73,7 @@ export function JobCardView({ job }: { job: JobCard }) {
             <p className="mt-0.5 text-[0.65rem] font-medium text-primary/80 uppercase">match</p>
           </div>
         ) : null}
+        <SaveJobButton jobId={job.id} className="-mt-1 -mr-1" onChange={onSavedChange} />
       </div>
       <div className="mt-3 flex flex-wrap gap-2">
         {salary ? <Badge tone="success">{salary}</Badge> : null}

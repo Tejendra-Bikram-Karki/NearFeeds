@@ -13,6 +13,7 @@ import { Avatar, PROFILE_CHANGED } from './avatar';
 import { Logo } from './logo';
 import { MessagesBadge } from './messages-badge';
 import { NotificationBell } from './notifications';
+import { SpaceSwitcher, openSpaces, spaceOf } from './space-switcher';
 
 const NAV: { href: Route; label: string }[] = [
   { href: '/dashboard', label: 'Home' },
@@ -30,7 +31,7 @@ export function AppHeader() {
   const pathname = usePathname();
   const me = useApi<CurrentUser>('/me');
   const sectors = useApi<Sector[]>('/sectors');
-  const exploring = (sectors.data ?? []).some((s) => s.slug !== 'jobs');
+  const spaces = openSpaces(sectors.data ?? []);
   const code = me.error?.code;
   const reloadMe = me.reload;
 
@@ -54,14 +55,19 @@ export function AppHeader() {
 
   const isAdmin = (me.data?.platformRoles.length ?? 0) > 0;
   const nav = NAV.filter((item) => item.href !== '/employer' || me.data?.isEmployer);
-  // "Explore" appears once an admin opens a sector beyond jobs.
-  if (exploring) nav.splice(3, 0, { href: '/explore' as Route, label: 'Explore' });
   const links = isAdmin ? [...nav, { href: '/admin' as Route, label: 'Admin' }] : nav;
 
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-surface/90 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-4 px-4 sm:px-6">
-        <Logo />
+        <div className="flex items-center gap-4">
+          <Logo />
+          <SpaceSwitcher
+            active={spaceOf(pathname) ?? 'jobs'}
+            open={spaces}
+            className="hidden md:flex"
+          />
+        </div>
         <div className="flex items-center gap-3">
           {me.data ? <MessagesBadge /> : null}
           {me.data ? <NotificationBell /> : null}
@@ -86,6 +92,11 @@ export function AppHeader() {
           </Button>
         </div>
       </div>
+      {spaces.length > 1 ? (
+        <div className="mx-auto max-w-5xl px-4 pt-2 md:hidden">
+          <SpaceSwitcher active={spaceOf(pathname) ?? 'jobs'} open={spaces} className="w-fit" />
+        </div>
+      ) : null}
       <nav aria-label="Main" className="mx-auto max-w-5xl overflow-x-auto px-2 sm:px-4">
         <ul className="flex gap-1">
           {links.map((item) => {

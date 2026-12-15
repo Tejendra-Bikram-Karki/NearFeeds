@@ -6,7 +6,7 @@ import { notFound, redirect } from 'next/navigation';
 import { SiteFooter } from '../../../../components/site-footer';
 import { SiteHeader } from '../../../../components/site-header';
 import { jsonLdString, siteUrl } from '../../../../lib/seo';
-import { sectorListings, sectorWithCategories } from '../../../../lib/sectors';
+import { openSectors, sectorListings, sectorWithCategories } from '../../../../lib/sectors';
 import { ExploreSearch } from './explore-search';
 
 export const revalidate = 60;
@@ -41,6 +41,9 @@ export default async function SectorPage({ params, searchParams }: Props) {
   if (sector === 'jobs') redirect('/jobs');
   const s = await sectorWithCategories(sector);
   if (!s) notFound();
+  const siblings = ((await openSectors()) ?? []).filter(
+    (x) => x.kind !== 'job' && x.slug !== 'walk',
+  );
   const wanted = one((await searchParams).category);
   const category = s.categories.find((c) => c.slug === wanted);
   const listable = s.kind !== 'job';
@@ -60,7 +63,7 @@ export default async function SectorPage({ params, searchParams }: Props) {
     : null;
   return (
     <div className="flex min-h-dvh flex-col">
-      <SiteHeader />
+      <SiteHeader space="explore" />
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-6">
         <nav aria-label="Breadcrumb" className="text-sm text-muted-foreground">
           <Link href="/explore" className="hover:text-foreground">
@@ -68,6 +71,25 @@ export default async function SectorPage({ params, searchParams }: Props) {
           </Link>{' '}
           / <span className="text-foreground">{s.name}</span>
         </nav>
+        {siblings.length > 1 ? (
+          <nav aria-label="Nearby places" className="mt-4 -mx-1 flex gap-1 overflow-x-auto pb-1">
+            {siblings.map((x) => (
+              <Link
+                key={x.slug}
+                href={`/explore/${x.slug}` as Route}
+                aria-current={x.slug === s.slug ? 'page' : undefined}
+                className={`flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium transition ${
+                  x.slug === s.slug
+                    ? 'bg-foreground text-background'
+                    : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+                }`}
+              >
+                <span aria-hidden>{SECTOR_EMOJI[x.icon ?? ''] ?? '📍'}</span>
+                {x.name}
+              </Link>
+            ))}
+          </nav>
+        ) : null}
         <div className="mt-4 flex items-center gap-4">
           <span
             aria-hidden

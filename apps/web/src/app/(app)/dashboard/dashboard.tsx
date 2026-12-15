@@ -20,6 +20,32 @@ import {
   formatWhen,
 } from '../../../lib/types';
 import { VerificationBadge } from '../../../components/verification-badge';
+import { openSpaces } from '../../../components/space-switcher';
+import type { Sector } from '../../../lib/types';
+
+const SPACE_CARDS = [
+  {
+    key: 'jobs',
+    href: '/jobs',
+    icon: '💼',
+    title: 'Find work',
+    text: 'Jobs near you, ranked by fit and distance.',
+  },
+  {
+    key: 'explore',
+    href: '/explore',
+    icon: '🧭',
+    title: 'Explore nearby',
+    text: 'Cafes, restaurants, stays, shops, offers and tours around you.',
+  },
+  {
+    key: 'walk',
+    href: '/walk',
+    icon: '🚶',
+    title: 'Walk together',
+    text: 'Find people nearby who want company on a walk.',
+  },
+] as const;
 
 export function Dashboard() {
   const me = useApi<CurrentUser>('/me');
@@ -27,6 +53,8 @@ export function Dashboard() {
   const orgs = useApi<MyOrganization[]>('/me/organizations');
   const apps = useApi<MyApplication[]>('/me/applications?limit=100');
   const unread = useApi<{ unread: number }>('/me/notifications/unread-count');
+  const sectors = useApi<Sector[]>('/sectors');
+  const spaces = openSpaces(sectors.data ?? []);
   const active = apps.data?.filter(
     (a) => !APPLICATION_FINAL_STATUSES.includes(a.status as ApplicationStatus),
   );
@@ -76,6 +104,29 @@ export function Dashboard() {
           </Link>
         </div>
       </section>
+
+      {spaces.length > 1 ? (
+        <nav aria-label="What do you want to do?" className="grid gap-3 sm:grid-cols-3">
+          {SPACE_CARDS.filter((c) => spaces.includes(c.key)).map((c) => (
+            <Link
+              key={c.key}
+              href={c.href as Route}
+              className="group flex items-start gap-3 rounded-2xl border border-border bg-surface p-4 transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-lg hover:shadow-primary/5"
+            >
+              <span
+                aria-hidden
+                className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-2xl transition group-hover:scale-110"
+              >
+                {c.icon}
+              </span>
+              <span>
+                <span className="block font-semibold group-hover:text-primary">{c.title}</span>
+                <span className="block text-sm text-muted-foreground">{c.text}</span>
+              </span>
+            </Link>
+          ))}
+        </nav>
+      ) : null}
 
       <div className="grid grid-cols-3 gap-3">
         {stats.map((s) => (

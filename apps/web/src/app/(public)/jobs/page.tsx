@@ -45,7 +45,7 @@ export default async function JobsPage({ searchParams }: Search) {
   const query = keyword(params.q);
   return (
     <div className="flex min-h-dvh flex-col">
-      <SiteHeader />
+      <SiteHeader space="jobs" />
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">
         <JobSearch
           initialQuery={query}

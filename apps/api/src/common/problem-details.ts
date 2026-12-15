@@ -55,8 +55,14 @@ export function toProblemDetails(
       typeof response === 'object' && response !== null && 'message' in response
         ? (response as { message: unknown }).message
         : exception.message;
+    // Unexpected 5xx errors never leak their message; a ProblemException's
+    // detail is written for people, so it is shown even for 5xx.
     const detail =
-      status >= 500 ? undefined : Array.isArray(message) ? message.join('; ') : String(message);
+      status >= 500 && !(exception instanceof ProblemException && exception.message !== code)
+        ? undefined
+        : Array.isArray(message)
+          ? message.join('; ')
+          : String(message);
 
     return {
       type: 'about:blank',

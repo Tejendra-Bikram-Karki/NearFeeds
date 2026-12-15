@@ -32,7 +32,7 @@ export async function SiteHeader({ space = null }: { space?: Space | null }) {
               'hidden sm:inline-flex',
             )}
           >
-            {spaces.length > 1 ? 'For businesses' : 'For employers'}
+            For organizations
           </Link>
           {signedIn ? (
             <Link href="/dashboard" className={buttonVariants({ size: 'sm' })}>

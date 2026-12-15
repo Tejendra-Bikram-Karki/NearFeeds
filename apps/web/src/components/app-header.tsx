@@ -21,7 +21,7 @@ const NAV: { href: Route; label: string }[] = [
   { href: '/jobs', label: 'Find jobs' },
   { href: '/profile', label: 'My profile' },
   { href: '/applications', label: 'My jobs' },
-  { href: '/employer', label: 'Employer' },
+  { href: '/employer', label: 'Organization' },
   { href: '/account' as Route, label: 'Account' },
 ];
 

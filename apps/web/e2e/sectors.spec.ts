@@ -30,7 +30,7 @@ test('a Super Admin opens a sector and visitors can explore it', async ({ page, 
     // Signed-in navigation shows Explore once a sector beyond jobs is open.
     await page.reload();
     await expect(
-      page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Explore' }),
+      page.getByRole('navigation', { name: 'Spaces' }).getByRole('link', { name: 'Explore' }),
     ).toBeVisible();
     const visitor = await (await browser.newContext()).newPage();
     // Public pages cache sectors for a minute; the API answers at once.

@@ -66,7 +66,7 @@ export default async function ListingPage({ params }: Props) {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <SiteHeader />
+      <SiteHeader space="explore" />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: jsonLdString(listingJsonLd(l)) }}

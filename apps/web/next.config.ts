@@ -13,6 +13,11 @@ const nextConfig: NextConfig = {
   // Shared workspace packages ship TypeScript source.
   transpilePackages: ['@nearfeeds/ui'],
   typedRoutes: true,
+  experimental: {
+    // Some API calls wait on outside services (an OpenStreetMap import can take
+    // up to a minute), so the dev and self-hosted proxy waits longer than 30 s.
+    proxyTimeout: 120_000,
+  },
   // The browser talks to the API on the same origin, so session cookies are
   // first-party and CORS is not involved.
   async headers() {

@@ -180,6 +180,12 @@ export function placeFromOsm(sector: string, el: OsmElement) {
  * them instead of adding copies. They belong to the NearFeeds Directory
  * organization and go live at once; the platform admin chose the area.
  */
+/** One server may take this long before the next is tried. */
+const OVERPASS_TRY_MS = 25_000;
+/** All servers together; the web proxy allows two minutes. */
+const OVERPASS_BUDGET_MS = 60_000;
+const OVERPASS_QUERY_SECONDS = 20;
+
 @Injectable()
 export class PlaceImportService {
   constructor(
@@ -188,34 +194,59 @@ export class PlaceImportService {
     private readonly audit: AuditService,
   ) {}
 
+  /**
+   * Asks each configured Overpass server in turn. Public servers are often
+   * busy (429) or slow, so a busy or slow one is skipped for the next, all
+   * within a budget that stays well under the web proxy's timeout.
+   */
   private async fetchOsm(sector: string, input: ImportInput): Promise<OsmElement[]> {
     const around = `(around:${Math.round(input.radiusKm * 1000)},${input.lat},${input.lng})`;
     const parts = FILTERS[sector]!.map((f) => `nwr${f}${around};`).join('');
-    const query = `[out:json][timeout:25];(${parts});out center tags ${input.limit};`;
-    let res: Response;
-    try {
-      res = await fetch(this.config.OVERPASS_URL, {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/x-www-form-urlencoded',
-          'user-agent': 'NearFeeds directory import',
-        },
-        body: new URLSearchParams({ data: query }),
-        signal: AbortSignal.timeout(30_000),
-      });
-    } catch {
-      throw this.unavailable();
+    const query = `[out:json][timeout:${OVERPASS_QUERY_SECONDS}];(${parts});out center tags ${input.limit};`;
+    const deadline = Date.now() + OVERPASS_BUDGET_MS;
+    let busy = false;
+    for (const url of this.config.OVERPASS_URL) {
+      const left = deadline - Date.now();
+      if (left < 3_000) break;
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/x-www-form-urlencoded',
+            'user-agent': 'NearFeeds directory import',
+          },
+          body: new URLSearchParams({ data: query }),
+          signal: AbortSignal.timeout(Math.min(left, OVERPASS_TRY_MS)),
+        });
+        if (res.status === 429 || res.status === 503 || res.status === 504) {
+          busy = true;
+          continue;
+        }
+        if (!res.ok) continue;
+        const body = (await res.json().catch(() => null)) as {
+          elements?: OsmElement[];
+          remark?: string;
+        } | null;
+        // Overpass reports its own timeouts as 200 with a remark and no elements.
+        if (!body || (body.remark && /timed out|runtime error/i.test(body.remark))) {
+          busy = true;
+          continue;
+        }
+        return body.elements ?? [];
+      } catch {
+        // Unreachable or too slow: try the next server.
+      }
     }
-    if (!res.ok) throw this.unavailable();
-    const body = (await res.json().catch(() => null)) as { elements?: OsmElement[] } | null;
-    return body?.elements ?? [];
+    throw this.unavailable(busy);
   }
 
-  private unavailable() {
+  private unavailable(busy: boolean) {
     return new ProblemException(
       HttpStatus.BAD_GATEWAY,
       ERROR_CODES.SERVICE_UNAVAILABLE,
-      'OpenStreetMap did not answer. Try again in a minute, or with a smaller area.',
+      busy
+        ? 'OpenStreetMap servers are busy right now. Try again in a minute, or with a smaller area.'
+        : 'OpenStreetMap could not be reached. Check that this server can reach the internet, then try again with a smaller area.',
     );
   }
 

@@ -12,7 +12,8 @@ describe('parseApiEnv', () => {
     const env = parseApiEnv({ ...base, GEOCODER_URL: '', S3_ENDPOINT: ' ', OVERPASS_URL: '' });
     expect(env.GEOCODER_URL).toBeUndefined();
     expect(env.S3_ENDPOINT).toBeUndefined();
-    expect(env.OVERPASS_URL).toBe('https://overpass-api.de/api/interpreter');
+    expect(env.OVERPASS_URL[0]).toBe('https://overpass-api.de/api/interpreter');
+    expect(env.OVERPASS_URL.length).toBeGreaterThan(1);
     expect(env.API_PORT).toBe(4000);
   });
 
@@ -21,5 +22,11 @@ describe('parseApiEnv', () => {
     expect(run).toThrow(/MFA_ENCRYPTION_KEY: is missing/);
     expect(run).toThrow(/REDIS_URL: Invalid URL/);
     expect(run).toThrow(/\.env file at the repository root/);
+  });
+
+  it('accepts several Overpass mirrors, tried in order', () => {
+    const env = parseApiEnv({ ...base, OVERPASS_URL: 'http://a.test/api, http://b.test/api' });
+    expect(env.OVERPASS_URL).toEqual(['http://a.test/api', 'http://b.test/api']);
+    expect(() => parseApiEnv({ ...base, OVERPASS_URL: 'not a url' })).toThrow(/OVERPASS_URL/);
   });
 });

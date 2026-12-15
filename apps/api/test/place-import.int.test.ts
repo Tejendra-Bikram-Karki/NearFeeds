@@ -71,10 +71,13 @@ const ELEMENTS = [
 describe('importing places from OpenStreetMap', () => {
   let h: Harness;
   const overpass = fakeOverpass(ELEMENTS);
+  // The first server is always busy: imports must fall through to the next one.
+  const busy = fakeOverpass([]);
+  busy.setStatus(429);
   const saved = process.env['OVERPASS_URL'];
 
   beforeAll(async () => {
-    process.env['OVERPASS_URL'] = await overpass.start();
+    process.env['OVERPASS_URL'] = `${await busy.start()},${await overpass.start()}`;
     h = await createHarness();
     await h.prisma.sector.update({ where: { slug: 'restaurants' }, data: { isActive: true } });
   });
@@ -82,6 +85,7 @@ describe('importing places from OpenStreetMap', () => {
     await h.prisma.sector.update({ where: { slug: 'restaurants' }, data: { isActive: false } });
     await h.close();
     await overpass.stop();
+    await busy.stop();
     if (saved === undefined) delete process.env['OVERPASS_URL'];
     else process.env['OVERPASS_URL'] = saved;
   });
@@ -143,7 +147,12 @@ describe('importing places from OpenStreetMap', () => {
       .then(expectStatus(200));
     expect(third.body.data).toMatchObject({ created: 0, updated: 1, skipped: 2 });
 
+    expect(busy.queries.length).toBeGreaterThan(0);
+
     overpass.setStatus(429);
-    expect((await admin.client.post('/admin/sectors/restaurants/import', point)).status).toBe(502);
+    const down = await admin.client.post('/admin/sectors/restaurants/import', point);
+    expect(down.status).toBe(502);
+    expect(down.body).toMatchObject({ code: 'SERVICE_UNAVAILABLE' });
+    expect(down.body.detail).toMatch(/busy/);
   });
 });

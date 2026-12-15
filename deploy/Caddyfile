@@ -1,0 +1,16 @@
+# HTTPS for NearFeeds. Caddy gets and renews certificates from Let's Encrypt
+# by itself; both names must point at this server in DNS first.
+
+{$APP_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy web:3000
+}
+
+# Photos, CVs and videos: browsers upload and download them here with
+# short-lived signed links from the API.
+{$FILES_DOMAIN} {
+	request_body {
+		max_size 200MB
+	}
+	reverse_proxy storage:8333
+}

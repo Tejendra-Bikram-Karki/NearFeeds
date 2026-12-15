@@ -9,6 +9,12 @@ if (existsSync(rootEnv)) process.loadEnvFile(rootEnv);
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  // The production image (see the Dockerfile) runs a self-contained server, traced
+  // from the whole monorepo so workspace packages are included. `next start` keeps
+  // working everywhere else.
+  ...(process.env['NEXT_OUTPUT_STANDALONE'] === '1'
+    ? { output: 'standalone' as const, outputFileTracingRoot: resolve(process.cwd(), '../..') }
+    : {}),
   poweredByHeader: false,
   // Shared workspace packages ship TypeScript source.
   transpilePackages: ['@nearfeeds/ui'],

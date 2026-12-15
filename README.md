@@ -15,7 +15,8 @@ the first market; places, prices, phone numbers and time zones work worldwide.
 ## Quick start
 
 Prerequisites: Node.js 26 (`nvm use`), pnpm 12, Docker. On Windows, work inside WSL2;
-see [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+see [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md). To run it on a server, see
+[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ```bash
 cp .env.example .env

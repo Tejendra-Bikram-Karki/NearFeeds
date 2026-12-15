@@ -82,6 +82,8 @@ export function countryOptions(locale = 'en'): { code: IsoCountryCode; name: str
  * and prices are stored.
  */
 export function formatMoney(amount: number, currency: string, locale = 'en'): string {
+  // A missing currency shows the plain amount rather than "undefined 20".
+  if (!currency) return amount.toLocaleString(locale);
   try {
     return new Intl.NumberFormat(locale, {
       style: 'currency',

@@ -18,6 +18,7 @@ import { type Branch, type BusinessListing, listingImageUrl, type Sector } from 
 import { uploadDocument } from '../lib/upload';
 import { useApi } from '../lib/use-api';
 import { type FieldDraft, SectorFieldInputs, fieldDraft } from './sector-fields';
+import { type Spot, SpotPicker, spotInput } from './spot-picker';
 
 interface Values {
   sector: string;
@@ -123,6 +124,12 @@ function ListingFields({
   const [categories, setCategories] = useState<{ id: string; name: string }[] | null>(null);
   const [extra, setExtra] = useState<FieldDraft>({});
   const [extraErrors, setExtraErrors] = useState<Record<string, string>>({});
+  // The exact spot: null uses the branch address. Saved pins have no coordinates
+  // on the client, so they are only sent again when changed.
+  const [pinned, setPinned] = useState(Boolean(initial?.spot));
+  const [spot, setSpot] = useState<Spot | null>(null);
+  const [spotChanged, setSpotChanged] = useState(false);
+  const [spotError, setSpotError] = useState<string | null>(null);
   const {
     register,
     handleSubmit,
@@ -227,6 +234,11 @@ function ListingFields({
   const submit = handleSubmit(async (v) => {
     setMessage(null);
     setExtraErrors({});
+    setSpotError(null);
+    if (pinned && !spot && !initial?.spot) {
+      setSpotError('Tap the map to pin the spot, or choose the branch address.');
+      return;
+    }
     try {
       await onSubmit({
         sector: v.sector,
@@ -253,6 +265,7 @@ function ListingFields({
         imageIds: images,
         lifetimeDays: Number(v.lifetimeDays),
         fields: extra,
+        ...(spotChanged ? { location: pinned && spot ? spotInput(spot) : null } : {}),
       });
     } catch (e) {
       const photo =
@@ -505,8 +518,12 @@ function ListingFields({
             <div className="grid gap-4 sm:grid-cols-2">
               <Field
                 id="listing-branch"
-                label="Where customers find you"
-                hint={activeBranches.length ? undefined : 'Add a branch on the Branches tab first.'}
+                label="Branch"
+                hint={
+                  activeBranches.length
+                    ? 'Its address is used unless you pin the exact spot below.'
+                    : 'Add a branch on the Branches tab first.'
+                }
                 error={errors.branchId?.message}
               >
                 <Select id="listing-branch" {...register('branchId')}>
@@ -535,6 +552,58 @@ function ListingFields({
                 <Input id="listing-website" placeholder="https://" {...register('website')} />
               </Field>
             </div>
+            <fieldset className="space-y-3 rounded-xl border border-border p-4">
+              <legend className="px-1 text-sm font-semibold">Where customers go</legend>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {[
+                  { on: false, label: 'At the branch address' },
+                  { on: true, label: 'Somewhere else: pin it on the map' },
+                ].map((o) => (
+                  <label
+                    key={String(o.on)}
+                    className={cn(
+                      'flex cursor-pointer items-center gap-2 rounded-lg border p-3 text-sm',
+                      pinned === o.on ? 'border-primary bg-primary-soft' : 'border-border',
+                    )}
+                  >
+                    <input
+                      type="radio"
+                      name="listing-spot"
+                      className="accent-primary"
+                      checked={pinned === o.on}
+                      onChange={() => {
+                        setPinned(o.on);
+                        setSpotChanged(true);
+                        setSpotError(null);
+                      }}
+                    />
+                    {o.label}
+                  </label>
+                ))}
+              </div>
+              {pinned ? (
+                <>
+                  {initial?.spot && !spot ? (
+                    <p className="text-sm text-muted-foreground">
+                      Pinned at{' '}
+                      {[initial.spot.addressLine, initial.spot.municipality, initial.spot.district]
+                        .filter(Boolean)
+                        .join(', ') || 'a spot on the map'}
+                      . Tap the map to move the pin.
+                    </p>
+                  ) : null}
+                  <SpotPicker
+                    value={spot}
+                    onChange={(next) => {
+                      setSpot(next);
+                      setSpotChanged(true);
+                      setSpotError(null);
+                    }}
+                  />
+                  {spotError ? <p className="text-sm text-danger">{spotError}</p> : null}
+                </>
+              ) : null}
+            </fieldset>
             <Field
               id="listing-features"
               label="Highlights"

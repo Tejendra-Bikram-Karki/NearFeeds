@@ -12,7 +12,7 @@ import {
 import { z } from 'zod';
 import { phoneSchema } from './auth';
 import { optionalCurrencySchema } from './common';
-import { optionalText } from './organizations';
+import { locationInputSchema, optionalText } from './organizations';
 
 const optionalInt = (min: number, max: number) =>
   z
@@ -240,6 +240,11 @@ export const businessListingSchema = z
       .int()
       .refine((n) => (R.lifetimes as readonly number[]).includes(n), 'Choose how long it stays up.')
       .default(90),
+    /**
+     * The exact spot, when it is not at the branch. Null clears it (the branch is used);
+     * leaving it out keeps what was saved.
+     */
+    location: locationInputSchema.nullish(),
     /** Values for the sector's extra fields, checked against them by the API. */
     fields: z.record(z.string().max(40), fieldValue).default({}),
   })

@@ -39,3 +39,7 @@ Thumbs.db
 
 # copied from node_modules by apps/web/scripts/copy-map-worker.mjs
 apps/web/public/vendor/
+
+# local Redis snapshots
+*.rdb
+!deploy/.env.production.example

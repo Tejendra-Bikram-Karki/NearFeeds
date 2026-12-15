@@ -22,7 +22,7 @@ import { AccessService } from '../access/access.service';
 import { AuditService } from '../audit/audit.service';
 import { badRequest, conflict, invalid, notFound } from '../common/errors';
 import type { RequestMeta } from '../common/request-context';
-import { LOCATION_SUMMARY_SELECT } from '../geo/location.service';
+import { LOCATION_SUMMARY_SELECT, LocationService } from '../geo/location.service';
 import { PRISMA } from '../infrastructure/database.module';
 import { StorageService } from '../infrastructure/storage.service';
 import { effectiveStatus } from '../jobs/jobs.service';
@@ -54,6 +54,7 @@ const BUSINESS_SELECT = {
   openingHours: true,
   features: true,
   customFields: true,
+  location: { select: LOCATION_SUMMARY_SELECT },
   imageIds: true,
   source: true,
   externalId: true,
@@ -92,10 +93,13 @@ export function shapeListing(row: ListingRow) {
   const { business, sector, ...listing } = row;
   if (!business) throw new Error(`Listing ${row.id} has no business details`);
   const { config, ...sectorInfo } = sector;
+  const { location: spot, ...details } = business;
   return {
     ...listing,
     sector: sectorInfo,
-    ...business,
+    ...details,
+    /** The listing's own map pin, when it is not at the branch. */
+    spot,
     customFields: (business.customFields ?? {}) as Record<string, SectorFieldValue>,
     details: fieldDetails(config, business.customFields),
     displayStatus: effectiveStatus(row),
@@ -122,6 +126,7 @@ const CARD_SELECT = {
       durationDays: true,
       imageIds: true,
       customFields: true,
+      location: { select: { municipality: true, district: true } },
     },
   },
 } as const satisfies Prisma.ListingSelect;
@@ -129,7 +134,7 @@ type CardRow = Prisma.ListingGetPayload<{ select: typeof CARD_SELECT }>;
 
 function card(row: CardRow, meters: number | null) {
   const b = row.business!;
-  const loc = row.branch?.location;
+  const loc = b.location ?? row.branch?.location;
   const area =
     loc?.municipality && loc.district && loc.municipality !== loc.district
       ? `${loc.municipality}, ${loc.district}`
@@ -171,6 +176,7 @@ export class ListingsService {
     private readonly storage: StorageService,
     private readonly orgAccess: OrgAccessService,
     private readonly access: AccessService,
+    private readonly locations: LocationService,
   ) {}
 
   /** An open sector that businesses list in, with its kind. */
@@ -295,6 +301,9 @@ export class ListingsService {
     const customFields = this.customFields(sector.fields, input);
     const currency = await this.checkRefs(orgId, userId, sector.id, sector.kind, input);
     const id = await this.prisma.$transaction(async (tx) => {
+      const locationId = input.location
+        ? await this.locations.create(input.location, { snap: false }, tx)
+        : null;
       const listing = await tx.listing.create({
         data: {
           sectorId: sector.id,
@@ -305,7 +314,9 @@ export class ListingsService {
           title: input.title,
           description: input.description,
           lifetimeDays: input.lifetimeDays,
-          business: { create: this.details(sector.kind, input, currency, customFields) },
+          business: {
+            create: { ...this.details(sector.kind, input, currency, customFields), locationId },
+          },
         },
         select: { id: true },
       });
@@ -356,7 +367,13 @@ export class ListingsService {
       (textChanged || photosAdded) &&
       (current.status === 'published' || current.status === 'paused');
 
+    const oldSpot = current.spot?.id ?? null;
     await this.prisma.$transaction(async (tx) => {
+      // A new pin replaces the old one; null goes back to the branch address.
+      let locationId: string | null | undefined;
+      if (input.location)
+        locationId = await this.locations.create(input.location, { snap: false }, tx);
+      else if (input.location === null) locationId = null;
       await tx.listing.update({
         where: { id: listingId },
         data: {
@@ -366,9 +383,17 @@ export class ListingsService {
           description: input.description,
           lifetimeDays: input.lifetimeDays,
           ...(backToReview ? { status: 'pending_approval', moderationReason: null } : {}),
-          business: { update: this.details(sector.kind, input, currency, customFields) },
+          business: {
+            update: {
+              ...this.details(sector.kind, input, currency, customFields),
+              ...(locationId !== undefined ? { locationId } : {}),
+            },
+          },
         },
       });
+      if (locationId !== undefined && oldSpot && oldSpot !== locationId) {
+        await this.locations.remove(oldSpot, tx);
+      }
       await this.audit.record(
         {
           action: AUDIT_ACTIONS.LISTING_UPDATED,
@@ -592,10 +617,10 @@ export class ListingsService {
           WHERE ST_DWithin(point, ${point(origin)}, ${query.radiusKm * 1000})
         )
         SELECT l.id::text AS id, near.m, count(*) OVER () AS total
-        FROM near
-        JOIN org.branches b ON b.location_id = near.id AND b.is_active
-        JOIN market.listings l ON l.branch_id = b.id
+        FROM market.listings l
+        JOIN org.branches b ON b.id = l.branch_id AND b.is_active
         JOIN market.business_listings bl ON bl.listing_id = l.id
+        JOIN near ON near.id = COALESCE(bl.location_id, b.location_id)
         JOIN org.organizations o ON o.id = l.organization_id
         WHERE ${where}
         ORDER BY near.m, l.id
@@ -649,14 +674,15 @@ export class ListingsService {
     if (!row) throw notFound('This listing is not available.');
     const { organization, ...rest } = row;
     const listing = shapeListing(rest);
-    let place: Point | null = null;
-    if (listing.branch) {
-      const rows = await this.prisma.$queryRaw<Point[]>`
-        SELECT ST_Y(l.point::geometry) AS lat, ST_X(l.point::geometry) AS lng
-        FROM org.branches b JOIN geo.locations l ON l.id = b.location_id
-        WHERE b.id = ${listing.branch.id}::uuid`;
-      place = rows[0] ?? null;
-    }
+    // The listing's own pin when it has one, else its branch.
+    const rows = await this.prisma.$queryRaw<Point[]>`
+      SELECT ST_Y(loc.point::geometry) AS lat, ST_X(loc.point::geometry) AS lng
+      FROM market.business_listings bl
+      JOIN market.listings l ON l.id = bl.listing_id
+      LEFT JOIN org.branches b ON b.id = l.branch_id
+      JOIN geo.locations loc ON loc.id = COALESCE(bl.location_id, b.location_id)
+      WHERE bl.listing_id = ${listing.id}::uuid`;
+    const place: Point | null = rows[0] ?? null;
     const { moderationReason: _reason, ...visible } = listing;
     return { ...visible, organization, place };
   }

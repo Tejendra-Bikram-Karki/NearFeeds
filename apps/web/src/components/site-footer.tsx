@@ -24,10 +24,12 @@ const COLUMNS: { title: string; links: [string, string][] }[] = [
   {
     title: 'Popular searches',
     links: [
-      ['/jobs?near=Kathmandu', 'Jobs in Kathmandu'],
-      ['/jobs?near=Pokhara', 'Jobs in Pokhara'],
-      ['/jobs?near=Lalitpur', 'Jobs in Lalitpur'],
-      ['/jobs?category=accounting-finance', 'Accounting jobs'],
+      ['/jobs/in/kathmandu', 'Jobs in Kathmandu'],
+      ['/jobs/in/lalitpur', 'Jobs in Lalitpur'],
+      ['/jobs/in/kaski', 'Jobs in Pokhara (Kaski)'],
+      ['/jobs/in/chitwan', 'Jobs in Chitwan'],
+      ['/jobs/category/it-software', 'IT and software jobs'],
+      ['/jobs/category/accounting-finance', 'Accounting jobs'],
     ],
   },
 ];

@@ -6,6 +6,7 @@ import { Suspense } from 'react';
 import { JobCardView } from '../../components/job-card';
 import { SiteFooter } from '../../components/site-footer';
 import { SiteHeader } from '../../components/site-header';
+import { placeSlug } from '../../lib/browse';
 import type { JobCard } from '../../lib/types';
 import { apiBase, jsonLdString, siteUrl } from '@/lib/seo';
 import { AudienceTabs } from './home/audience-tabs';
@@ -261,7 +262,7 @@ export default async function HomePage() {
               {categories.map((c) => (
                 <li key={c.id}>
                   <Link
-                    href={`/jobs?category=${c.slug}` as Route}
+                    href={`/jobs/category/${c.slug}` as Route}
                     className="group flex h-full items-center gap-3 rounded-2xl border border-border bg-surface p-4 transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-lg hover:shadow-primary/5"
                   >
                     <span
@@ -344,7 +345,7 @@ export default async function HomePage() {
               {stats.areas.map((a) => (
                 <li key={a.district}>
                   <Link
-                    href={`/jobs?near=${encodeURIComponent(a.district)}` as Route}
+                    href={`/jobs/in/${placeSlug(a.district)}` as Route}
                     className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-4 py-2 text-sm transition hover:border-primary/40 hover:text-primary"
                   >
                     <span aria-hidden>📍</span>

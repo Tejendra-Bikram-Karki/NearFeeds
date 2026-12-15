@@ -598,3 +598,19 @@ export interface PersonProfile {
   organizations: { title: string | null; name: string; slug: string; verification: string }[];
   postCount: number;
 }
+
+/** A sector of the platform (jobs, shops, restaurants...). */
+export interface Sector {
+  slug: string;
+  name: string;
+  description: string | null;
+  icon: string | null;
+  isActive: boolean;
+  sortOrder: number;
+  kind: 'job' | 'place' | 'offer' | 'tour';
+}
+
+export interface AdminSector extends Sector {
+  categories: number;
+  liveListings: number;
+}

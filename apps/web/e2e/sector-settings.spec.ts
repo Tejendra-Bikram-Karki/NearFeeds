@@ -82,6 +82,14 @@ test('a Super Admin builds a new sector with its own fields, and a business list
       .fill('A quiet wooden boat across the lake at sunset, with a local boatman.');
     await biz.getByLabel('Category').selectOption({ label: 'Lake boats' });
     await biz.getByLabel('Life jackets included').check();
+    // The boats leave from the lakeside, not the office: pin the spot on the map.
+    await biz.getByLabel('Somewhere else: pin it on the map').check();
+    const map = biz.getByRole('region', { name: 'Map: tap to pin the spot' });
+    await expect(map.locator('canvas')).toBeVisible();
+    if (test.info().project.name === 'mobile') await map.tap();
+    else await map.click();
+    await expect(biz.getByLabel('Street, building or landmark')).toBeVisible();
+    await biz.getByLabel('Street, building or landmark').fill('Boat stand 3, Lakeside');
     await biz.getByRole('button', { name: 'Save draft' }).click();
     await expect(biz.getByText('Seats is required.')).toBeVisible();
     await biz.getByLabel('Seats').fill('8');
@@ -96,6 +104,11 @@ test('a Super Admin builds a new sector with its own fields, and a business list
     await expect(details).toContainText('8');
     await expect(details).toContainText('Life jackets included');
     await expect(details).toContainText('Yes');
+    await expect(biz.getByRole('link', { name: 'Get directions' })).toHaveAttribute(
+      'href',
+      /^https:\/\/www\.google\.com\/maps\/dir\/\?api=1&destination=-?\d+\.\d+,-?\d+\.\d+$/,
+    );
+    await expect(biz.getByText(/Boat stand 3, Lakeside/).first()).toBeVisible();
   } finally {
     await dropSector(slug);
   }

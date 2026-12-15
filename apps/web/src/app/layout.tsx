@@ -44,8 +44,10 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={inter.variable}>
-      <body className="min-h-dvh font-sans">
+    // Browser extensions such as Grammarly add attributes to <html> and <body> before
+    // React loads; that is not a real mismatch, so it is not reported.
+    <html lang="en" className={inter.variable} suppressHydrationWarning>
+      <body className="min-h-dvh font-sans" suppressHydrationWarning>
         <ConnectionBanner />
         {children}
       </body>

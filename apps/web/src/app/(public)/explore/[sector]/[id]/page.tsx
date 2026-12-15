@@ -28,7 +28,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
   const l = await load(id);
   if (!l) return { title: 'Not found', robots: { index: false } };
-  const loc = l.branch?.location;
+  const loc = l.spot ?? l.branch?.location;
   const where = loc?.municipality || loc?.district ? ` in ${areaName(loc)}` : '';
   const title = `${l.title}${where}`;
   const description = summary(l.description);
@@ -51,6 +51,8 @@ export default async function ListingPage({ params }: Props) {
   if (!l) notFound();
   if (l.sector.slug !== sector) permanentRedirect(`/explore/${l.sector.slug}/${l.id}`);
   const price = formatPrice(l.priceMin, l.priceMax, l.priceUnit, l.currency);
+  // The listing's own pin when it has one, else its branch.
+  const here = l.spot ?? l.branch?.location ?? null;
   const [cover, ...more] = l.imageIds;
   const imported = l.source === 'osm';
 
@@ -139,8 +141,8 @@ export default async function ListingPage({ params }: Props) {
               ) : null}
             </div>
             <h1 className="text-3xl font-bold tracking-tight">{l.title}</h1>
-            {l.branch?.location.municipality || l.branch?.location.district ? (
-              <p className="text-muted-foreground">{areaName(l.branch.location)}</p>
+            {here?.municipality || here?.district ? (
+              <p className="text-muted-foreground">{areaName(here)}</p>
             ) : null}
           </header>
 
@@ -241,7 +243,8 @@ export default async function ListingPage({ params }: Props) {
               ) : null}
               {l.place ? (
                 <a
-                  href={`https://www.openstreetmap.org/?mlat=${l.place.lat}&mlon=${l.place.lng}#map=17/${l.place.lat}/${l.place.lng}`}
+                  // Opens turn-by-turn directions in the phone's maps app, or Google Maps on the web.
+                  href={`https://www.google.com/maps/dir/?api=1&destination=${l.place.lat},${l.place.lng}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className={buttonVariants({ variant: 'outline' })}

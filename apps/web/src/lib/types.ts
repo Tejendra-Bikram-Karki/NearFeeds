@@ -731,6 +731,8 @@ export interface BusinessListing {
   sector: { slug: string; name: string; icon: string | null };
   category: { id: string; slug: string; name: string } | null;
   branch: { id: string; name: string; location: LocationSummary } | null;
+  /** The listing's own map pin, when it is not at the branch address. */
+  spot: LocationSummary | null;
   kind: BusinessKind;
   priceMin: number | null;
   priceMax: number | null;

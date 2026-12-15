@@ -66,12 +66,14 @@ export function JobMap({
   radiusKm,
   onPick,
   className = 'h-96',
+  label = 'Map of jobs',
 }: {
   pins: MapPin[];
   origin?: { lat: number; lng: number } | null;
   radiusKm?: number;
   onPick?: (point: { lat: number; lng: number }) => void;
   className?: string;
+  label?: string;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<MapLibreMap | null>(null);
@@ -195,7 +197,7 @@ export function JobMap({
     <div
       ref={container}
       role="region"
-      aria-label="Map of jobs"
+      aria-label={label}
       className={`overflow-hidden rounded-lg border border-border ${className}`}
     />
   );

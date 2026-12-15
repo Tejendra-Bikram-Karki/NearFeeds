@@ -516,6 +516,7 @@ model Location {
 
   branches          Branch[]
   candidateProfiles CandidateProfile[]
+  businessListings  BusinessListing[]
 
   @@index([point], type: Gist, map: "locations_point_gist")
   @@index([displayPoint], type: Gist, map: "locations_display_point_gist")
@@ -1026,13 +1027,16 @@ model BusinessListing {
   features        String[]     @default([])
   /// Values for the sector's admin-defined extra fields (sectors.config.fields), by key.
   customFields    Json         @default("{}") @map("custom_fields")
+  /// The exact spot (a map pin) when it differs from the branch, for directions and nearby search.
+  locationId      String?      @unique @map("location_id") @db.Uuid
   /// Photos (talent.documents of kind listing_image), first is the cover.
   imageIds        String[]     @default([]) @map("image_ids") @db.Uuid
   /// "vendor" for listings a business posted; importers set their own source.
   source          String       @default("vendor") @db.VarChar(20)
   externalId      String?      @map("external_id") @db.VarChar(200)
 
-  listing Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  listing  Listing   @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  location Location? @relation(fields: [locationId], references: [id], onDelete: SetNull)
 
   @@unique([source, externalId])
   @@index([imageIds], type: Gin)

@@ -9,6 +9,8 @@ export const NOTIFICATION_TYPES = {
   INTERVIEW_CANCELLED: 'interview.cancelled',
   INTERVIEW_FEEDBACK: 'interview.feedback',
   POST_COMMENT: 'post.comment',
+  POST_MENTION: 'post.mention',
+  POST_REPOST: 'post.repost',
   POST_REMOVED: 'post.removed',
 } as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[keyof typeof NOTIFICATION_TYPES];

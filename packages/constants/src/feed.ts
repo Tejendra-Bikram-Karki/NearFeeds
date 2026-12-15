@@ -35,6 +35,29 @@ export const REACTION_EMOJI: Record<ReactionType, string> = {
 };
 
 export const POST_BODY_MAX = 3000;
+/** Photos on one post. */
+export const POST_IMAGES_MAX = 4;
+/** People notified from one post or comment; extra mentions still link. */
+export const MENTIONS_MAX = 10;
+/** People shown while typing @name or a name in "New message". */
+export const PEOPLE_SUGGEST_LIMIT = 8;
+
+/**
+ * Mentions are stored in the text as `@[Display name](user-id)` and shown as a
+ * link to the person's profile.
+ */
+export const MENTION_PATTERN =
+  /@\[([^\]\n]{1,150})\]\(([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\)/g;
+
+/** The people mentioned in a text, without duplicates, in order. */
+export function mentionedUserIds(text: string): string[] {
+  const ids = new Set<string>();
+  for (const m of text.matchAll(MENTION_PATTERN)) ids.add(m[2]!);
+  return [...ids];
+}
+
+/** Text with mentions shown as plain names (for notifications and emails). */
+export const plainMentions = (text: string) => text.replace(MENTION_PATTERN, '$1');
 export const COMMENT_BODY_MAX = 1000;
 export const POST_REPORT_REASON_MAX = 500;
 export const FEED_PAGE_SIZE = 20;

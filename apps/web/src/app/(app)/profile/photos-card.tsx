@@ -8,6 +8,7 @@ import { useRef, useState } from 'react';
 import { Avatar, mediaUrl, PROFILE_CHANGED } from '@/components/avatar';
 import { api, type CurrentUser } from '@/lib/api-client';
 import type { PersonProfile } from '@/lib/types';
+import { shrinkImage } from '@/lib/image';
 import { uploadDocument } from '@/lib/upload';
 import { useApi } from '@/lib/use-api';
 
@@ -18,41 +19,6 @@ const SIZE: Record<Kind, { w: number; h: number }> = {
   avatar: { w: 512, h: 512 },
   cover: { w: 1600, h: 400 },
 };
-
-/**
- * Crops the picture to the right shape from its centre and scales it down in
- * the browser, so uploads stay small on mobile data.
- */
-async function prepare(file: File, kind: Kind): Promise<File> {
-  const bitmap = await createImageBitmap(file).catch(() => null);
-  if (!bitmap) return file;
-  const { w, h } = SIZE[kind];
-  const scale = Math.max(w / bitmap.width, h / bitmap.height);
-  const sw = w / scale;
-  const sh = h / scale;
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.min(w, Math.round(bitmap.width * (w / sw)));
-  canvas.height = Math.round(canvas.width * (h / w));
-  canvas
-    .getContext('2d')
-    ?.drawImage(
-      bitmap,
-      (bitmap.width - sw) / 2,
-      (bitmap.height - sh) / 2,
-      sw,
-      sh,
-      0,
-      0,
-      canvas.width,
-      canvas.height,
-    );
-  bitmap.close();
-  const blob = await new Promise<Blob | null>((resolve) =>
-    canvas.toBlob(resolve, 'image/jpeg', 0.86),
-  );
-  if (!blob) return file;
-  return new File([blob], `${kind}.jpg`, { type: 'image/jpeg' });
-}
 
 /** Profile photo and cover image, edited in place on a preview of the profile header. */
 export function PhotosCard() {
@@ -84,7 +50,7 @@ export function PhotosCard() {
     }
     setBusy(kind);
     try {
-      const ready = await prepare(file, kind);
+      const ready = await shrinkImage(file, { ...SIZE[kind], mode: 'crop' }, kind);
       if (ready.size > rules.maxBytes) {
         throw new Error(`The image is larger than ${rules.maxBytes / 1024 / 1024} MB.`);
       }

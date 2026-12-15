@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { PrismaClient } from '@nearfeeds/database';
+import { PEOPLE_SUGGEST_LIMIT } from '@nearfeeds/constants';
+import { Prisma, type PrismaClient } from '@nearfeeds/database';
 import { badRequest, notFound } from '../common/errors';
 import { PRISMA } from '../infrastructure/database.module';
 import { StorageService } from '../infrastructure/storage.service';
@@ -46,7 +47,15 @@ export class PeopleService {
   /** Where the browser can load a profile image from. */
   async imageUrl(documentId: string) {
     const doc = await this.prisma.document.findFirst({
-      where: { id: documentId, kind: { in: ['avatar', 'cover'] }, status: 'ready' },
+      where: {
+        id: documentId,
+        status: 'ready',
+        OR: [
+          { kind: { in: ['avatar', 'cover'] } },
+          // Post photos only while the post is up.
+          { kind: 'post_image', postImage: { post: { status: 'published' } } },
+        ],
+      },
       select: { storageKey: true },
     });
     if (!doc) throw notFound('Image not found.');
@@ -148,5 +157,69 @@ export class PeopleService {
       organizations: user.memberships.map((m) => ({ title: m.title, ...m.organization })),
       postCount: user._count.posts,
     };
+  }
+
+  /**
+   * People to @mention or message, as I type their name. People I already talk
+   * to come first. With no text: the people I talked to most recently.
+   */
+  async suggest(viewerId: string, q: string) {
+    const term = q.replace(/[\\%_]/g, (c) => `\\${c}`);
+    const hits = await this.prisma.$queryRaw<{ id: string }[]>`
+      SELECT u.id::text AS id
+      FROM identity.users u
+      LEFT JOIN LATERAL (
+        SELECT max(c.last_message_at) AS at
+        FROM social.conversation_members mine
+        JOIN social.conversation_members theirs
+          ON theirs.conversation_id = mine.conversation_id AND theirs.user_id = u.id
+        JOIN social.conversations c ON c.id = mine.conversation_id
+        WHERE mine.user_id = ${viewerId}::uuid
+      ) talked ON true
+      WHERE u.status = 'active'
+        AND u.id <> ${viewerId}::uuid
+        AND NOT EXISTS (
+          SELECT 1 FROM social.user_blocks b
+          WHERE (b.blocker_user_id = ${viewerId}::uuid AND b.blocked_user_id = u.id)
+             OR (b.blocker_user_id = u.id AND b.blocked_user_id = ${viewerId}::uuid)
+        )
+        ${
+          term
+            ? Prisma.sql`AND u.full_name ILIKE ${`%${term}%`}`
+            : Prisma.sql`AND talked.at IS NOT NULL`
+        }
+      ORDER BY
+        ${
+          term
+            ? Prisma.sql`(u.full_name ILIKE ${`${term}%`} OR u.full_name ILIKE ${`% ${term}%`}) DESC,`
+            : Prisma.empty
+        }
+        talked.at DESC NULLS LAST,
+        u.full_name
+      LIMIT ${PEOPLE_SUGGEST_LIMIT}`;
+    if (!hits.length) return [];
+    const rows = await this.prisma.user.findMany({
+      where: { id: { in: hits.map((h) => h.id) } },
+      select: {
+        id: true,
+        fullName: true,
+        avatarDocumentId: true,
+        candidateProfile: { select: { headline: true } },
+      },
+    });
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    return hits.flatMap((h) => {
+      const r = byId.get(h.id);
+      return r
+        ? [
+            {
+              id: r.id,
+              name: r.fullName,
+              headline: r.candidateProfile?.headline ?? null,
+              avatarId: r.avatarDocumentId,
+            },
+          ]
+        : [];
+    });
   }
 }

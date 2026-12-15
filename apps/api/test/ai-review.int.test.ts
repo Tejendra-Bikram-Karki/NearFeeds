@@ -139,7 +139,16 @@ describe('AI applicant evaluation', () => {
     const before = await owner.client
       .get(`/orgs/${orgId}/applications/${appId}`)
       .then(expectStatus(200));
-    expect(before.body.data).toMatchObject({ aiReview: null, aiAvailable: true });
+    expect(before.body.data).toMatchObject({ aiReview: null, aiAvailable: true, aiEnabled: false });
+
+    // Off until the employer opts in; nothing is sent to Gemini.
+    const off = await owner.client.post(`/orgs/${orgId}/applications/${appId}/ai-review`, {});
+    expect(off.status).toBe(403);
+    expect(gemini.requests).toHaveLength(0);
+    const enabled = await owner.client
+      .patch(`/orgs/${orgId}`, { aiReviewEnabled: true })
+      .then(expectStatus(200));
+    expect(enabled.body.data.aiReviewEnabled).toBe(true);
 
     const res = await owner.client
       .post(`/orgs/${orgId}/applications/${appId}/ai-review`, {})
@@ -177,6 +186,18 @@ describe('AI applicant evaluation', () => {
       .get(`/orgs/${orgId}/applications?jobId=${jobId}`)
       .then(expectStatus(200));
     expect(list.body.data[0].aiScore).toBe(82);
+
+    // Turning it off hides stored reviews and blocks new ones.
+    await owner.client.patch(`/orgs/${orgId}`, { aiReviewEnabled: false }).then(expectStatus(200));
+    const hidden = await owner.client
+      .get(`/orgs/${orgId}/applications/${appId}`)
+      .then(expectStatus(200));
+    expect(hidden.body.data).toMatchObject({ aiReview: null, aiEnabled: false });
+    const hiddenList = await owner.client
+      .get(`/orgs/${orgId}/applications?jobId=${jobId}`)
+      .then(expectStatus(200));
+    expect(hiddenList.body.data[0].aiScore).toBeNull();
+    await owner.client.patch(`/orgs/${orgId}`, { aiReviewEnabled: true }).then(expectStatus(200));
 
     // Quota errors from Google come back as a clear 429.
     gemini.setStatus(429);

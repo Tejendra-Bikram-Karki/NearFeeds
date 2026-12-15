@@ -88,6 +88,8 @@ export const organizationSchema = z.object({
     .optional()
     .transform((v) => v || undefined),
   registrationNumber: optionalText(50),
+  /** Opt-in AI applicant evaluation; off until the employer turns it on. */
+  aiReviewEnabled: z.boolean().optional(),
   foundedYear: z
     .union([z.literal(''), z.coerce.number().int().min(1800).max(currentYear)])
     .optional()

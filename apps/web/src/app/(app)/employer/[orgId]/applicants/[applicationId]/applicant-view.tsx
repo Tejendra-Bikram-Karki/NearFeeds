@@ -142,6 +142,7 @@ export function ApplicantView({ applicationId }: { applicationId: string }) {
             applicationId={app.id}
             review={app.aiReview}
             available={app.aiAvailable}
+            enabled={app.aiEnabled}
             onReviewed={(aiReview) => setApp({ ...app, aiReview })}
           />
 

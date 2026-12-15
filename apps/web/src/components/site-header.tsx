@@ -1,5 +1,5 @@
 import { SESSION_COOKIE } from '@nearfeeds/constants';
-import { buttonVariants } from '@nearfeeds/ui';
+import { buttonVariants, cn } from '@nearfeeds/ui';
 import { cookies } from 'next/headers';
 import Link from 'next/link';
 
@@ -15,6 +15,15 @@ export async function SiteHeader() {
         <nav aria-label="Main" className="flex items-center gap-2">
           <Link href="/jobs" className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
             Find jobs
+          </Link>
+          <Link
+            href="/employer"
+            className={cn(
+              buttonVariants({ variant: 'ghost', size: 'sm' }),
+              'hidden sm:inline-flex',
+            )}
+          >
+            For employers
           </Link>
           {signedIn ? (
             <Link href="/dashboard" className={buttonVariants({ size: 'sm' })}>

@@ -1,0 +1,74 @@
+import { APP_NAME } from '@nearfeeds/constants';
+import type { Route } from 'next';
+import Link from 'next/link';
+import type { ReactNode } from 'react';
+
+const COLUMNS: { title: string; links: [string, string][] }[] = [
+  {
+    title: 'Job seekers',
+    links: [
+      ['/jobs', 'Find jobs near you'],
+      ['/register', 'Create a profile'],
+      ['/feed', 'Community feed'],
+      ['/applications', 'My jobs'],
+    ],
+  },
+  {
+    title: 'Employers',
+    links: [
+      ['/employer', 'Post a job'],
+      ['/employer', 'Find candidates'],
+      ['/#how', 'How hiring works'],
+    ],
+  },
+  {
+    title: 'Popular searches',
+    links: [
+      ['/jobs?near=Kathmandu', 'Jobs in Kathmandu'],
+      ['/jobs?near=Pokhara', 'Jobs in Pokhara'],
+      ['/jobs?near=Lalitpur', 'Jobs in Lalitpur'],
+      ['/jobs?category=accounting-finance', 'Accounting jobs'],
+    ],
+  },
+];
+
+/** The footer for public pages, with crawlable links to the main searches. */
+export function SiteFooter({ status }: { status?: ReactNode }) {
+  return (
+    <footer className="border-t border-border bg-surface">
+      <div className="mx-auto grid max-w-6xl gap-8 px-4 py-12 sm:px-6 md:grid-cols-[1.3fr_repeat(3,1fr)]">
+        <div>
+          <Link href="/" className="text-lg font-semibold tracking-tight">
+            Near<span className="text-primary">Feeds</span>
+          </Link>
+          <p className="mt-2 max-w-xs text-sm leading-6 text-muted-foreground">
+            Opportunities around you. Jobs ranked by fit and distance, and a pipeline your whole
+            team can run.
+          </p>
+        </div>
+        {COLUMNS.map((c) => (
+          <nav key={c.title} aria-label={c.title}>
+            <h2 className="text-sm font-semibold">{c.title}</h2>
+            <ul className="mt-3 space-y-2 text-sm text-muted-foreground">
+              {c.links.map(([href, label]) => (
+                <li key={label}>
+                  <Link href={href as Route} className="hover:text-foreground">
+                    {label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        ))}
+      </div>
+      <div className="border-t border-border">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-5 text-xs text-muted-foreground sm:px-6">
+          <span>
+            © {new Date().getFullYear()} {APP_NAME}. Made in Nepal for the world.
+          </span>
+          {status}
+        </div>
+      </div>
+    </footer>
+  );
+}

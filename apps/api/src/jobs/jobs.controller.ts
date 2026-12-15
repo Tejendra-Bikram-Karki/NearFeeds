@@ -40,6 +40,7 @@ import { Auth, Public } from '../identity/decorators';
 import { PRISMA } from '../infrastructure/database.module';
 import { type OrgRequest, RequireOrgPermissions } from '../organizations/org-permissions.guard';
 import { DiscoveryService } from './discovery.service';
+import { HomeStatsService } from './home-stats.service';
 import { JobsService } from './jobs.service';
 
 const uuid = new ParseUUIDPipe();
@@ -57,6 +58,7 @@ export class JobsController {
   constructor(
     private readonly jobs: JobsService,
     private readonly discovery: DiscoveryService,
+    private readonly homeStats: HomeStatsService,
     @Inject(PRISMA) private readonly prisma: PrismaClient,
   ) {}
 
@@ -168,6 +170,13 @@ export class JobsController {
     @Req() req: AuthedRequest,
   ) {
     return { data: await this.discovery.mapJobs(query, requestMeta(req)) };
+  }
+
+  /** Numbers, categories, areas and fresh jobs for the landing page. */
+  @Public()
+  @Get('stats/home')
+  async home() {
+    return { data: await this.homeStats.get() };
   }
 
   /** Live jobs and companies for the web sitemap. */

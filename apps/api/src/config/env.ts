@@ -99,12 +99,23 @@ export type ApiEnv = z.infer<typeof apiEnvSchema>;
  * with a clear list of problems rather than failing later on first use.
  */
 export function parseApiEnv(source: NodeJS.ProcessEnv = process.env): ApiEnv {
-  const result = apiEnvSchema.safeParse(source);
+  // A setting left blank in .env (`GEOCODER_URL=`) means "not set", so optional
+  // settings stay off and defaulted ones use their default instead of failing.
+  const set = Object.fromEntries(
+    Object.entries(source).filter(([, value]) => value !== undefined && value.trim() !== ''),
+  );
+  const result = apiEnvSchema.safeParse(set);
   if (!result.success) {
     const problems = result.error.issues
-      .map((issue) => `  - ${issue.path.join('.')}: ${issue.message}`)
+      .map((issue) => {
+        const key = issue.path.join('.');
+        const missing = issue.code === 'invalid_type' && set[key] === undefined;
+        return `  - ${key}: ${missing ? 'is missing' : issue.message}`;
+      })
       .join('\n');
-    throw new Error(`Invalid API environment:\n${problems}`);
+    throw new Error(
+      `Invalid API environment:\n${problems}\nFix these in the .env file at the repository root (see .env.example), then start the API again.`,
+    );
   }
   return result.data;
 }

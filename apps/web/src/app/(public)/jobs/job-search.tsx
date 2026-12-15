@@ -8,7 +8,13 @@ import { JobCardView } from '../../../components/job-card';
 import { JobMap, type MapPin } from '../../../components/map/job-map';
 import { type Origin, PlacePicker } from '../../../components/place-picker';
 import { api, type CurrentUser } from '../../../lib/api-client';
-import type { CandidateProfile, Category, JobCard, JobDiscoveryMeta } from '../../../lib/types';
+import type {
+  CandidateProfile,
+  Category,
+  JobCard,
+  JobDiscoveryMeta,
+  Place,
+} from '../../../lib/types';
 
 const KATHMANDU: Origin = { kind: 'point', lat: 27.7172, lng: 85.324, label: 'Kathmandu' };
 
@@ -21,7 +27,31 @@ interface Filters {
   sort: 'best' | 'nearest' | 'newest';
 }
 
-export function JobSearch({ initialQuery = '' }: { initialQuery?: string }) {
+/** A starting place from the URL: coordinates, or a town name to look up. */
+export type InitialPlace = { lat: number; lng: number; label: string } | { name: string } | null;
+
+async function resolvePlace(place: InitialPlace): Promise<Origin | null> {
+  if (!place) return null;
+  if ('lat' in place) return { kind: 'point', ...place };
+  const res = await api<{ data: Place[] }>(
+    `/locations/search?q=${encodeURIComponent(place.name)}`,
+  ).catch(() => null);
+  const hit = res?.data[0];
+  return hit
+    ? { kind: 'point', lat: hit.lat, lng: hit.lng, label: `${hit.name}, ${hit.district}` }
+    : null;
+}
+
+export function JobSearch({
+  initialQuery = '',
+  initialCategory = '',
+  initialPlace = null,
+}: {
+  initialQuery?: string;
+  /** A category slug. */
+  initialCategory?: string;
+  initialPlace?: InitialPlace;
+}) {
   const [me, setMe] = useState<{ signedIn: boolean; hasLocation: boolean } | null>(null);
   const [origin, setOrigin] = useState<Origin | null>(null);
   const [radiusKm, setRadiusKm] = useState(5);
@@ -80,27 +110,47 @@ export function JobSearch({ initialQuery = '' }: { initialQuery?: string }) {
 
   // Who is searching: signed-in seekers with a location start from it.
   useEffect(() => {
-    api<{ data: Category[] }>('/taxonomy/job-categories').then(
-      (r) => setCategories(r.data),
-      () => undefined,
+    // The first search uses what the URL asked for: keyword, category and place.
+    const cats = api<{ data: Category[] }>('/taxonomy/job-categories').then(
+      (r) => {
+        setCategories(r.data);
+        return r.data;
+      },
+      () => [] as Category[],
     );
+    const firstFilters = cats.then((list): Filters => {
+      const categoryId = list.find((c) => c.slug === initialCategory)?.id ?? '';
+      const f = { ...DEFAULT_FILTERS, q: initialQuery, categoryId };
+      if (categoryId) setFilters((cur) => ({ ...cur, categoryId }));
+      return f;
+    });
+    // If the visitor searched before the first search was ready, theirs wins.
+    const first = (params: Params) => {
+      if (latest.current === 0) void run(params);
+    };
+    const asked = resolvePlace(initialPlace);
     api<{ data: CurrentUser }>('/me')
       .then(async () => {
         const profile = await api<{ data: CandidateProfile }>('/candidates/me').catch(() => null);
         const hasLocation = Boolean(profile?.data.location);
         setMe({ signedIn: true, hasLocation });
         const r = profile?.data.preferredRadiusKm ?? 5;
-        const o: Origin = hasLocation
-          ? { kind: 'profile', label: 'My profile location' }
-          : KATHMANDU;
+        const o: Origin =
+          (await asked) ??
+          (hasLocation ? { kind: 'profile', label: 'My profile location' } : KATHMANDU);
+        const f = await firstFilters;
+        if (latest.current > 0) return;
         setRadiusKm(r);
         setOrigin(o);
-        void run({ origin: o, radiusKm: r, filters: DEFAULT_FILTERS });
+        first({ origin: o, radiusKm: r, filters: f });
       })
-      .catch(() => {
+      .catch(async () => {
         setMe({ signedIn: false, hasLocation: false });
-        setOrigin(KATHMANDU);
-        void run({ origin: KATHMANDU, radiusKm: 5, filters: DEFAULT_FILTERS });
+        const o = (await asked) ?? KATHMANDU;
+        const f = await firstFilters;
+        if (latest.current > 0) return;
+        setOrigin(o);
+        first({ origin: o, radiusKm: 5, filters: f });
       });
     // Runs once on load.
     // eslint-disable-next-line react-hooks/exhaustive-deps

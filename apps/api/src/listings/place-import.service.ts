@@ -1,0 +1,344 @@
+import { HttpStatus, Inject, Injectable } from '@nestjs/common';
+import { AUDIT_ACTIONS, ERROR_CODES } from '@nearfeeds/constants';
+import type { PrismaClient } from '@nearfeeds/database';
+import type { placeImportSchema } from '@nearfeeds/validation';
+import type { z } from 'zod';
+import { AuditService } from '../audit/audit.service';
+import { badRequest } from '../common/errors';
+import { ProblemException } from '../common/problem-details';
+import type { RequestMeta } from '../common/request-context';
+import { API_CONFIG } from '../config/config.module';
+import type { ApiEnv } from '../config/env';
+import { PRISMA } from '../infrastructure/database.module';
+
+type ImportInput = z.output<typeof placeImportSchema>;
+
+export interface OsmElement {
+  type: 'node' | 'way' | 'relation';
+  id: number;
+  lat?: number;
+  lon?: number;
+  center?: { lat: number; lon: number };
+  tags?: Record<string, string>;
+}
+
+/** The organization that holds places imported from open data until a business claims them. */
+export const DIRECTORY_ORG_SLUG = 'nearfeeds-directory';
+const LIFETIME_DAYS = 365;
+
+/** Overpass filters per sector. Only named places are imported. */
+const FILTERS: Record<string, string[]> = {
+  restaurants: ['["amenity"~"^(restaurant|cafe|fast_food|bar|pub|food_court|ice_cream)$"]["name"]'],
+  stays: ['["tourism"~"^(hotel|guest_house|hostel|motel|resort|chalet|apartment)$"]["name"]'],
+  shops: ['["shop"]["name"]'],
+};
+
+const KIND_LABEL: Record<string, string> = {
+  restaurant: 'Restaurant',
+  cafe: 'Cafe',
+  fast_food: 'Fast food',
+  bar: 'Bar',
+  pub: 'Pub',
+  food_court: 'Food court',
+  ice_cream: 'Ice cream shop',
+  hotel: 'Hotel',
+  guest_house: 'Guest house',
+  hostel: 'Hostel',
+  motel: 'Motel',
+  resort: 'Resort',
+  chalet: 'Chalet',
+  apartment: 'Holiday apartment',
+};
+
+/** Which seeded category an OpenStreetMap place falls into. */
+export function categorySlug(sector: string, tags: Record<string, string>): string {
+  if (sector === 'restaurants') {
+    const amenity = tags['amenity'];
+    const cuisine = (tags['cuisine'] ?? '').toLowerCase();
+    if (amenity === 'cafe' || amenity === 'ice_cream' || /bakery|coffee/.test(cuisine)) {
+      return 'cafe';
+    }
+    if (amenity === 'bar' || amenity === 'pub') return 'bars';
+    if (amenity === 'fast_food' || /burger|pizza|chicken|sandwich/.test(cuisine)) {
+      return 'fast-food';
+    }
+    if (/nepal|newar|thakali|momo|tibetan/.test(cuisine)) return 'nepali';
+    if (/indian/.test(cuisine)) return 'indian';
+    if (/chinese|asian|korean|japanese|thai|sushi/.test(cuisine)) return 'chinese-asian';
+    if (/italian|continental|french|international|american|mexican/.test(cuisine)) {
+      return 'continental';
+    }
+    return 'other';
+  }
+  if (sector === 'stays') {
+    const t = tags['tourism'];
+    if (t === 'guest_house') return 'guest-houses';
+    if (t === 'hostel') return 'hostels';
+    if (t === 'resort' || t === 'chalet') return 'resorts';
+    return 'hotels';
+  }
+  const shop = tags['shop'] ?? '';
+  if (/supermarket|convenience|grocery|greengrocer|butcher|bakery|dairy/.test(shop)) {
+    return 'grocery';
+  }
+  if (/electronics|mobile_phone|computer|appliance/.test(shop)) return 'electronics';
+  if (/clothes|shoes|fashion|boutique|tailor|jewelry|bag/.test(shop)) return 'fashion';
+  if (/chemist|pharmacy|medical|optician/.test(shop)) return 'pharmacy';
+  if (/hardware|doityourself|paint|trade/.test(shop)) return 'hardware';
+  if (/books|stationery/.test(shop)) return 'books-stationery';
+  if (/furniture|interior|houseware|bed/.test(shop)) return 'furniture';
+  return 'other';
+}
+
+const clip = (s: string | undefined, max: number) => (s ? s.trim().slice(0, max) || null : null);
+
+function phone(raw: string | undefined): string | null {
+  const first = raw?.split(/[;,/]/)[0]?.replace(/[^\d+]/g, '');
+  return first && first.length >= 6 && first.length <= 16 ? first : null;
+}
+
+function website(raw: string | undefined): string | null {
+  if (!raw) return null;
+  const url = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+  try {
+    return url.length <= 300 && new URL(url).hostname.includes('.') ? url : null;
+  } catch {
+    return null;
+  }
+}
+
+function features(tags: Record<string, string>): string[] {
+  const out: string[] = [];
+  if (tags['internet_access'] === 'wlan' || tags['internet_access'] === 'yes') out.push('Wi-Fi');
+  if (tags['outdoor_seating'] === 'yes') out.push('Outdoor seating');
+  if (tags['takeaway'] === 'yes') out.push('Takeaway');
+  if (tags['delivery'] === 'yes') out.push('Delivery');
+  if (tags['wheelchair'] === 'yes') out.push('Wheelchair access');
+  if (tags['diet:vegetarian'] === 'yes' || tags['diet:vegetarian'] === 'only') {
+    out.push('Vegetarian options');
+  }
+  if (tags['stars'] && /^\d$/.test(tags['stars'])) out.push(`${tags['stars']} stars`);
+  if (tags['payment:cards'] === 'yes' || tags['payment:credit_cards'] === 'yes') {
+    out.push('Cards accepted');
+  }
+  return out;
+}
+
+/** What an imported place looks like as a listing. */
+export function placeFromOsm(sector: string, el: OsmElement) {
+  const tags = el.tags ?? {};
+  const lat = el.lat ?? el.center?.lat;
+  const lng = el.lon ?? el.center?.lon;
+  const name = clip(tags['name:en'] ?? tags['name'], 150);
+  if (!name || lat === undefined || lng === undefined) return null;
+  const kindTag = tags['amenity'] ?? tags['tourism'];
+  const label = KIND_LABEL[kindTag ?? ''] ?? (tags['shop'] ? 'Shop' : 'Place');
+  const city = clip(tags['addr:city'] ?? tags['addr:suburb'] ?? tags['addr:place'], 100);
+  const street = clip(
+    [tags['addr:housenumber'], tags['addr:street']].filter(Boolean).join(' '),
+    200,
+  );
+  const cuisine = tags['cuisine']
+    ?.split(';')
+    .map((c) => c.trim().replace(/_/g, ' '))
+    .filter(Boolean)
+    .join(', ');
+  const description = [
+    `${label}${city ? ` in ${city}` : ''}.`,
+    cuisine ? `Food: ${cuisine}.` : '',
+    tags['description'] ? clip(tags['description'], 2000) : '',
+    'Details come from OpenStreetMap contributors and may be out of date. If this is your business, contact NearFeeds to manage this listing.',
+  ]
+    .filter(Boolean)
+    .join(' ');
+  return {
+    externalId: `${el.type}/${el.id}`,
+    name,
+    lat,
+    lng,
+    city,
+    street,
+    description,
+    category: categorySlug(sector, tags),
+    phone: phone(tags['phone'] ?? tags['contact:phone']),
+    website: website(tags['website'] ?? tags['contact:website']),
+    openingHours: clip(tags['opening_hours'], 200),
+    features: features(tags),
+  };
+}
+
+/**
+ * Imports named places around a point from OpenStreetMap (Overpass API) into a
+ * sector. Places are matched on their OSM id, so running it again refreshes
+ * them instead of adding copies. They belong to the NearFeeds Directory
+ * organization and go live at once; the platform admin chose the area.
+ */
+@Injectable()
+export class PlaceImportService {
+  constructor(
+    @Inject(PRISMA) private readonly prisma: PrismaClient,
+    @Inject(API_CONFIG) private readonly config: ApiEnv,
+    private readonly audit: AuditService,
+  ) {}
+
+  private async fetchOsm(sector: string, input: ImportInput): Promise<OsmElement[]> {
+    const around = `(around:${Math.round(input.radiusKm * 1000)},${input.lat},${input.lng})`;
+    const parts = FILTERS[sector]!.map((f) => `nwr${f}${around};`).join('');
+    const query = `[out:json][timeout:25];(${parts});out center tags ${input.limit};`;
+    let res: Response;
+    try {
+      res = await fetch(this.config.OVERPASS_URL, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/x-www-form-urlencoded',
+          'user-agent': 'NearFeeds directory import',
+        },
+        body: new URLSearchParams({ data: query }),
+        signal: AbortSignal.timeout(30_000),
+      });
+    } catch {
+      throw this.unavailable();
+    }
+    if (!res.ok) throw this.unavailable();
+    const body = (await res.json().catch(() => null)) as { elements?: OsmElement[] } | null;
+    return body?.elements ?? [];
+  }
+
+  private unavailable() {
+    return new ProblemException(
+      HttpStatus.BAD_GATEWAY,
+      ERROR_CODES.SERVICE_UNAVAILABLE,
+      'OpenStreetMap did not answer. Try again in a minute, or with a smaller area.',
+    );
+  }
+
+  private async directoryOrg(adminId: string): Promise<string> {
+    const found = await this.prisma.organization.findUnique({
+      where: { slug: DIRECTORY_ORG_SLUG },
+      select: { id: true },
+    });
+    if (found) return found.id;
+    const org = await this.prisma.organization.upsert({
+      where: { slug: DIRECTORY_ORG_SLUG },
+      create: {
+        slug: DIRECTORY_ORG_SLUG,
+        name: 'NearFeeds Directory',
+        description:
+          'Places listed from OpenStreetMap open data until their owners claim them. Data © OpenStreetMap contributors, ODbL.',
+        website: 'https://www.openstreetmap.org/copyright',
+        createdById: adminId,
+      },
+      update: {},
+      select: { id: true },
+    });
+    return org.id;
+  }
+
+  async import(sectorSlug: string, adminId: string, input: ImportInput, meta: RequestMeta) {
+    if (!FILTERS[sectorSlug]) {
+      throw badRequest('Places can be imported into Shops, Restaurants and Stays only.');
+    }
+    const sector = await this.prisma.sector.findUnique({
+      where: { slug: sectorSlug },
+      select: { id: true, categories: { select: { id: true, slug: true } } },
+    });
+    if (!sector) throw badRequest('Unknown sector.');
+    const elements = await this.fetchOsm(sectorSlug, input);
+    const orgId = await this.directoryOrg(adminId);
+    const categories = new Map(sector.categories.map((c) => [c.slug, c.id]));
+    const now = new Date();
+    const expiresAt = new Date(now.getTime() + LIFETIME_DAYS * 86_400_000);
+    let created = 0;
+    let updated = 0;
+    let skipped = 0;
+
+    for (const el of elements.slice(0, input.limit)) {
+      const place = placeFromOsm(sectorSlug, el);
+      if (!place) {
+        skipped += 1;
+        continue;
+      }
+      const details = {
+        phone: place.phone,
+        website: place.website,
+        openingHours: place.openingHours,
+        features: place.features,
+      };
+      const categoryId = categories.get(place.category) ?? categories.get('other') ?? null;
+      const existing = await this.prisma.businessListing.findUnique({
+        where: { source_externalId: { source: 'osm', externalId: place.externalId } },
+        select: { listingId: true, listing: { select: { status: true, sectorId: true } } },
+      });
+      if (existing) {
+        // A place taken down by a moderator or moved to another sector stays as it is.
+        if (
+          existing.listing.sectorId !== sector.id ||
+          !['published', 'paused'].includes(existing.listing.status)
+        ) {
+          skipped += 1;
+          continue;
+        }
+        await this.prisma.listing.update({
+          where: { id: existing.listingId },
+          data: {
+            title: place.name,
+            description: place.description,
+            categoryId,
+            expiresAt,
+            business: { update: details },
+          },
+        });
+        updated += 1;
+        continue;
+      }
+      await this.prisma.$transaction(async (tx) => {
+        const loc = await tx.$queryRaw<{ id: string }[]>`
+          INSERT INTO geo.locations (point, address_line, municipality, source)
+          VALUES (ST_SetSRID(ST_MakePoint(${place.lng}, ${place.lat}), 4326)::geography,
+                  ${place.street}, ${place.city}, 'map_pin'::geo."LocationSource")
+          RETURNING id::text`;
+        const branch = await tx.branch.create({
+          data: { organizationId: orgId, name: place.name, locationId: loc[0]!.id },
+          select: { id: true },
+        });
+        await tx.listing.create({
+          data: {
+            sectorId: sector.id,
+            organizationId: orgId,
+            branchId: branch.id,
+            categoryId,
+            createdById: adminId,
+            title: place.name,
+            description: place.description,
+            status: 'published',
+            lifetimeDays: LIFETIME_DAYS,
+            publishedAt: now,
+            expiresAt,
+            business: {
+              create: {
+                kind: 'place',
+                source: 'osm',
+                externalId: place.externalId,
+                ...details,
+              },
+            },
+          },
+        });
+      });
+      created += 1;
+    }
+
+    await this.audit.record(
+      {
+        action: AUDIT_ACTIONS.PLACES_IMPORTED,
+        actorUserId: adminId,
+        organizationId: orgId,
+        targetType: 'sector',
+        targetId: sectorSlug,
+        metadata: { ...input, found: elements.length, created, updated, skipped },
+      },
+      meta,
+    );
+    return { found: elements.length, created, updated, skipped };
+  }
+}

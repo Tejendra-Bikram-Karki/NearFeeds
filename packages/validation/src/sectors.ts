@@ -109,3 +109,11 @@ export const adminListingQuerySchema = z.object({
   status: z.enum(['pending_approval', 'published', 'rejected']).optional(),
   q: z.string().trim().max(100).optional(),
 });
+
+/** An admin's import of places around a point from OpenStreetMap. */
+export const placeImportSchema = z.object({
+  lat: z.coerce.number().min(-90).max(90),
+  lng: z.coerce.number().min(-180).max(180),
+  radiusKm: z.coerce.number().min(0.5).max(10).default(3),
+  limit: z.coerce.number().int().min(1).max(300).default(100),
+});

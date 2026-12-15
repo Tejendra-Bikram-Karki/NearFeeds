@@ -22,6 +22,7 @@ export function PlacePicker({
   allowProfile: boolean;
 }) {
   const listId = useId();
+  const inputId = useId();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<Place[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -73,11 +74,11 @@ export function PlacePicker({
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap gap-2">
-        <label htmlFor="place-search" className="sr-only">
+        <label htmlFor={inputId} className="sr-only">
           Search for a place
         </label>
         <Input
-          id="place-search"
+          id={inputId}
           list={listId}
           className="min-w-56 flex-1"
           placeholder="Search a town or area, for example Baneshwor"

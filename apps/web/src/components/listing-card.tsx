@@ -64,7 +64,11 @@ export function ListingCardView({ listing }: { listing: ListingCard }) {
           </Link>
         </h3>
         <p className="text-sm">
-          {listing.organization.name}
+          {listing.organization.slug === 'nearfeeds-directory' ? (
+            <span className="text-muted-foreground">From OpenStreetMap</span>
+          ) : (
+            listing.organization.name
+          )}
           {listing.organization.verification === 'verified' ? (
             <span className="ml-1.5 text-xs font-medium text-success">Verified</span>
           ) : null}

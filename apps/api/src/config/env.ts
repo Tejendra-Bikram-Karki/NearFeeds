@@ -60,6 +60,11 @@ export const apiEnvSchema = z
     /** A model id or alias; the "-latest" alias follows Google's current Flash-Lite. */
     GEMINI_MODEL: z.string().min(1).default('gemini-flash-lite-latest'),
     GEMINI_API_BASE: z.url().default('https://generativelanguage.googleapis.com/v1beta'),
+    /**
+     * OpenStreetMap Overpass endpoint for importing places (shops, restaurants,
+     * stays). Data is ODbL: listings credit "OpenStreetMap contributors".
+     */
+    OVERPASS_URL: z.url().default('https://overpass-api.de/api/interpreter'),
     /** Turns off login and code rate limits for end-to-end tests. Refused in production. */
     RATE_LIMITS_ENABLED: booleanString.default(true),
   })

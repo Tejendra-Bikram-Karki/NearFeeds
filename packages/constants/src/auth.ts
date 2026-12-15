@@ -100,6 +100,7 @@ export const AUDIT_ACTIONS = {
   LISTING_UPDATED: 'listing.updated',
   LISTING_STATUS_CHANGED: 'listing.status_changed',
   ADMIN_LISTING_DECIDED: 'admin.listing_decided',
+  PLACES_IMPORTED: 'admin.places_imported',
   ORG_CANDIDATE_VIEWED: 'org.candidate_viewed',
   ORG_CANDIDATE_SEARCHED: 'org.candidate_searched',
   APPLICATION_SUBMITTED: 'application.submitted',

@@ -676,6 +676,9 @@ export interface BusinessListing {
   openingHours: string | null;
   features: string[];
   imageIds: string[];
+  /** "vendor" when a business posted it, "osm" when imported from OpenStreetMap. */
+  source: string;
+  externalId: string | null;
 }
 
 export interface PublicListing extends Omit<BusinessListing, 'moderationReason'> {

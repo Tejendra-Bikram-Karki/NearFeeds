@@ -26,6 +26,7 @@ import {
   jobActionSchema,
   jobDecisionSchema,
   listingListQuerySchema,
+  placeImportSchema,
 } from '@nearfeeds/validation';
 import type { Response } from 'express';
 import type { z } from 'zod';
@@ -37,6 +38,7 @@ import type { AuthContext, AuthedRequest } from '../identity/auth.types';
 import { Auth, Public } from '../identity/decorators';
 import { type OrgRequest, RequireOrgPermissions } from '../organizations/org-permissions.guard';
 import { ListingsService } from './listings.service';
+import { PlaceImportService } from './place-import.service';
 
 const uuid = new ParseUUIDPipe();
 
@@ -53,7 +55,10 @@ function viewerId(req: AuthedRequest): string | null {
 @ApiTags('Listings')
 @Controller()
 export class ListingsController {
-  constructor(private readonly listings: ListingsService) {}
+  constructor(
+    private readonly listings: ListingsService,
+    private readonly importer: PlaceImportService,
+  ) {}
 
   // --- Organization ----------------------------------------------------------
 
@@ -174,5 +179,20 @@ export class ListingsController {
     @Req() req: AuthedRequest,
   ): Promise<void> {
     await this.listings.decide(listingId, auth.user.id, body, requestMeta(req));
+  }
+
+  /** Imports named places around a point from OpenStreetMap (Shops, Restaurants, Stays). */
+  @Post('admin/sectors/:slug/import')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions(P.SETTINGS_MANAGE)
+  async importPlaces(
+    @Auth() auth: AuthContext,
+    @Param('slug') slug: string,
+    @Body(new ZodPipe(placeImportSchema)) body: z.output<typeof placeImportSchema>,
+    @Req() req: AuthedRequest,
+  ) {
+    return {
+      data: await this.importer.import(slug.toLowerCase(), auth.user.id, body, requestMeta(req)),
+    };
   }
 }

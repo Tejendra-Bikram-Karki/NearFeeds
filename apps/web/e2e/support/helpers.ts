@@ -215,3 +215,17 @@ export async function setSectorActive(slug: string, isActive: boolean): Promise<
     await prisma.$disconnect();
   }
 }
+
+/** The signed-in main menu: tabs on wide screens, behind the menu button on phones. */
+export async function mainNav(page: import('@playwright/test').Page) {
+  const button = page.getByRole('button', { name: 'Open menu' });
+  if (await button.isVisible()) await button.click();
+  return page.getByRole('navigation', { name: 'Main' });
+}
+
+/** Logs out from the header, or from the menu on phones. */
+export async function logOut(page: import('@playwright/test').Page) {
+  const button = page.getByRole('button', { name: 'Open menu' });
+  if (await button.isVisible()) await button.click();
+  await page.getByRole('button', { name: 'Log out' }).click();
+}

@@ -57,6 +57,8 @@ test('people switch between Jobs and Explore, and between nearby sectors', async
     await expect(page).toHaveURL(/\/explore$/);
     await expect(page.getByRole('heading', { name: 'Explore near you' })).toBeVisible();
     const spaces = page.getByRole('navigation', { name: 'Spaces' });
+    // Only Jobs and Explore sit in the switcher; everything else is a card under Explore.
+    await expect(spaces.getByRole('link')).toHaveCount(2);
     await expect(spaces.getByRole('link', { name: 'Explore' })).toHaveAttribute(
       'aria-current',
       'page',

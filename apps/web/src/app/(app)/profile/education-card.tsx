@@ -40,6 +40,8 @@ export function EducationCard({
 
   return (
     <Card
+      id="education"
+      className="scroll-mt-32"
       title="Education"
       actions={
         editing ? null : (

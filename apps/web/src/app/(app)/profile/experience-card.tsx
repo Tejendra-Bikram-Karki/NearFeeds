@@ -49,6 +49,8 @@ export function ExperienceCard({
 
   return (
     <Card
+      id="experience"
+      className="scroll-mt-32"
       title="Work experience"
       description={
         profile.totalExperienceMonths

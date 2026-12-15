@@ -71,7 +71,12 @@ export function SkillsCard({
   };
 
   return (
-    <Card title="Skills" description="Add at least 3. Years of experience are optional.">
+    <Card
+      id="skills"
+      className="scroll-mt-32"
+      title="Skills"
+      description="Add at least 3. Years of experience are optional."
+    >
       <div className="space-y-4">
         {message ? <Alert tone={message.tone}>{message.text}</Alert> : null}
         <div className="flex gap-2">

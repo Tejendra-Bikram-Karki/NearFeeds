@@ -42,7 +42,7 @@ export function VisibilityCard({
   };
 
   return (
-    <Card title="Who can find you">
+    <Card id="visibility" className="scroll-mt-32" title="Who can find you">
       <div className="space-y-4">
         {message ? <Alert tone={message.tone}>{message.text}</Alert> : null}
         <fieldset className="space-y-2">

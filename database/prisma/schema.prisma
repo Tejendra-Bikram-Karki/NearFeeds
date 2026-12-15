@@ -29,23 +29,28 @@ enum UserStatus {
 
 /// A person. One account can be a job seeker and an organization member.
 model User {
-  id              String     @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  email           String?    @unique @db.Citext
-  emailVerifiedAt DateTime?  @map("email_verified_at") @db.Timestamptz(3)
-  phone           String?    @unique @db.VarChar(16)
-  phoneVerifiedAt DateTime?  @map("phone_verified_at") @db.Timestamptz(3)
-  fullName        String     @map("full_name") @db.VarChar(150)
-  status          UserStatus @default(pending_verification)
-  disabledAt      DateTime?  @map("disabled_at") @db.Timestamptz(3)
-  disabledReason  String?    @map("disabled_reason") @db.VarChar(500)
-  locale          String     @default("en") @db.VarChar(10)
-  timezone        String     @default("Asia/Kathmandu") @db.VarChar(64)
+  id               String     @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  email            String?    @unique @db.Citext
+  emailVerifiedAt  DateTime?  @map("email_verified_at") @db.Timestamptz(3)
+  phone            String?    @unique @db.VarChar(16)
+  phoneVerifiedAt  DateTime?  @map("phone_verified_at") @db.Timestamptz(3)
+  fullName         String     @map("full_name") @db.VarChar(150)
+  status           UserStatus @default(pending_verification)
+  disabledAt       DateTime?  @map("disabled_at") @db.Timestamptz(3)
+  disabledReason   String?    @map("disabled_reason") @db.VarChar(500)
+  locale           String     @default("en") @db.VarChar(10)
+  timezone         String     @default("Asia/Kathmandu") @db.VarChar(64)
   /// Shows the Employer area in the menu for people who hire but have no organization yet.
-  employerMode    Boolean    @default(false) @map("employer_mode")
-  lastLoginAt     DateTime?  @map("last_login_at") @db.Timestamptz(3)
-  createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt       DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  employerMode     Boolean    @default(false) @map("employer_mode")
+  /// Profile photo and cover image (documents of kind avatar and cover).
+  avatarDocumentId String?    @unique @map("avatar_document_id") @db.Uuid
+  coverDocumentId  String?    @unique @map("cover_document_id") @db.Uuid
+  lastLoginAt      DateTime?  @map("last_login_at") @db.Timestamptz(3)
+  createdAt        DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
+  avatar        Document?          @relation("UserAvatar", fields: [avatarDocumentId], references: [id], onDelete: SetNull)
+  cover         Document?          @relation("UserCover", fields: [coverDocumentId], references: [id], onDelete: SetNull)
   credential    UserCredential?
   sessions      UserSession[]
   verifications UserVerification[]
@@ -715,6 +720,8 @@ model EmployerBlock {
 enum DocumentKind {
   resume
   verification
+  avatar
+  cover
 
   @@schema("talent")
 }
@@ -746,6 +753,8 @@ model Document {
   owner                User                          @relation(fields: [ownerUserId], references: [id], onDelete: Cascade)
   organization         Organization?                 @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   resumeOf             CandidateProfile?             @relation("ProfileResume")
+  avatarOf             User?                         @relation("UserAvatar")
+  coverOf              User?                         @relation("UserCover")
   sentWithApplications Application[]                 @relation("ApplicationResume")
   verificationRequests VerificationRequestDocument[]
 

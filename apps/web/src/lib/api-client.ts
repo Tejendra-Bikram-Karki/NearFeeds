@@ -82,6 +82,7 @@ export interface CurrentUser {
   organizationCount: number;
   /** Show the Employer area (employer mode on, or already in a team). */
   isEmployer: boolean;
+  avatarId: string | null;
 }
 
 async function send(path: string, method: string, body: unknown): Promise<Response> {

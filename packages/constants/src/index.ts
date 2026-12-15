@@ -11,3 +11,5 @@ export * from './sectors';
 export * from './talent';
 export * from './feed';
 export * from './messages';
+export * from './geo';
+export * from './walk';

@@ -49,7 +49,7 @@ export default async function ListingPage({ params }: Props) {
   const l = await load(id);
   if (!l) notFound();
   if (l.sector.slug !== sector) permanentRedirect(`/explore/${l.sector.slug}/${l.id}`);
-  const price = formatPrice(l.priceMin, l.priceMax, l.priceUnit);
+  const price = formatPrice(l.priceMin, l.priceMax, l.priceUnit, l.currency);
   const [cover, ...more] = l.imageIds;
   const imported = l.source === 'osm';
 

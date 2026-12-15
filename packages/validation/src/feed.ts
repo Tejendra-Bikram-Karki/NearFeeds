@@ -42,7 +42,7 @@ export type PostCreateInput = z.output<typeof postCreateSchema>;
 
 const coord = (min: number, max: number) => z.coerce.number().min(min).max(max);
 
-/** Reading the feed around a place. No radius means all of Nepal. */
+/** Reading the feed around a place. No radius means everywhere. */
 export const feedQuerySchema = z.object({
   lat: coord(26, 31).optional(),
   lng: coord(80, 89).optional(),

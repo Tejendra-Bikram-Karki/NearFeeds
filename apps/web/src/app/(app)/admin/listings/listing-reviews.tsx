@@ -145,7 +145,7 @@ function ReviewCard({
   const [declining, setDeclining] = useState(false);
   const [reason, setReason] = useState('');
   const [pending, setPending] = useState(false);
-  const price = formatPrice(l.priceMin, l.priceMax, l.priceUnit);
+  const price = formatPrice(l.priceMin, l.priceMax, l.priceUnit, l.currency);
   const live = l.status === 'published';
 
   const decide = async (decision: 'approved' | 'rejected') => {

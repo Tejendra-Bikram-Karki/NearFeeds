@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import {
+  callingCode,
   coordinatesSchema,
+  currencySchema,
+  locationInputSchema,
+  optionalCurrencySchema,
+  organizationSchema,
+  phoneForCountry,
+  timeZoneSchema,
   identifierSchema,
   mfaCodeSchema,
   normalizePhone,
@@ -101,5 +108,52 @@ describe('auth schemas', () => {
     expect(mfaCodeSchema.parse('123456')).toBe('123456');
     expect(mfaCodeSchema.parse('AB12C-DE34F')).toBe('ab12c-de34f');
     expect(mfaCodeSchema.safeParse('12345').success).toBe(false);
+  });
+});
+
+describe('worldwide inputs', () => {
+  it('accepts a location in any country, with its country code', () => {
+    for (const [lat, lng, countryCode] of [
+      [27.7172, 85.324, 'NP'],
+      [51.5072, -0.1276, 'gb'],
+      [-33.8688, 151.2093, 'AU'],
+      [40.7128, -74.006, 'US'],
+    ] as const) {
+      const r = locationInputSchema.safeParse({ lat, lng, source: 'manual', countryCode });
+      expect(r.success).toBe(true);
+      if (r.success) expect(r.data.countryCode).toBe(countryCode.toUpperCase());
+    }
+    expect(
+      locationInputSchema.safeParse({ lat: 1, lng: 1, source: 'manual', countryCode: 'ZZ' })
+        .success,
+    ).toBe(false);
+  });
+
+  it('accepts ISO currencies and rejects made-up ones', () => {
+    expect(currencySchema.parse('eur')).toBe('EUR');
+    expect(currencySchema.safeParse('ABC').success).toBe(false);
+    expect(optionalCurrencySchema.parse('')).toBeUndefined();
+  });
+
+  it('accepts real time zones only', () => {
+    expect(timeZoneSchema.safeParse('America/New_York').success).toBe(true);
+    expect(timeZoneSchema.safeParse('Asia/Kathmandu').success).toBe(true);
+    expect(timeZoneSchema.safeParse('Mars/Olympus').success).toBe(false);
+  });
+
+  it('reads local phone numbers in the chosen country', () => {
+    expect(callingCode('US')).toBe('+1');
+    expect(callingCode('NP')).toBe('+977');
+    expect(phoneForCountry('020 7946 0958', 'GB')).toBe('+442079460958');
+    expect(phoneForCountry('(201) 555-0123', 'US')).toBe('+12015550123');
+    expect(phoneForCountry('+977 9841234567', 'US')).toBe('+977 9841234567');
+    expect(phoneForCountry('123', 'US')).toBe('123');
+  });
+
+  it('takes the tax number of any country', () => {
+    for (const tax of ['123456789', 'DE123456789', '12-3456789', '27AAPFU0939F1ZV']) {
+      expect(organizationSchema.safeParse({ name: 'Acme', panNumber: tax }).success).toBe(true);
+    }
+    expect(organizationSchema.safeParse({ name: 'Acme', panNumber: '!' }).success).toBe(false);
   });
 });

@@ -102,9 +102,12 @@ export class AdminService {
             ]).then(([total, thisWeek]) => ({ total, thisWeek }))
           : null,
         can(P.REPORTS_READ)
-          ? this.prisma.post
-              .count({ where: { reports: { some: { resolvedAt: null } } } })
-              .then((reported) => ({ reported }))
+          ? Promise.all([
+              this.prisma.post.count({ where: { reports: { some: { resolvedAt: null } } } }),
+              this.prisma.walkReport
+                .groupBy({ by: ['reportedUserId'], where: { status: 'open' } })
+                .then((g) => g.length),
+            ]).then(([reported, walkers]) => ({ reported, walkers }))
           : null,
         can(P.TAXONOMY_READ)
           ? Promise.all([

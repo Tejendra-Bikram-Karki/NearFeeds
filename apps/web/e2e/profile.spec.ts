@@ -25,7 +25,8 @@ test('a job seeker builds a profile and previews what employers see', async ({ p
   await page.getByRole('button', { name: 'Save details' }).click();
   await expect(page.getByText('Profile 10% complete')).toBeVisible();
 
-  await page.getByLabel('Nearest town or city').selectOption({ label: 'Pokhara (Kaski)' });
+  await page.getByLabel('City or town').fill('Pokhara');
+  await page.getByRole('option', { name: /^Pokhara/ }).click();
   await page.getByRole('button', { name: 'Save location' }).click();
   await expect(page.getByText('Profile 25% complete')).toBeVisible();
 

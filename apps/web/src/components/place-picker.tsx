@@ -3,6 +3,7 @@
 import { Button, Input } from '@nearfeeds/ui';
 import { useEffect, useId, useState } from 'react';
 import { api } from '../lib/api-client';
+import { placeLabel } from '../lib/geo';
 import type { Place } from '../lib/types';
 
 export type Origin =
@@ -40,13 +41,13 @@ export function PlacePicker({
   }, [query]);
 
   const choose = (text: string) => {
-    const place = results.find((p) => `${p.name}, ${p.district}` === text);
+    const place = results.find((p) => placeLabel(p) === text);
     if (place) {
       onChange({
         kind: 'point',
         lat: place.lat,
         lng: place.lng,
-        label: `${place.name}, ${place.district}`,
+        label: placeLabel(place),
       });
       setQuery('');
     }
@@ -90,13 +91,13 @@ export function PlacePicker({
           onKeyDown={(e) => {
             if (e.key === 'Enter' && results[0]) {
               e.preventDefault();
-              choose(`${results[0].name}, ${results[0].district}`);
+              choose(placeLabel(results[0]));
             }
           }}
         />
         <datalist id={listId}>
           {(query.trim().length >= 2 ? results : []).map((p) => (
-            <option key={p.id} value={`${p.name}, ${p.district}`} />
+            <option key={p.id} value={placeLabel(p)} />
           ))}
         </datalist>
         <Button variant="outline" onClick={useDevice}>

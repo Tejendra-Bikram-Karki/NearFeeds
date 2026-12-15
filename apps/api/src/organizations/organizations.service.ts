@@ -190,7 +190,9 @@ export class OrganizationsService {
             id: true,
             name: true,
             isHeadquarters: true,
-            location: { select: { municipality: true, district: true, province: true } },
+            location: {
+              select: { municipality: true, district: true, province: true, countryCode: true },
+            },
           },
           orderBy: [{ isHeadquarters: 'desc' }, { name: 'asc' }],
         },

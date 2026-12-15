@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import {
   APPLICATION_FINAL_STATUSES,
   AUDIT_ACTIONS,
+  DEFAULT_TIMEZONE,
   INTERVIEW_MODE_LABELS,
   NOTIFICATION_TYPES as N,
   type ApplicationStatus,
@@ -34,16 +35,24 @@ interface Snapshot {
 
 type Tx = Prisma.TransactionClient;
 
-/** "Wed 16 Dec, 11:00" in Nepal time, for messages. */
-const kathmanduTime = (iso: string) =>
-  new Date(iso).toLocaleString('en-GB', {
-    timeZone: 'Asia/Kathmandu',
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+/** "Wed 16 Dec, 11:00 GMT+5:45" in the reader's own time zone, for messages. */
+export const localTime = (iso: string, timeZone: string) => {
+  const format = (tz: string) =>
+    new Date(iso).toLocaleString('en-GB', {
+      timeZone: tz,
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+      timeZoneName: 'short',
+    });
+  try {
+    return format(timeZone);
+  } catch {
+    return format('UTC');
+  }
+};
 
 /** Permissions that make a teammate someone an application can be handed to. */
 const ASSIGNABLE_PERMISSIONS = [O.APPLICATIONS_MANAGE, O.INTERVIEWS_FEEDBACK_WRITE] as const;
@@ -568,7 +577,7 @@ export class OrgApplicationsService {
           },
         },
       },
-      select: { id: true, user: { select: { fullName: true } } },
+      select: { id: true, user: { select: { id: true, fullName: true } } },
     });
     if (!member) {
       throw badRequest('Pick a teammate who can review applications or run interviews.');
@@ -715,14 +724,23 @@ export class OrgApplicationsService {
         },
       });
       const c = await this.context(tx, id);
-      const when = kathmanduTime(input.scheduledAt);
+      const zones = new Map(
+        (
+          await tx.user.findMany({
+            where: { id: { in: [c.userId, interviewer.user.id] } },
+            select: { id: true, timezone: true },
+          })
+        ).map((u) => [u.id, u.timezone]),
+      );
+      const whenFor = (userId: string) =>
+        localTime(input.scheduledAt, zones.get(userId) ?? DEFAULT_TIMEZONE);
       const how = INTERVIEW_MODE_LABELS[input.mode].toLowerCase();
       await this.notifications.notify(
         [c.userId],
         {
           type: N.INTERVIEW_SCHEDULED,
           title: `Interview invitation: ${c.title}`,
-          body: `${c.org} invited you to an interview on ${when} Nepal time (${how}, ${input.durationMinutes} minutes)${input.location ? ` at ${input.location}` : ''}.${input.messageToCandidate ? ` Message: ${input.messageToCandidate}` : ''}`,
+          body: `${c.org} invited you to an interview on ${whenFor(c.userId)} (${how}, ${input.durationMinutes} minutes)${input.location ? ` at ${input.location}` : ''}.${input.messageToCandidate ? ` Message: ${input.messageToCandidate}` : ''}`,
           link: '/applications',
           email: true,
         },
@@ -736,7 +754,7 @@ export class OrgApplicationsService {
             {
               type: N.INTERVIEW_SCHEDULED,
               title: `You're interviewing ${c.candidate}`,
-              body: `${c.title}: interview on ${when} Nepal time (${how}). Record your feedback on the applicant page afterwards.`,
+              body: `${c.title}: interview on ${whenFor(interviewer.user.id)} (${how}). Record your feedback on the applicant page afterwards.`,
               link: c.link,
               email: true,
             },

@@ -58,7 +58,7 @@ export function ogCard({
           </div>
         ))}
       </div>
-      <div style={{ fontSize: 26, opacity: 0.75 }}>Opportunities around you · Nepal</div>
+      <div style={{ fontSize: 26, opacity: 0.75 }}>Opportunities around you · Worldwide</div>
     </div>,
     OG_SIZE,
   );

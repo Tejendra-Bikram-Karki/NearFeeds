@@ -1,6 +1,9 @@
 'use client';
 
 import {
+  countryOptions,
+  CURRENCY_CODES,
+  currencyForCountry,
   EDUCATION_LEVELS,
   EMPLOYMENT_TYPES,
   JOB_LIFETIME_DAYS,
@@ -8,7 +11,7 @@ import {
   WORK_MODES,
 } from '@nearfeeds/constants';
 import { Alert, Button, Field, Input, Select, Textarea } from '@nearfeeds/ui';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { applyApiError } from '../lib/forms';
 import { ApiError } from '../lib/api-client';
@@ -27,11 +30,13 @@ interface Values {
   salaryMin: string;
   salaryMax: string;
   salaryVisible: boolean;
+  currency: string;
   minExperienceYears: string;
   educationLevel: string;
   requiredSkills: string;
   preferredSkills: string;
   benefits: string;
+  remoteCountryCode: string;
   remoteDistrict: string;
   lifetimeDays: string;
 }
@@ -56,11 +61,13 @@ function toBody(v: Values, questions: DraftQuestion[]) {
     salaryMin: v.salaryMin,
     salaryMax: v.salaryMax,
     salaryVisible: v.salaryVisible,
+    currency: v.currency,
     minExperienceYears: v.minExperienceYears,
     educationLevel: v.educationLevel,
     requiredSkills: list(v.requiredSkills),
     preferredSkills: list(v.preferredSkills),
     benefits: list(v.benefits),
+    remoteCountryCode: v.workMode === 'remote' ? v.remoteCountryCode : '',
     remoteDistrict: v.workMode === 'remote' ? v.remoteDistrict : '',
     lifetimeDays: v.lifetimeDays,
     screeningQuestions: fromDrafts(questions),
@@ -75,6 +82,7 @@ const FIELDS = [
   'openings',
   'salaryMin',
   'salaryMax',
+  'currency',
   'minExperienceYears',
   'lifetimeDays',
 ] as const;
@@ -132,16 +140,27 @@ function JobFormFields({
       salaryMin: initial?.salaryMin?.toString() ?? '',
       salaryMax: initial?.salaryMax?.toString() ?? '',
       salaryVisible: initial?.salaryVisible ?? true,
+      currency: initial?.currency ?? '',
       minExperienceYears: initial?.minExperienceYears?.toString() ?? '',
       educationLevel: initial?.educationLevel ?? '',
       requiredSkills: initial?.requiredSkills.map((s) => s.name).join(', ') ?? '',
       preferredSkills: initial?.preferredSkills.map((s) => s.name).join(', ') ?? '',
       benefits: initial?.benefits.join(', ') ?? '',
+      remoteCountryCode: initial?.remoteCountryCode ?? '',
       remoteDistrict: initial?.remoteDistrict ?? '',
       lifetimeDays: String(initial?.lifetimeDays ?? JOB_LIFETIME_DAYS.default),
     },
   });
   const workMode = useWatch({ control, name: 'workMode' });
+  const branchId = useWatch({ control, name: 'branchId' });
+  const remoteCountry = useWatch({ control, name: 'remoteCountryCode' });
+  const countries = useMemo(() => countryOptions(), []);
+  // Left on "local", the salary is in the currency of the branch's (or remote area's) country.
+  const localCurrency = currencyForCountry(
+    workMode === 'remote'
+      ? remoteCountry || null
+      : (branches.find((b) => b.id === branchId)?.location.countryCode ?? null),
+  );
   // A job may sit at a branch that was closed since; keep it listed so the form shows it.
   const activeBranches = branches.filter((b) => b.isActive || b.id === initial?.branch?.id);
 
@@ -209,13 +228,29 @@ function JobFormFields({
             </Select>
           </Field>
           {workMode === 'remote' ? (
-            <Field
-              id="job-remote"
-              label="Open to people in (district, optional)"
-              hint="Leave empty for all of Nepal."
-            >
-              <Input id="job-remote" {...register('remoteDistrict')} />
-            </Field>
+            <>
+              <Field
+                id="job-remote-country"
+                label="Open to people in"
+                hint="Anywhere, or only one country (for tax and work permits)."
+              >
+                <Select id="job-remote-country" {...register('remoteCountryCode')}>
+                  <option value="">Anywhere in the world</option>
+                  {countries.map((c) => (
+                    <option key={c.code} value={c.code}>
+                      {c.name}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <Field
+                id="job-remote"
+                label="Only this district or region (optional)"
+                hint="Leave empty for the whole country."
+              >
+                <Input id="job-remote" {...register('remoteDistrict')} />
+              </Field>
+            </>
           ) : (
             <Field
               id="job-branch"
@@ -233,14 +268,24 @@ function JobFormFields({
               </Select>
             </Field>
           )}
+          <Field id="job-currency" label="Currency" error={errors.currency?.message}>
+            <Select id="job-currency" {...register('currency')}>
+              <option value="">Local ({localCurrency})</option>
+              {CURRENCY_CODES.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </Select>
+          </Field>
           <Field
             id="job-salary-min"
-            label="Salary from (NPR / month)"
+            label="Salary from (per month)"
             error={errors.salaryMin?.message}
           >
             <Input id="job-salary-min" inputMode="numeric" {...register('salaryMin')} />
           </Field>
-          <Field id="job-salary-max" label="Up to (NPR / month)" error={errors.salaryMax?.message}>
+          <Field id="job-salary-max" label="Up to (per month)" error={errors.salaryMax?.message}>
             <Input id="job-salary-max" inputMode="numeric" {...register('salaryMax')} />
           </Field>
         </div>

@@ -1,6 +1,6 @@
 'use client';
 
-import { LABELS } from '@nearfeeds/constants';
+import { formatMoney, LABELS } from '@nearfeeds/constants';
 import { Alert, Badge, Card, buttonVariants } from '@nearfeeds/ui';
 import Link from 'next/link';
 import { useApi } from '../../../../lib/use-api';
@@ -15,6 +15,7 @@ interface Preview {
   workModes: (keyof typeof LABELS.workMode)[];
   expectedSalaryMin: number | null;
   expectedSalaryMax: number | null;
+  salaryCurrency: string;
   totalExperienceMonths: number;
   experiences: {
     id: string;
@@ -36,8 +37,6 @@ interface Preview {
   contact: { email: string | null; phone: string | null } | null;
   contactNote: string | null;
 }
-
-const npr = (n: number) => `NPR ${n.toLocaleString('en-IN')}`;
 
 export function ProfilePreview() {
   const { data: p, error } = useApi<Preview>('/candidates/me/preview');
@@ -82,7 +81,7 @@ export function ProfilePreview() {
             Expects{' '}
             {[p.expectedSalaryMin, p.expectedSalaryMax]
               .filter((v): v is number => v !== null)
-              .map(npr)
+              .map((n) => formatMoney(n, p.salaryCurrency))
               .join(' to ')}{' '}
             a month
           </p>

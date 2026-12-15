@@ -119,16 +119,21 @@ export function OrganizationForm({
           <Field id="org-email" label="Contact email" error={errors.email?.message}>
             <Input id="org-email" type="email" {...register('email')} />
           </Field>
-          <Field id="org-phone" label="Contact phone" error={errors.phone?.message}>
+          <Field
+            id="org-phone"
+            label="Contact phone"
+            hint="With the country code, such as +977 or +44"
+            error={errors.phone?.message}
+          >
             <Input id="org-phone" type="tel" {...register('phone')} />
           </Field>
           <Field
             id="org-pan"
-            label="PAN / VAT number"
-            hint="9 digits"
+            label="Tax number"
+            hint="PAN, VAT, EIN, GST or your country's business tax ID"
             error={errors.panNumber?.message}
           >
-            <Input id="org-pan" inputMode="numeric" {...register('panNumber')} />
+            <Input id="org-pan" {...register('panNumber')} />
           </Field>
           <Field
             id="org-reg"

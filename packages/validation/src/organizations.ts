@@ -7,6 +7,7 @@ import {
 } from '@nearfeeds/constants';
 import { z } from 'zod';
 import { emailSchema, phoneSchema } from './auth';
+import { optionalCountrySchema } from './common';
 
 /** Optional text: trims, and turns an empty string into undefined. */
 export const optionalText = (max: number) =>
@@ -26,29 +27,23 @@ const optionalEmail = z
   .optional()
   .transform((v) => v || undefined);
 
-/** Nepal's bounding box. Phase 1 serves Nepal only. */
-export const NEPAL_BOUNDS = { minLat: 26.3, maxLat: 30.5, minLng: 80.0, maxLng: 88.3 } as const;
-
-export const locationInputSchema = z
-  .object({
-    lat: z.number().min(-90).max(90),
-    lng: z.number().min(-180).max(180),
-    source: z.enum(LOCATION_SOURCES),
-    accuracyM: z.number().int().min(0).max(100_000).optional(),
-    addressLine: optionalText(200),
-    ward: optionalText(20),
-    municipality: optionalText(100),
-    district: optionalText(100),
-    province: optionalText(100),
-  })
-  .refine(
-    (l) =>
-      l.lat >= NEPAL_BOUNDS.minLat &&
-      l.lat <= NEPAL_BOUNDS.maxLat &&
-      l.lng >= NEPAL_BOUNDS.minLng &&
-      l.lng <= NEPAL_BOUNDS.maxLng,
-    { message: 'Choose a place in Nepal.', path: ['lat'] },
-  );
+/**
+ * A place anywhere in the world. Address parts are generic: municipality is
+ * the town or city, district the county or district, province the state,
+ * province or region, and ward a neighbourhood or postcode.
+ */
+export const locationInputSchema = z.object({
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
+  source: z.enum(LOCATION_SOURCES),
+  accuracyM: z.number().int().min(0).max(100_000).optional(),
+  addressLine: optionalText(200),
+  ward: optionalText(20),
+  municipality: optionalText(100),
+  district: optionalText(100),
+  province: optionalText(100),
+  countryCode: optionalCountrySchema,
+});
 export type LocationInput = z.output<typeof locationInputSchema>;
 
 export const slugSchema = z
@@ -77,13 +72,15 @@ export const organizationSchema = z.object({
     .transform((v) => v || undefined),
   email: optionalEmail,
   phone: optionalPhone,
+  /** Tax number (PAN, VAT, EIN, GST...). Kept as panNumber for older clients. */
   panNumber: z
     .union([
       z.literal(''),
       z
         .string()
         .trim()
-        .regex(/^\d{9}$/, 'A PAN has 9 digits.'),
+        .toUpperCase()
+        .regex(/^[A-Z0-9][A-Z0-9 ./-]{2,28}[A-Z0-9]$/, 'Enter the tax number as written.'),
     ])
     .optional()
     .transform((v) => v || undefined),

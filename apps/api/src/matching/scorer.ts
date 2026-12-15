@@ -34,6 +34,8 @@ export interface CandidateFacts {
   hasExperienceEntries: boolean;
   expectedSalaryMin: number | null;
   expectedSalaryMax: number | null;
+  /** ISO 4217 of the expected salary. Salaries in other currencies are not compared. */
+  salaryCurrency?: string;
   categoryIds: ReadonlySet<string>;
   highestEducation: string | null;
   availability: string;
@@ -45,6 +47,8 @@ export interface JobFacts {
   minExperienceYears: number | null;
   salaryMin: number | null;
   salaryMax: number | null;
+  /** ISO 4217 of the salary. */
+  currency?: string;
   categoryId: string | null;
   educationLevel: string | null;
   isRemote: boolean;
@@ -128,7 +132,11 @@ export function scoreMatch(
   }
 
   // Salary
-  if (job.salaryMin === null && job.salaryMax === null) {
+  if (
+    (job.salaryMin === null && job.salaryMax === null) ||
+    (job.currency && candidate.salaryCurrency && job.currency !== candidate.salaryCurrency)
+  ) {
+    // No salary given, or one we cannot compare without exchange rates.
     factors.salary = 0.5;
   } else if (candidate.expectedSalaryMin === null && candidate.expectedSalaryMax === null) {
     factors.salary = 0;

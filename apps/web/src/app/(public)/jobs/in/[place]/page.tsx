@@ -19,7 +19,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   const path = `/jobs/in/${data.place.slug}${page > 1 ? `?page=${page}` : ''}`;
   return {
     title: `Jobs in ${name}${page > 1 ? ` (page ${page})` : ''}`,
-    description: `${data.total} open jobs in ${name}, Nepal. Full-time, part-time and on-site work near you, ranked by distance. Apply free on NearFeeds.`,
+    description: `${data.total} open jobs in ${name}. Full-time, part-time and on-site work near you, ranked by distance. Apply free on NearFeeds.`,
     alternates: { canonical: path },
     // An empty list is thin content; keep it out of the index until jobs arrive.
     robots: data.total === 0 ? { index: false, follow: true } : undefined,

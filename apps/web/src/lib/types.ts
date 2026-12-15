@@ -1,5 +1,7 @@
 /** Response shapes the web app reads from the API. */
 
+import { countryName, formatMoney } from '@nearfeeds/constants';
+
 export interface LocationSummary {
   id: string;
   addressLine: string | null;
@@ -7,6 +9,8 @@ export interface LocationSummary {
   municipality: string | null;
   district: string | null;
   province: string | null;
+  /** ISO 3166-1 alpha-2, such as "NP" or "US". */
+  countryCode: string | null;
   source: string;
 }
 
@@ -19,6 +23,8 @@ export interface CandidateProfile {
   summary: string | null;
   expectedSalaryMin: number | null;
   expectedSalaryMax: number | null;
+  /** ISO 4217 currency of the expected salary. */
+  salaryCurrency: string;
   availability: string;
   employmentTypes: string[];
   workModes: string[];
@@ -133,9 +139,27 @@ export interface Invitation {
 export function areaName(location: LocationSummary | null): string {
   if (!location) return 'Not set';
   return (
-    [location.addressLine, location.municipality, location.district].filter(Boolean).join(', ') ||
-    'Pinned on the map'
+    [
+      location.addressLine,
+      location.municipality,
+      location.district,
+      location.countryCode ? countryName(location.countryCode) : null,
+    ]
+      .filter(Boolean)
+      .join(', ') || 'Pinned on the map'
   );
+}
+
+/** "Anywhere", "Anywhere in Germany", "Bavaria, Germany" for a remote job. */
+export function remoteArea(job: {
+  remoteDistrict: string | null;
+  remoteProvince: string | null;
+  remoteCountryCode?: string | null;
+}): string {
+  const country = job.remoteCountryCode ? countryName(job.remoteCountryCode) : null;
+  const parts = [job.remoteDistrict, job.remoteProvince].filter(Boolean);
+  if (!parts.length) return country ? `Anywhere in ${country}` : 'Anywhere';
+  return [...parts, country].filter(Boolean).join(', ');
 }
 
 export const MISSING_LABEL: Record<string, string> = {
@@ -159,8 +183,9 @@ export interface Category {
 export interface Place {
   id: string;
   name: string;
-  district: string;
-  province: string;
+  district: string | null;
+  province: string | null;
+  countryCode: string | null;
   lat: number;
   lng: number;
 }
@@ -188,6 +213,7 @@ export interface JobCard {
   workMode: string;
   salaryMin: number | null;
   salaryMax: number | null;
+  currency: string;
   distanceKm: number | null;
   match: MatchSummary | null;
   /** The workplace (a business address); absent for remote jobs. */
@@ -226,10 +252,12 @@ export interface EmployerJob {
   openings: number;
   salaryMin: number | null;
   salaryMax: number | null;
+  currency: string;
   salaryVisible: boolean;
   minExperienceYears: number | null;
   educationLevel: string | null;
   benefits: string[];
+  remoteCountryCode: string | null;
   remoteDistrict: string | null;
   remoteProvince: string | null;
   requiredSkills: { id: string; name: string }[];
@@ -276,8 +304,13 @@ export interface PublicJob extends EmployerJob {
   workplace: { lat: number; lng: number } | null;
 }
 
-export function formatSalary(min: number | null, max: number | null): string | null {
-  const f = (n: number) => `NPR ${n.toLocaleString('en-IN')}`;
+/** "NPR 25,000 to 40,000 a month", "From $3,000 a month"... */
+export function formatSalary(
+  min: number | null,
+  max: number | null,
+  currency: string,
+): string | null {
+  const f = (n: number) => formatMoney(n, currency);
   if (min !== null && max !== null)
     return min === max ? `${f(min)} a month` : `${f(min)} to ${f(max)} a month`;
   if (min !== null) return `From ${f(min)} a month`;
@@ -372,6 +405,7 @@ export interface OrgApplicationDetail {
     workModes?: string[];
     expectedSalaryMin?: number | null;
     expectedSalaryMax?: number | null;
+    salaryCurrency?: string;
     totalExperienceMonths?: number;
     experiences?: {
       id: string;
@@ -607,7 +641,7 @@ export interface Sector {
   icon: string | null;
   isActive: boolean;
   sortOrder: number;
-  kind: 'job' | 'place' | 'offer' | 'tour';
+  kind: 'job' | 'place' | 'offer' | 'tour' | 'people';
 }
 
 export interface AdminSector extends Sector {
@@ -629,6 +663,7 @@ export interface ListingCard {
   kind: BusinessKind;
   priceMin: number | null;
   priceMax: number | null;
+  currency: string;
   priceUnit: string | null;
   discountPercent: number | null;
   endsAt: string | null;
@@ -665,6 +700,7 @@ export interface BusinessListing {
   kind: BusinessKind;
   priceMin: number | null;
   priceMax: number | null;
+  currency: string;
   priceUnit: string | null;
   discountPercent: number | null;
   offerCode: string | null;
@@ -694,13 +730,14 @@ export interface PublicListing extends Omit<BusinessListing, 'moderationReason'>
 
 export const listingImageUrl = (id: string) => `/api/v1/listings/media/${id}`;
 
-/** "NPR 150 to 450 per plate", "From NPR 2,000 per night". */
+/** "NPR 150 to NPR 450 per plate", "From €20 per night". */
 export function formatPrice(
   min: number | null,
   max: number | null,
   unit: string | null,
+  currency: string,
 ): string | null {
-  const f = (n: number) => `NPR ${n.toLocaleString('en-IN')}`;
+  const f = (n: number) => formatMoney(n, currency);
   const u = unit ? ` ${unit}` : '';
   if (min !== null && max !== null)
     return min === max ? `${f(min)}${u}` : `${f(min)} to ${f(max)}${u}`;

@@ -10,6 +10,7 @@ import {
   WORK_MODES,
 } from '@nearfeeds/constants';
 import { z } from 'zod';
+import { optionalCountrySchema, optionalCurrencySchema } from './common';
 import { optionalText } from './organizations';
 
 const optionalInt = (min: number, max: number) =>
@@ -68,6 +69,8 @@ const jobFields = z.object({
   openings: z.coerce.number().int().min(1).max(1000).default(1),
   salaryMin: optionalInt(0, 10_000_000),
   salaryMax: optionalInt(0, 10_000_000),
+  /** ISO 4217. Left out, the job uses the local currency of its branch. */
+  currency: optionalCurrencySchema,
   salaryVisible: z.boolean().default(true),
   minExperienceYears: optionalInt(0, 50),
   educationLevel: z
@@ -81,6 +84,8 @@ const jobFields = z.object({
     .array(screeningQuestionSchema)
     .max(SCREENING_QUESTIONS_MAX, `Ask up to ${SCREENING_QUESTIONS_MAX} questions.`)
     .default([]),
+  /** Remote jobs: the country applicants must live in. Left out means anywhere. */
+  remoteCountryCode: optionalCountrySchema,
   remoteDistrict: optionalText(100),
   remoteProvince: optionalText(100),
   lifetimeDays: z.coerce
@@ -177,6 +182,12 @@ export const candidateDiscoverySchema = z.object({
 });
 
 export const localitySearchSchema = z.object({ q: z.string().trim().min(1).max(100) });
+
+/** A point to name ("use my location"). */
+export const reverseGeocodeSchema = z.object({
+  lat: z.coerce.number().min(-90).max(90),
+  lng: z.coerce.number().min(-180).max(180),
+});
 
 export const candidateCategoriesSchema = z.object({
   categoryIds: z.array(z.uuid()).max(5, 'Choose up to 5 categories.'),

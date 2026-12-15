@@ -7,7 +7,7 @@ import { CompanyMark } from '@/components/job-card';
 import { JobMapStatic } from '@/components/map/job-map-static';
 import { SiteHeader } from '@/components/site-header';
 import { VerificationBadge } from '@/components/verification-badge';
-import { areaName, formatSalary } from '@/lib/types';
+import { areaName, formatSalary, remoteArea } from '@/lib/types';
 import { jobPostingJsonLd, jsonLdString, summary } from '@/lib/seo';
 import { SaveJobButton } from '@/components/save-job-button';
 import { ApplyCard } from './apply-card';
@@ -37,10 +37,10 @@ export async function generateMetadata({
 export default async function JobPage({ params }: { params: Promise<{ jobId: string }> }) {
   const job = await loadPublicJob((await params).jobId);
   if (!job) notFound();
-  const salary = formatSalary(job.salaryMin, job.salaryMax);
+  const salary = formatSalary(job.salaryMin, job.salaryMax, job.currency);
   const place =
     job.workMode === 'remote'
-      ? [job.remoteDistrict, job.remoteProvince].filter(Boolean).join(', ') || 'Anywhere in Nepal'
+      ? remoteArea(job)
       : job.branch
         ? `${job.branch.name}, ${areaName(job.branch.location)}`
         : null;

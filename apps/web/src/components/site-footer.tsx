@@ -25,10 +25,10 @@ const COLUMNS: { title: string; links: [string, string][] }[] = [
   {
     title: 'Popular searches',
     links: [
+      ['/jobs', 'Jobs near me'],
+      ['/explore', 'Places near me'],
       ['/jobs/in/kathmandu', 'Jobs in Kathmandu'],
-      ['/jobs/in/lalitpur', 'Jobs in Lalitpur'],
-      ['/jobs/in/kaski', 'Jobs in Pokhara (Kaski)'],
-      ['/jobs/in/chitwan', 'Jobs in Chitwan'],
+      ['/jobs/in/greater-london', 'Jobs in London'],
       ['/jobs/category/it-software', 'IT and software jobs'],
       ['/jobs/category/accounting-finance', 'Accounting jobs'],
     ],
@@ -67,7 +67,7 @@ export function SiteFooter({ status }: { status?: ReactNode }) {
       <div className="border-t border-border">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-5 text-xs text-muted-foreground sm:px-6">
           <span>
-            © {new Date().getFullYear()} {APP_NAME}. Made in Nepal for the world.
+            © {new Date().getFullYear()} {APP_NAME}. Built for every neighbourhood in the world.
           </span>
           {status}
         </div>

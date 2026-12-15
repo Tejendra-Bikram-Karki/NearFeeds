@@ -8,11 +8,12 @@ export function GET() {
   const base = siteUrl();
   const body = `# ${APP_NAME}
 
-> ${APP_NAME} is a location-first job platform for Nepal. Job seekers find work near them, ranked by fit and distance; employers post jobs per branch and run a hiring pipeline.
+> ${APP_NAME} is a location-first platform for every country. People find jobs near them, ranked by fit and distance, and explore nearby places (restaurants, stays, shops, communities); employers post jobs per branch and run a hiring pipeline.
 
 ## Main pages
 - [Find jobs near you](${base}/jobs): search by keyword, category and distance from any place.
-- [Jobs by place](${base}/jobs/in/kathmandu): newest jobs in each district, for example Kathmandu.
+- [Jobs by place](${base}/jobs/in/kathmandu): newest jobs in each city or district, for example Kathmandu.
+- [Explore nearby](${base}/explore): restaurants, stays, shops, offers and more, by sector.
 - [Jobs by category](${base}/jobs/category/it-software): newest jobs in each category.
 - [For employers](${base}/employer): post jobs, screen applicants and schedule interviews.
 

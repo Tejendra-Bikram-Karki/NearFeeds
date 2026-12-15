@@ -14,7 +14,7 @@ export default async function Image({ params }: { params: Promise<{ jobId: strin
   const facts = [
     LABELS.employmentType[job.employmentType as keyof typeof LABELS.employmentType],
     place ?? (job.workMode === 'remote' ? 'Remote' : null),
-    formatSalary(job.salaryMin, job.salaryMax),
+    formatSalary(job.salaryMin, job.salaryMax, job.currency),
   ].filter(Boolean) as string[];
   return ogCard({
     eyebrow: `Hiring at ${job.organization.name}`,

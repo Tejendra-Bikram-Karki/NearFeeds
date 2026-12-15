@@ -35,10 +35,10 @@ test('an employer creates an organization, adds a branch and invites a colleague
     .click();
   await page.getByRole('link', { name: 'Create an organization' }).click();
   await page.getByLabel('Name people know you by').fill(name);
-  await page.getByLabel('PAN / VAT number').fill('123');
+  await page.getByLabel('Tax number').fill('123');
   await page.getByRole('button', { name: 'Create organization' }).click();
-  await expect(page.getByText('A PAN has 9 digits.')).toBeVisible();
-  await page.getByLabel('PAN / VAT number').fill('123456789');
+  await expect(page.getByText('Enter the tax number as written.')).toBeVisible();
+  await page.getByLabel('Tax number').fill('123456789');
   await page.getByRole('button', { name: 'Create organization' }).click();
   await expect(page.getByRole('heading', { name })).toBeVisible();
   await expect(page.getByText('Not verified')).toBeVisible();
@@ -47,7 +47,9 @@ test('an employer creates an organization, adds a branch and invites a colleague
   await page.getByRole('button', { name: 'Add a branch' }).click();
   await page.getByLabel('Branch name').fill('Lakeside outlet');
   await page.getByLabel('This is the head office').check();
-  await page.getByLabel('Nearest town or city').selectOption({ label: 'Pokhara (Kaski)' });
+  await page.getByLabel('City or town').fill('Pokhara');
+  await page.getByRole('option', { name: /^Pokhara/ }).click();
+  await expect(page.getByLabel('Country')).toHaveValue('NP');
   await page.getByRole('button', { name: 'Add branch' }).click();
   await expect(page.getByText('Branch added.')).toBeVisible();
   await expect(page.getByText('Head office')).toBeVisible();

@@ -116,11 +116,28 @@ describe('organizations, teams and verification', () => {
     expect(row!.m).toBeGreaterThan(5_000);
     expect(row!.m).toBeLessThan(8_000);
 
-    const outside = await client.post(`/orgs/${org.id}/branches`, {
-      name: 'Delhi',
-      location: { lat: 28.61, lng: 77.2, source: 'manual' },
+    // NearFeeds works worldwide: a branch abroad keeps the country it was given,
+    // and one without a country takes it from the nearest known town.
+    const delhi = await client
+      .post(`/orgs/${org.id}/branches`, {
+        name: 'Delhi',
+        location: { lat: 28.61, lng: 77.2, source: 'manual', countryCode: 'IN' },
+      })
+      .then(expectStatus(201));
+    expect(delhi.body.data.location.countryCode).toBe('IN');
+    const london = await client
+      .post(`/orgs/${org.id}/branches`, {
+        name: 'London',
+        location: { lat: 51.51, lng: -0.12, source: 'manual' },
+      })
+      .then(expectStatus(201));
+    expect(london.body.data.location.countryCode).toBe('GB');
+    expect(first.body.data.location.countryCode).toBe('NP');
+    const bad = await client.post(`/orgs/${org.id}/branches`, {
+      name: 'Nowhere',
+      location: { lat: 1, lng: 1, source: 'manual', countryCode: 'ZZ' },
     });
-    expect(outside.status).toBe(422);
+    expect(bad.status).toBe(422);
 
     await client.delete(`/orgs/${org.id}/branches/${first.body.data.id}`).then(expectStatus(204));
   });

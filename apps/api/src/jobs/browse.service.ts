@@ -6,9 +6,14 @@ import { JOB_CARD_SELECT, jobCard } from './discovery.service';
 
 export const BROWSE_PAGE_SIZE = 20;
 
-/** "Kathmandu" -> "kathmandu", "Nawalparasi West" -> "nawalparasi-west". */
+/**
+ * "Kathmandu" -> "kathmandu", "Nawalparasi West" -> "nawalparasi-west",
+ * "São Paulo" -> "sao-paulo". Accents are dropped so URLs stay plain ASCII.
+ */
 export function placeSlug(name: string): string {
   return name
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
     .trim()
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
@@ -58,6 +63,7 @@ export class BrowseService {
     const merged = new Map<string, { name: string; slug: string; jobs: number }>();
     for (const r of rows) {
       const slug = placeSlug(r.district);
+      if (!slug) continue;
       const cur = merged.get(slug);
       if (cur) cur.jobs += Number(r.jobs);
       else merged.set(slug, { name: r.district, slug, jobs: Number(r.jobs) });

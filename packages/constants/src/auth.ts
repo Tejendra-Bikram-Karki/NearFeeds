@@ -51,7 +51,7 @@ export const RATE_LIMITS = {
   MESSAGE_PER_USER: [120, 60 * 60],
 } as const satisfies Record<string, readonly [number, number]>;
 
-/** Default country for phone numbers entered without a country code. */
+/** Country assumed for a phone number typed without a +code (the first market). Forms send E.164. */
 export const DEFAULT_PHONE_COUNTRY = 'NP';
 
 export const AUDIT_ACTIONS = {
@@ -117,5 +117,8 @@ export const AUDIT_ACTIONS = {
   COMMENT_DELETED: 'comment.deleted',
   POST_REMOVED: 'post.removed',
   POST_REPORTS_DISMISSED: 'post.reports_dismissed',
+  WALK_PROFILE_SUSPENDED: 'walk.profile_suspended',
+  WALK_PROFILE_RESTORED: 'walk.profile_restored',
+  WALK_REPORTS_DISMISSED: 'walk.reports_dismissed',
 } as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[keyof typeof AUDIT_ACTIONS];

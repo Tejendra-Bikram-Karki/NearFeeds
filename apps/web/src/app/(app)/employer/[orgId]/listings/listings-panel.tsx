@@ -46,7 +46,7 @@ export function ListingsPanel() {
         ) : null}
         <ul className="divide-y divide-border">
           {listings.data?.map((l) => {
-            const price = formatPrice(l.priceMin, l.priceMax, l.priceUnit);
+            const price = formatPrice(l.priceMin, l.priceMax, l.priceUnit, l.currency);
             return (
               <li key={l.id} className="flex flex-wrap items-start gap-3 py-3">
                 <span className="size-14 shrink-0 overflow-hidden rounded-lg bg-primary-soft">

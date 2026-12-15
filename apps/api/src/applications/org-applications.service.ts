@@ -15,6 +15,8 @@ import { badRequest, conflict, forbidden, notFound } from '../common/errors';
 import type { RequestMeta } from '../common/request-context';
 import { PRISMA } from '../infrastructure/database.module';
 import type { ScreeningAnswer } from '../jobs/screening';
+import { shapeAiReview } from './ai-review.shape';
+import { GeminiClient } from './gemini.client';
 import { StorageService } from '../infrastructure/storage.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import type { OrgAccess } from '../organizations/org-access.service';
@@ -66,6 +68,7 @@ export class OrgApplicationsService {
     private readonly audit: AuditService,
     private readonly storage: StorageService,
     private readonly notifications: NotificationsService,
+    private readonly gemini: GeminiClient,
   ) {}
 
   // --- Notifications ------------------------------------------------------------------
@@ -173,6 +176,7 @@ export class OrgApplicationsService {
           updatedAt: true,
           matchScore: true,
           screeningPassed: true,
+          aiScore: true,
           coverNote: true,
           resumeDocumentId: true,
           profileSnapshot: true,
@@ -210,6 +214,7 @@ export class OrgApplicationsService {
           updatedAt: r.updatedAt,
           matchScore: r.matchScore,
           screeningPassed: r.screeningPassed,
+          aiScore: r.aiScore,
           coverNote: withdrawn ? null : r.coverNote,
           hasResume: !withdrawn && Boolean(r.resumeDocumentId),
           job: r.listing,
@@ -234,7 +239,7 @@ export class OrgApplicationsService {
   }
 
   /** Loads an application the member may see, or answers 404 as if it did not exist. */
-  private async visible(access: OrgAccess, id: string) {
+  async visible(access: OrgAccess, id: string) {
     const app = await this.prisma.application.findFirst({
       where: {
         id,
@@ -297,6 +302,9 @@ export class OrgApplicationsService {
         matchScore: true,
         screeningAnswers: true,
         screeningPassed: true,
+        aiReview: true,
+        aiScore: true,
+        aiReviewedAt: true,
         submittedAt: true,
         withdrawnAt: true,
         profileSnapshot: true,
@@ -349,6 +357,8 @@ export class OrgApplicationsService {
       matchScore: row.matchScore,
       screeningPassed: row.screeningPassed,
       screeningAnswers: withdrawn ? [] : ((row.screeningAnswers as ScreeningAnswer[] | null) ?? []),
+      aiReview: withdrawn ? null : shapeAiReview(row),
+      aiAvailable: this.gemini.available,
       submittedAt: row.submittedAt,
       withdrawnAt: row.withdrawnAt,
       job: row.listing,

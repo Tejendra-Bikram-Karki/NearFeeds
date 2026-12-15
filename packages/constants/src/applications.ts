@@ -131,3 +131,13 @@ export const SCREENING_TEMPLATES: {
   { prompt: 'Do you have a valid driving licence?', kind: 'yes_no', ideal: 'yes' },
   { prompt: 'Which languages can you speak with customers?', kind: 'text' },
 ];
+
+/** AI applicant evaluation: how well an applicant fits, from anonymised data. */
+export const AI_VERDICTS = ['strong', 'good', 'possible', 'weak'] as const;
+export type AiVerdict = (typeof AI_VERDICTS)[number];
+export const AI_VERDICT_LABELS: Record<AiVerdict, string> = {
+  strong: 'Strong fit',
+  good: 'Good fit',
+  possible: 'Possible fit',
+  weak: 'Weak fit',
+};

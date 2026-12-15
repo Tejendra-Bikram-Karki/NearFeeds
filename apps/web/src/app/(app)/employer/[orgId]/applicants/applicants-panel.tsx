@@ -86,6 +86,11 @@ function Chips({ a }: { a: OrgApplicant }) {
           {a.screeningPassed ? 'Meets must-haves' : 'Misses a must-have'}
         </span>
       ) : null}
+      {a.aiScore !== null ? (
+        <span className="inline-flex items-center gap-1 rounded-full bg-primary-soft px-2 py-0.5 text-xs font-medium text-primary">
+          <span aria-hidden>✨</span> AI {a.aiScore}/100
+        </span>
+      ) : null}
       {a.assignee ? (
         <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
           <span aria-hidden>👤</span> {a.assignee.name}

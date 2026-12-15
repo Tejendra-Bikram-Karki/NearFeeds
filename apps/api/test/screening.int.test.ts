@@ -188,5 +188,14 @@ describe('screening questions', () => {
       .get(`/orgs/${e.orgId}/applications?jobId=${jobId}`)
       .then(expectStatus(200));
     expect(list.body.data[0].screeningPassed).toBeNull();
+
+    // Without a Gemini key the AI evaluation says it is not set up.
+    const appId = list.body.data[0].id as string;
+    const detail = await e.client
+      .get(`/orgs/${e.orgId}/applications/${appId}`)
+      .then(expectStatus(200));
+    expect(detail.body.data.aiAvailable).toBe(false);
+    const ai = await e.client.post(`/orgs/${e.orgId}/applications/${appId}/ai-review`, {});
+    expect(ai.status).toBe(503);
   });
 });

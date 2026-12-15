@@ -252,6 +252,18 @@ export interface ScreeningAnswer extends ScreeningQuestion {
   meets: boolean | null;
 }
 
+/** An AI evaluation of an applicant, made from anonymised data. */
+export interface AiReview {
+  score: number;
+  verdict: 'strong' | 'good' | 'possible' | 'weak';
+  summary: string;
+  strengths: string[];
+  gaps: string[];
+  questions: string[];
+  model: string;
+  reviewedAt: string;
+}
+
 export interface PublicJob extends EmployerJob {
   organization: {
     id: string;
@@ -317,6 +329,7 @@ export interface OrgApplicant {
   submittedAt: string;
   matchScore: number | null;
   screeningPassed: boolean | null;
+  aiScore: number | null;
   coverNote: string | null;
   hasResume: boolean;
   updatedAt: string;
@@ -340,6 +353,9 @@ export interface OrgApplicationDetail {
   matchScore: number | null;
   screeningPassed: boolean | null;
   screeningAnswers: ScreeningAnswer[];
+  aiReview: AiReview | null;
+  /** Whether the server has a Gemini key for AI evaluation. */
+  aiAvailable: boolean;
   submittedAt: string;
   withdrawnAt: string | null;
   job: { id: string; title: string; status: string };

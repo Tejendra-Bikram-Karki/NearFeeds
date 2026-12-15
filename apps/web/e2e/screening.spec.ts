@@ -76,4 +76,7 @@ test('an employer asks screening questions and filters applicants who meet them'
   await expect(page.getByText('✓ Meets every must-have')).toBeVisible();
   await expect(page.getByText('Years working a till?')).toBeVisible();
   await expect(page.getByText('4 ✓')).toBeVisible();
+  // The AI card explains what it would send; CI runs without a Gemini key.
+  await expect(page.getByText('AI evaluation is not set up on this server yet.')).toBeVisible();
+  await expect(page.getByText(/Only anonymised facts are sent/)).toBeVisible();
 });

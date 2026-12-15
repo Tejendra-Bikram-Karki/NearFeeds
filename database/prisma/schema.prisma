@@ -1077,6 +1077,11 @@ model Application {
   screeningAnswers      Json?             @map("screening_answers")
   /// All must-have questions met (null when the job asked none).
   screeningPassed       Boolean?          @map("screening_passed")
+  /// AI evaluation from anonymised data: {verdict, summary, strengths, gaps, questions, model}.
+  aiReview              Json?             @map("ai_review")
+  /// 0-100 fit score from the AI evaluation.
+  aiScore               Int?              @map("ai_score") @db.SmallInt
+  aiReviewedAt          DateTime?         @map("ai_reviewed_at") @db.Timestamptz(3)
   submittedAt           DateTime          @default(now()) @map("submitted_at") @db.Timestamptz(3)
   withdrawnAt           DateTime?         @map("withdrawn_at") @db.Timestamptz(3)
   /// The teammate who has the next step (HR screening, an interviewer...).

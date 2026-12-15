@@ -49,6 +49,17 @@ export const apiEnvSchema = z
     S3_FORCE_PATH_STYLE: booleanString.default(false),
     /** Origin of the web app, used in emailed links. */
     WEB_PUBLIC_URL: z.url().default('http://localhost:3000'),
+    /**
+     * Google Gemini key for AI applicant evaluation. Optional: without it the
+     * feature reports that it is not set up. Only anonymised data is sent.
+     */
+    GEMINI_API_KEY: z
+      .string()
+      .optional()
+      .transform((v) => v || undefined),
+    /** A model id or alias; the "-latest" alias follows Google's current Flash-Lite. */
+    GEMINI_MODEL: z.string().min(1).default('gemini-flash-lite-latest'),
+    GEMINI_API_BASE: z.url().default('https://generativelanguage.googleapis.com/v1beta'),
     /** Turns off login and code rate limits for end-to-end tests. Refused in production. */
     RATE_LIMITS_ENABLED: booleanString.default(true),
   })

@@ -11,6 +11,7 @@ import {
   furthestStep,
 } from '../../../../../../components/application-status';
 import { ApiError, api } from '../../../../../../lib/api-client';
+import { AiReviewCard } from './ai-review-card';
 import {
   type Assignee,
   type OrgApplicationDetail,
@@ -135,6 +136,14 @@ export function ApplicantView({ applicationId }: { applicationId: string }) {
             ) : null}
             {p.summary ? <p className="mt-4 text-sm whitespace-pre-line">{p.summary}</p> : null}
           </Card>
+
+          <AiReviewCard
+            orgId={org.id}
+            applicationId={app.id}
+            review={app.aiReview}
+            available={app.aiAvailable}
+            onReviewed={(aiReview) => setApp({ ...app, aiReview })}
+          />
 
           {app.screeningAnswers.length ? (
             <Card title="Screening answers">

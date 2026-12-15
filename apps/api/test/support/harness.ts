@@ -211,7 +211,7 @@ export async function platformAdmin(h: Harness, roleKey: string) {
 export async function uploadDocument(
   client: Client,
   input: {
-    kind: 'resume' | 'verification' | 'avatar' | 'cover' | 'post_image';
+    kind: 'resume' | 'verification' | 'avatar' | 'cover' | 'post_image' | 'listing_image';
     fileName: string;
     contentType: string;
     organizationId?: string;

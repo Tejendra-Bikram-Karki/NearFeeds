@@ -20,12 +20,22 @@ async function entries(): Promise<Entries> {
   return ((await res.json()) as { data: Entries }).data;
 }
 
+async function listings(): Promise<{ id: string; updatedAt: string; sector: { slug: string } }[]> {
+  const res = await fetch(`${apiBase()}/listings/sitemap`, {
+    headers: { accept: 'application/json' },
+    next: { revalidate },
+  }).catch(() => null);
+  if (!res?.ok) return [];
+  return ((await res.json()) as { data: Awaited<ReturnType<typeof listings>> }).data;
+}
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = siteUrl();
-  const [{ jobs, organizations }, index, sectors] = await Promise.all([
+  const [{ jobs, organizations }, index, sectors, places] = await Promise.all([
     entries(),
     browseIndex(),
     openSectors(),
+    listings(),
   ]);
   return [
     { url: `${base}/`, changeFrequency: 'daily', priority: 1 },
@@ -58,6 +68,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       lastModified: new Date(j.updatedAt),
       changeFrequency: 'weekly' as const,
       priority: 0.8,
+    })),
+    ...places.map((l) => ({
+      url: `${base}/explore/${l.sector.slug}/${l.id}`,
+      lastModified: new Date(l.updatedAt),
+      changeFrequency: 'weekly' as const,
+      priority: 0.75,
     })),
     ...organizations.map((o) => ({
       url: `${base}/companies/${o.slug}`,

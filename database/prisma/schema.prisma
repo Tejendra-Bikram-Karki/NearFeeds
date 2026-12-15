@@ -731,6 +731,7 @@ enum DocumentKind {
   avatar
   cover
   post_image
+  listing_image
 
   @@schema("talent")
 }
@@ -952,12 +953,13 @@ model Listing {
   /// Generated column (see migration): title and description for full-text search.
   search           Unsupported("tsvector")? @default(dbgenerated("to_tsvector('simple'::regconfig, (((title)::text || ' '::text) || (description)::text))"))
 
-  sector       Sector        @relation(fields: [sectorId], references: [id], onDelete: Restrict)
-  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  branch       Branch?       @relation(fields: [organizationId, branchId], references: [organizationId, id], onDelete: Restrict)
-  category     Category?     @relation(fields: [categoryId], references: [id], onDelete: SetNull)
-  createdBy    User          @relation("ListingCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  sector       Sector           @relation(fields: [sectorId], references: [id], onDelete: Restrict)
+  organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  branch       Branch?          @relation(fields: [organizationId, branchId], references: [organizationId, id], onDelete: Restrict)
+  category     Category?        @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  createdBy    User             @relation("ListingCreator", fields: [createdById], references: [id], onDelete: Restrict)
   job          JobPosting?
+  business     BusinessListing?
   applications Application[]
 
   savedBy SavedListing[]
@@ -970,6 +972,49 @@ model Listing {
   @@index([search], type: Gin, map: "listings_search_idx")
   @@index([title(ops: raw("gin_trgm_ops"))], type: Gin, map: "listings_title_trgm_idx")
   @@map("listings")
+  @@schema("market")
+}
+
+enum BusinessKind {
+  place
+  offer
+  tour
+
+  @@schema("market")
+}
+
+/// A listing outside Jobs: a shop, restaurant or stay (place), a deal (offer)
+/// or a trip (tour). The kind comes from the sector's config.
+model BusinessListing {
+  listingId       String       @id @map("listing_id") @db.Uuid
+  kind            BusinessKind
+  /// Prices in NPR. A single price sets only priceMin.
+  priceMin        Int?         @map("price_min")
+  priceMax        Int?         @map("price_max")
+  /// "per night", "per person", "per plate"...
+  priceUnit       String?      @map("price_unit") @db.VarChar(30)
+  discountPercent Int?         @map("discount_percent") @db.SmallInt
+  offerCode       String?      @map("offer_code") @db.VarChar(30)
+  /// Offers: when the deal runs. Tours: the next departure.
+  startsAt        DateTime?    @map("starts_at") @db.Timestamptz(3)
+  endsAt          DateTime?    @map("ends_at") @db.Timestamptz(3)
+  durationDays    Int?         @map("duration_days") @db.SmallInt
+  phone           String?      @db.VarChar(16)
+  website         String?      @db.VarChar(300)
+  openingHours    String?      @map("opening_hours") @db.VarChar(200)
+  features        String[]     @default([])
+  /// Photos (talent.documents of kind listing_image), first is the cover.
+  imageIds        String[]     @default([]) @map("image_ids") @db.Uuid
+  /// "vendor" for listings a business posted; importers set their own source.
+  source          String       @default("vendor") @db.VarChar(20)
+  externalId      String?      @map("external_id") @db.VarChar(200)
+
+  listing Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@unique([source, externalId])
+  @@index([imageIds], type: Gin)
+  @@index([kind])
+  @@map("business_listings")
   @@schema("market")
 }
 

@@ -13,6 +13,7 @@ import { HealthModule } from './health/health.module';
 import { IdentityModule } from './identity/identity.module';
 import { JobsModule } from './jobs/jobs.module';
 import { SectorsModule } from './sectors/sectors.module';
+import { ListingsModule } from './listings/listings.module';
 import { OrganizationsModule } from './organizations/organizations.module';
 import { DatabaseModule } from './infrastructure/database.module';
 import { MessagingModule } from './infrastructure/messaging/messaging.module';
@@ -59,6 +60,7 @@ import { RedisModule } from './infrastructure/redis.module';
     OrganizationsModule,
     JobsModule,
     SectorsModule,
+    ListingsModule,
     ApplicationsModule,
     FeedModule,
     MessagesModule,

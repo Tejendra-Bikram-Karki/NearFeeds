@@ -37,3 +37,23 @@ export const SECTOR_EMOJI: Record<string, string> = {
   laptop: '💻',
   users: '👥',
 };
+
+/** Sector kinds that businesses list themselves (everything except jobs). */
+export const BUSINESS_KINDS = ['place', 'offer', 'tour'] as const;
+export type BusinessKind = (typeof BUSINESS_KINDS)[number];
+
+export const BUSINESS_LISTING_RULES = {
+  /** How long a place or tour stays up before the business renews it. */
+  lifetimes: [30, 90, 180, 365],
+  maxImages: 6,
+  maxFeatures: 12,
+  maxDiscountPercent: 95,
+  pageSize: 24,
+} as const;
+
+/** What the form and cards call each kind. */
+export const BUSINESS_KIND_LABELS: Record<BusinessKind, string> = {
+  place: 'Place',
+  offer: 'Offer',
+  tour: 'Tour',
+};

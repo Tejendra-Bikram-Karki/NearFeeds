@@ -7,7 +7,7 @@ import Link from 'next/link';
 import { useParams, usePathname } from 'next/navigation';
 import { createContext, useContext, type ReactNode } from 'react';
 import { VerificationBadge } from '../../../../components/verification-badge';
-import type { Organization } from '../../../../lib/types';
+import type { Organization, Sector } from '../../../../lib/types';
 import { useApi } from '../../../../lib/use-api';
 
 interface OrgContextValue {
@@ -29,6 +29,8 @@ export function OrgShell({ children }: { children: ReactNode }) {
   const { orgId } = useParams<{ orgId: string }>();
   const pathname = usePathname();
   const { data: org, error, reload } = useApi<Organization>(`/orgs/${orgId}`);
+  const sectors = useApi<Sector[]>('/sectors');
+  const businessOpen = sectors.data?.some((s) => s.kind !== 'job') ?? false;
 
   if (error) {
     return (
@@ -46,6 +48,11 @@ export function OrgShell({ children }: { children: ReactNode }) {
   const tabs = [
     { href: base, label: 'Overview', show: true },
     { href: `${base}/jobs`, label: 'Jobs', show: can(O.JOBS_READ) },
+    {
+      href: `${base}/listings`,
+      label: 'Listings',
+      show: can(O.JOBS_READ) && (businessOpen || pathname.startsWith(`${base}/listings`)),
+    },
     {
       href: `${base}/applicants`,
       label: 'Applicants',

@@ -1,15 +1,29 @@
 import { SECTOR_EMOJI } from '@nearfeeds/constants';
 import { buttonVariants } from '@nearfeeds/ui';
-import type { Metadata } from 'next';
+import type { Metadata, Route } from 'next';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { SiteFooter } from '../../../../components/site-footer';
 import { SiteHeader } from '../../../../components/site-header';
-import { sectorWithCategories } from '../../../../lib/sectors';
+import { jsonLdString, siteUrl } from '../../../../lib/seo';
+import { sectorListings, sectorWithCategories } from '../../../../lib/sectors';
+import { ExploreSearch } from './explore-search';
 
 export const revalidate = 60;
 
-type Props = { params: Promise<{ sector: string }> };
+const chip = (on: boolean) =>
+  `inline-block rounded-full border px-4 py-2 text-sm transition ${
+    on
+      ? 'border-primary bg-primary text-primary-foreground'
+      : 'border-border bg-surface hover:border-primary/40'
+  }`;
+
+type Props = {
+  params: Promise<{ sector: string }>;
+  searchParams: Promise<{ category?: string | string[] }>;
+};
+
+const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { sector } = await params;
@@ -22,11 +36,28 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-export default async function SectorPage({ params }: Props) {
+export default async function SectorPage({ params, searchParams }: Props) {
   const { sector } = await params;
   if (sector === 'jobs') redirect('/jobs');
   const s = await sectorWithCategories(sector);
   if (!s) notFound();
+  const wanted = one((await searchParams).category);
+  const category = s.categories.find((c) => c.slug === wanted);
+  const listable = s.kind !== 'job';
+  const first = listable ? await sectorListings(s.slug, { category: category?.slug }) : null;
+  const itemList = first?.data.length
+    ? {
+        '@context': 'https://schema.org',
+        '@type': 'ItemList',
+        name: `${s.name} on NearFeeds`,
+        itemListElement: first.data.map((l, i) => ({
+          '@type': 'ListItem',
+          position: i + 1,
+          url: `${siteUrl()}/explore/${s.slug}/${l.id}`,
+          name: l.title,
+        })),
+      }
+    : null;
   return (
     <div className="flex min-h-dvh flex-col">
       <SiteHeader />
@@ -51,20 +82,54 @@ export default async function SectorPage({ params }: Props) {
         </div>
         {s.categories.length ? (
           <ul aria-label="Categories" className="mt-8 flex flex-wrap gap-2">
-            {s.categories.map((c) => (
-              <li
-                key={c.id}
-                className="rounded-full border border-border bg-surface px-4 py-2 text-sm"
+            <li>
+              <Link
+                href={`/explore/${s.slug}` as Route}
+                aria-current={category ? undefined : 'page'}
+                className={chip(!category)}
               >
-                {c.name}
+                All
+              </Link>
+            </li>
+            {s.categories.map((c) => (
+              <li key={c.id}>
+                <Link
+                  href={`/explore/${s.slug}?category=${c.slug}` as Route}
+                  aria-current={category?.slug === c.slug ? 'page' : undefined}
+                  className={chip(category?.slug === c.slug)}
+                >
+                  {c.name}
+                </Link>
               </li>
             ))}
           </ul>
         ) : null}
-        <div className="mt-8 rounded-2xl border border-dashed border-border bg-surface p-8 text-center">
-          <p className="font-semibold">Listings are opening soon</p>
+        {itemList ? (
+          <script
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{ __html: jsonLdString(itemList) }}
+          />
+        ) : null}
+        {first ? (
+          <div className="mt-8">
+            <ExploreSearch
+              key={category?.slug ?? 'all'}
+              sector={s.slug}
+              sectorName={s.name}
+              category={category?.slug}
+              initial={first}
+            />
+          </div>
+        ) : null}
+        <div className="mt-10 rounded-2xl border border-dashed border-border bg-surface p-8 text-center">
+          <p className="font-semibold">
+            {first?.total
+              ? `Own a business in ${s.name.toLowerCase()}?`
+              : 'Be the first to list here'}
+          </p>
           <p className="mt-1 text-sm text-muted-foreground">
-            Businesses can add their {s.name.toLowerCase()} from their NearFeeds business account.
+            Add your {s.name.toLowerCase()} from your NearFeeds business account. It is free, and
+            people nearby find you first.
           </p>
           <Link href="/employer" className={`${buttonVariants()} mt-4`}>
             List your business

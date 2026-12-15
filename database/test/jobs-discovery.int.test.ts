@@ -65,9 +65,11 @@ describe('job listing constraints', () => {
     await prisma.$disconnect();
   });
 
-  it('keeps job lifetimes between 7 and 90 days', async () => {
+  // Jobs are capped at 90 days by validation; places and tours may stay up a year.
+  it('keeps listing lifetimes between 7 and 365 days', async () => {
     await expect(listing({ lifetimeDays: 3 })).rejects.toThrow(/listings_lifetime_chk/);
-    await expect(listing({ lifetimeDays: 120 })).rejects.toThrow(/listings_lifetime_chk/);
+    await expect(listing({ lifetimeDays: 400 })).rejects.toThrow(/listings_lifetime_chk/);
+    await listing({ lifetimeDays: 365 });
   });
 
   it('requires publication dates on live and paused jobs', async () => {

@@ -10,7 +10,7 @@ export interface UploadedDocument {
 /** Uploads a file through the API's signed-URL flow. */
 export async function uploadDocument(
   file: File,
-  kind: 'resume' | 'verification' | 'avatar' | 'cover' | 'post_image',
+  kind: 'resume' | 'verification' | 'avatar' | 'cover' | 'post_image' | 'listing_image',
   organizationId?: string,
 ): Promise<UploadedDocument> {
   const created = await api<{

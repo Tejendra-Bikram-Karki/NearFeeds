@@ -435,7 +435,7 @@ export class JobsService {
       this.prisma.organization.findMany({
         where: {
           status: 'active',
-          listings: { some: { status: 'published', expiresAt: { gt: now } } },
+          listings: { some: { status: 'published', expiresAt: { gt: now }, job: { isNot: null } } },
         },
         select: { slug: true, updatedAt: true },
         orderBy: { updatedAt: 'desc' },

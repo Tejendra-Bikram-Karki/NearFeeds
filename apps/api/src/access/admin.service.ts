@@ -57,15 +57,17 @@ export class AdminService {
     const can = (p: string) => access.permissions.has(p);
     const weekAgo = new Date(Date.now() - 7 * 86_400_000);
     const now = new Date();
-    const [jobs, verification, organizations, users, applications, posts, sectors] =
+    const [jobs, verification, organizations, users, applications, posts, sectors, listings] =
       await Promise.all([
         can(P.LISTINGS_READ)
           ? Promise.all([
-              this.prisma.listing.count({ where: { status: 'pending_approval' } }),
               this.prisma.listing.count({
-                where: { status: 'published', expiresAt: { gt: now } },
+                where: { status: 'pending_approval', job: { isNot: null } },
               }),
-              this.prisma.listing.count({ where: { status: 'rejected' } }),
+              this.prisma.listing.count({
+                where: { status: 'published', expiresAt: { gt: now }, job: { isNot: null } },
+              }),
+              this.prisma.listing.count({ where: { status: 'rejected', job: { isNot: null } } }),
             ]).then(([pending, live, declined]) => ({ pending, live, declined }))
           : null,
         can(P.VERIFICATION_READ)
@@ -110,6 +112,16 @@ export class AdminService {
               this.prisma.sector.count(),
             ]).then(([active, total]) => ({ active, total }))
           : null,
+        can(P.LISTINGS_READ)
+          ? Promise.all([
+              this.prisma.listing.count({
+                where: { status: 'pending_approval', business: { isNot: null } },
+              }),
+              this.prisma.listing.count({
+                where: { status: 'published', expiresAt: { gt: now }, business: { isNot: null } },
+              }),
+            ]).then(([pending, live]) => ({ pending, live }))
+          : null,
       ]);
     return {
       roles: access.roles,
@@ -120,6 +132,7 @@ export class AdminService {
       applications,
       posts,
       sectors,
+      listings,
     };
   }
 

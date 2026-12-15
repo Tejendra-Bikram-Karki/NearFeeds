@@ -614,3 +614,94 @@ export interface AdminSector extends Sector {
   categories: number;
   liveListings: number;
 }
+
+export type BusinessKind = 'place' | 'offer' | 'tour';
+
+/** A place, offer or tour in a list. */
+export interface ListingCard {
+  id: string;
+  title: string;
+  publishedAt: string | null;
+  sector: { slug: string; name: string };
+  category: { slug: string; name: string } | null;
+  organization: { name: string; slug: string; verification: string };
+  area: string | null;
+  kind: BusinessKind;
+  priceMin: number | null;
+  priceMax: number | null;
+  priceUnit: string | null;
+  discountPercent: number | null;
+  endsAt: string | null;
+  durationDays: number | null;
+  imageId: string | null;
+  distanceKm: number | null;
+}
+
+export interface ListingPage {
+  data: ListingCard[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+/** A business listing as its organization sees it. */
+export interface BusinessListing {
+  id: string;
+  organizationId: string;
+  title: string;
+  description: string;
+  status: string;
+  displayStatus: string;
+  moderationReason: string | null;
+  lifetimeDays: number;
+  publishedAt: string | null;
+  expiresAt: string | null;
+  closedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  sector: { slug: string; name: string; icon: string | null };
+  category: { id: string; slug: string; name: string } | null;
+  branch: { id: string; name: string; location: LocationSummary } | null;
+  kind: BusinessKind;
+  priceMin: number | null;
+  priceMax: number | null;
+  priceUnit: string | null;
+  discountPercent: number | null;
+  offerCode: string | null;
+  startsAt: string | null;
+  endsAt: string | null;
+  durationDays: number | null;
+  phone: string | null;
+  website: string | null;
+  openingHours: string | null;
+  features: string[];
+  imageIds: string[];
+}
+
+export interface PublicListing extends Omit<BusinessListing, 'moderationReason'> {
+  organization: {
+    id: string;
+    name: string;
+    slug: string;
+    verification: string;
+    website: string | null;
+  };
+  place: { lat: number; lng: number } | null;
+}
+
+export const listingImageUrl = (id: string) => `/api/v1/listings/media/${id}`;
+
+/** "NPR 150 to 450 per plate", "From NPR 2,000 per night". */
+export function formatPrice(
+  min: number | null,
+  max: number | null,
+  unit: string | null,
+): string | null {
+  const f = (n: number) => `NPR ${n.toLocaleString('en-IN')}`;
+  const u = unit ? ` ${unit}` : '';
+  if (min !== null && max !== null)
+    return min === max ? `${f(min)}${u}` : `${f(min)} to ${f(max)}${u}`;
+  if (min !== null) return `From ${f(min)}${u}`;
+  if (max !== null) return `Up to ${f(max)}${u}`;
+  return null;
+}

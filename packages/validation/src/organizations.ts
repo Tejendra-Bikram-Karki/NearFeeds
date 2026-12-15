@@ -143,7 +143,7 @@ export const transferOwnershipSchema = z.object({
 
 export const documentUploadSchema = z
   .object({
-    kind: z.enum(['resume', 'verification', 'avatar', 'cover', 'post_image']),
+    kind: z.enum(['resume', 'verification', 'avatar', 'cover', 'post_image', 'listing_image']),
     fileName: z.string().trim().min(1).max(200),
     contentType: z.string().trim().min(1).max(100),
     sizeBytes: z.number().int().min(1),

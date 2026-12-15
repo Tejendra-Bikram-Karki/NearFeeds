@@ -36,7 +36,7 @@ export class HomeStatsService {
       this.prisma.organization.count({
         where: {
           status: 'active',
-          listings: { some: { status: 'published', expiresAt: { gt: now } } },
+          listings: { some: { status: 'published', expiresAt: { gt: now }, job: { isNot: null } } },
         },
       }),
       this.prisma.category.findMany({
@@ -61,6 +61,7 @@ export class HomeStatsService {
         JOIN org.branches b ON b.id = li.branch_id
         JOIN geo.locations l ON l.id = b.location_id
         JOIN org.organizations o ON o.id = li.organization_id
+        JOIN jobs.job_postings jp ON jp.listing_id = li.id
         WHERE li.status = 'published' AND li.expires_at > now() AND o.status = 'active'
           AND l.district IS NOT NULL
         GROUP BY l.district

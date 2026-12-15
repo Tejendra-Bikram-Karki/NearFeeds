@@ -51,7 +51,10 @@ function Stat({
 export function AdminHome() {
   const { data: o } = useAdminOverview();
   const waiting =
-    (o.jobs?.pending ?? 0) + (o.verification?.pending ?? 0) + (o.posts?.reported ?? 0);
+    (o.jobs?.pending ?? 0) +
+    (o.verification?.pending ?? 0) +
+    (o.posts?.reported ?? 0) +
+    (o.listings?.pending ?? 0);
 
   return (
     <div className="space-y-8">
@@ -71,6 +74,15 @@ export function AdminHome() {
               value={o.jobs.pending}
               hint="From employers without the Business Verified badge"
               href="/admin/jobs"
+              attention
+            />
+          ) : null}
+          {o.listings?.pending ? (
+            <Stat
+              label="Listings waiting for approval"
+              value={o.listings.pending}
+              hint="Places, offers and tours from businesses"
+              href={'/admin/listings' as Route}
               attention
             />
           ) : null}

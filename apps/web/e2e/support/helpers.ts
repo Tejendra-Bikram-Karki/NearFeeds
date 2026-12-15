@@ -205,3 +205,13 @@ export async function publishJob(
   // Unverified employers' jobs wait for approval; publishJob returns either way.
   return id;
 }
+
+/** Switches a sector on or off straight in the database (tests restore it after). */
+export async function setSectorActive(slug: string, isActive: boolean): Promise<void> {
+  const prisma = createPrismaClient({ connectionString: process.env['DATABASE_URL']! });
+  try {
+    await prisma.sector.update({ where: { slug }, data: { isActive } });
+  } finally {
+    await prisma.$disconnect();
+  }
+}

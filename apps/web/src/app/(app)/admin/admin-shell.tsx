@@ -17,6 +17,7 @@ export interface AdminOverview {
   applications: { total: number; thisWeek: number } | null;
   posts: { reported: number } | null;
   sectors: { active: number; total: number } | null;
+  listings: { pending: number; live: number } | null;
 }
 
 const OverviewContext = createContext<{ data: AdminOverview; reload: () => void } | null>(null);
@@ -40,6 +41,12 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const tabs: { href: Route; label: string; count?: number | undefined; show: boolean }[] = [
     { href: '/admin', label: 'Overview', show: true },
     { href: '/admin/jobs', label: 'Job reviews', count: o.jobs?.pending, show: Boolean(o.jobs) },
+    {
+      href: '/admin/listings' as Route,
+      label: 'Listing reviews',
+      count: o.listings?.pending,
+      show: Boolean(o.listings),
+    },
     {
       href: '/admin/verification',
       label: 'Verification',

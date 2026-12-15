@@ -1,5 +1,5 @@
 import { APP_NAME } from '@nearfeeds/constants';
-import type { PublicJob } from './types';
+import type { PublicJob, PublicListing } from './types';
 
 /** The public origin of the site, for canonical links, sitemaps and share cards. */
 export function siteUrl(): string {
@@ -104,4 +104,99 @@ export function jobPostingJsonLd(job: PublicJob): Record<string, unknown> {
     posting['baseSalary'] = { '@type': 'MonetaryAmount', currency: 'NPR', value };
   }
   return posting;
+}
+
+const PLACE_TYPE: Record<string, string> = {
+  restaurants: 'Restaurant',
+  stays: 'LodgingBusiness',
+  shops: 'Store',
+};
+
+/**
+ * schema.org markup for a business listing: a LocalBusiness subtype for
+ * places, an Offer for deals and a TouristTrip for tours.
+ */
+export function listingJsonLd(l: PublicListing): Record<string, unknown> {
+  const url = `${siteUrl()}/explore/${l.sector.slug}/${l.id}`;
+  const loc = l.branch?.location;
+  const address = loc
+    ? {
+        '@type': 'PostalAddress',
+        ...(loc.addressLine ? { streetAddress: loc.addressLine } : {}),
+        ...(loc.municipality ? { addressLocality: loc.municipality } : {}),
+        ...(loc.district || loc.province ? { addressRegion: loc.district ?? loc.province } : {}),
+        addressCountry: 'NP',
+      }
+    : undefined;
+  const geo = l.place
+    ? { '@type': 'GeoCoordinates', latitude: l.place.lat, longitude: l.place.lng }
+    : undefined;
+  const images = l.imageIds.map((id) => `${siteUrl()}/api/v1/listings/media/${id}`);
+  const business = {
+    '@type': PLACE_TYPE[l.sector.slug] ?? 'LocalBusiness',
+    name: l.kind === 'place' ? l.title : l.organization.name,
+    ...(address ? { address } : {}),
+    ...(geo ? { geo } : {}),
+    ...(l.phone ? { telephone: l.phone } : {}),
+  };
+  const price =
+    l.priceMin !== null
+      ? { price: l.priceMin, priceCurrency: 'NPR' }
+      : l.priceMax !== null
+        ? { price: l.priceMax, priceCurrency: 'NPR' }
+        : {};
+  if (l.kind === 'offer') {
+    return {
+      '@context': 'https://schema.org',
+      '@type': 'Offer',
+      name: l.title,
+      description: summary(l.description, 500),
+      url,
+      ...(images.length ? { image: images } : {}),
+      ...price,
+      ...(l.startsAt ? { validFrom: l.startsAt } : {}),
+      ...(l.endsAt ? { validThrough: l.endsAt } : {}),
+      availability: 'https://schema.org/InStock',
+      seller: business,
+    };
+  }
+  if (l.kind === 'tour') {
+    return {
+      '@context': 'https://schema.org',
+      '@type': 'TouristTrip',
+      name: l.title,
+      description: summary(l.description, 500),
+      url,
+      ...(images.length ? { image: images } : {}),
+      provider: business,
+      ...(l.priceMin !== null || l.priceMax !== null
+        ? { offers: { '@type': 'Offer', ...price, url } }
+        : {}),
+    };
+  }
+  return {
+    '@context': 'https://schema.org',
+    ...business,
+    description: summary(l.description, 500),
+    url,
+    ...(images.length ? { image: images } : {}),
+    ...(l.openingHours ? { openingHours: l.openingHours } : {}),
+    ...(l.priceMin !== null || l.priceMax !== null
+      ? {
+          priceRange: [l.priceMin, l.priceMax]
+            .filter((n) => n !== null)
+            .map((n) => `NPR ${n}`)
+            .join(' - '),
+        }
+      : {}),
+    ...(l.features.length
+      ? {
+          amenityFeature: l.features.map((f) => ({
+            '@type': 'LocationFeatureSpecification',
+            name: f,
+            value: true,
+          })),
+        }
+      : {}),
+  };
 }

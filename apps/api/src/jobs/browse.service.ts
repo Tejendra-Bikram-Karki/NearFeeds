@@ -48,6 +48,7 @@ export class BrowseService {
         JOIN org.branches b ON b.id = li.branch_id
         JOIN geo.locations l ON l.id = b.location_id
         JOIN org.organizations o ON o.id = li.organization_id
+        JOIN jobs.job_postings jp ON jp.listing_id = li.id
         WHERE li.status = 'published' AND li.expires_at > now() AND o.status = 'active'
         GROUP BY l.district
       )

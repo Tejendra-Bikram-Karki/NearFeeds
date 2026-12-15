@@ -20,6 +20,7 @@ import {
 } from '@nearfeeds/constants';
 import type { PrismaClient } from '@nearfeeds/database';
 import {
+  browsePageSchema,
   candidateDiscoverySchema,
   jobActionSchema,
   adminJobListQuerySchema,
@@ -39,6 +40,7 @@ import type { AuthContext, AuthedRequest } from '../identity/auth.types';
 import { Auth, Public } from '../identity/decorators';
 import { PRISMA } from '../infrastructure/database.module';
 import { type OrgRequest, RequireOrgPermissions } from '../organizations/org-permissions.guard';
+import { BrowseService } from './browse.service';
 import { DiscoveryService } from './discovery.service';
 import { HomeStatsService } from './home-stats.service';
 import { JobsService } from './jobs.service';
@@ -59,6 +61,7 @@ export class JobsController {
     private readonly jobs: JobsService,
     private readonly discovery: DiscoveryService,
     private readonly homeStats: HomeStatsService,
+    private readonly browse: BrowseService,
     @Inject(PRISMA) private readonly prisma: PrismaClient,
   ) {}
 
@@ -177,6 +180,35 @@ export class JobsController {
   @Get('stats/home')
   async home() {
     return { data: await this.homeStats.get() };
+  }
+
+  /** Places and categories that have landing pages, with live job counts. */
+  @Public()
+  @Get('browse')
+  async browseIndex() {
+    const [places, categories] = await Promise.all([
+      this.browse.districts(),
+      this.browse.categories(),
+    ]);
+    return { data: { places, categories } };
+  }
+
+  @Public()
+  @Get('browse/places/:slug')
+  async browsePlace(
+    @Param('slug') slug: string,
+    @Query(new ZodPipe(browsePageSchema)) query: z.output<typeof browsePageSchema>,
+  ) {
+    return { data: await this.browse.byDistrict(slug.toLowerCase(), query.page) };
+  }
+
+  @Public()
+  @Get('browse/categories/:slug')
+  async browseCategory(
+    @Param('slug') slug: string,
+    @Query(new ZodPipe(browsePageSchema)) query: z.output<typeof browsePageSchema>,
+  ) {
+    return { data: await this.browse.byCategory(slug.toLowerCase(), query.page) };
   }
 
   /** Live jobs and companies for the web sitemap. */

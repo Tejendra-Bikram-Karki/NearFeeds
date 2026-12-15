@@ -30,3 +30,38 @@ test('public pages are ready for search engines and link previews', async ({ pag
   await page.goto('/login');
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
 });
+
+test('place and category pages list jobs for search engines', async ({ page, request }) => {
+  const employer = await verifiedEmployer('seo-browse');
+  await publishJob(employer, `Bookkeeper ${randomUUID().slice(0, 6)}`);
+  await employer.session.dispose();
+
+  await page.goto('/jobs/category/accounting-finance');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Accounting and finance jobs');
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+    'href',
+    /\/jobs\/category\/accounting-finance$/,
+  );
+  const types = await page
+    .locator('script[type="application/ld+json"]')
+    .evaluateAll((els) =>
+      els.flatMap((e) => JSON.parse(e.textContent!).map((x: { '@type': string }) => x['@type'])),
+    );
+  expect(types).toEqual(['BreadcrumbList', 'ItemList']);
+  // Lists are cached for five minutes, so the job just posted may not be on it yet.
+  await expect(page.getByText(/^\d[\d,]* open jobs?/)).toBeVisible();
+  await expect(page.locator('main article').first()).toBeVisible();
+  await page
+    .getByRole('link', { name: /^Jobs in Kathmandu/ })
+    .first()
+    .click();
+  await expect(page).toHaveURL(/\/jobs\/in\/kathmandu$/);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Jobs in Kathmandu');
+  await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toContainText(
+    'Jobs in Kathmandu',
+  );
+
+  expect((await request.get('/jobs/in/atlantis')).status()).toBe(404);
+  const llms = await request.get('/llms.txt');
+  expect(await llms.text()).toContain('# NearFeeds');
+});

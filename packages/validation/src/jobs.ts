@@ -181,3 +181,8 @@ export const localitySearchSchema = z.object({ q: z.string().trim().min(1).max(1
 export const candidateCategoriesSchema = z.object({
   categoryIds: z.array(z.uuid()).max(5, 'Choose up to 5 categories.'),
 });
+
+/** A page of a public job list (search-engine landing pages). */
+export const browsePageSchema = z.object({
+  page: z.coerce.number().int().min(1).max(500).default(1),
+});

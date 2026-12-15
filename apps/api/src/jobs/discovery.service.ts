@@ -91,7 +91,7 @@ export function jobCard(
     category: row.category,
     organization: row.organization,
     area: row.branch
-      ? [row.branch.location.municipality, row.branch.location.district]
+      ? [...new Set([row.branch.location.municipality, row.branch.location.district])]
           .filter(Boolean)
           .join(', ') || null
       : [j.remoteDistrict, j.remoteProvince].filter(Boolean).join(', ') || 'Anywhere in Nepal',

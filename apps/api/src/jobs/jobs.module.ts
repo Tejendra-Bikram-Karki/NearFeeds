@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { RateLimitService } from '../common/rate-limit.service';
+import { BrowseService } from './browse.service';
 import { DiscoveryService } from './discovery.service';
 import { HomeStatsService } from './home-stats.service';
 import { JobsController } from './jobs.controller';
@@ -10,6 +11,13 @@ import { SavedJobsService } from './saved-jobs.service';
 /** Job postings, their moderation, and location discovery for jobs and candidates. */
 @Module({
   controllers: [JobsController, SavedJobsController],
-  providers: [JobsService, DiscoveryService, SavedJobsService, RateLimitService, HomeStatsService],
+  providers: [
+    JobsService,
+    DiscoveryService,
+    SavedJobsService,
+    RateLimitService,
+    HomeStatsService,
+    BrowseService,
+  ],
 })
 export class JobsModule {}

@@ -641,7 +641,7 @@ export interface Sector {
   icon: string | null;
   isActive: boolean;
   sortOrder: number;
-  kind: 'job' | 'place' | 'offer' | 'tour' | 'people';
+  kind: 'job' | 'place' | 'offer' | 'tour' | 'people' | 'media';
 }
 
 export interface AdminSector extends Sector {

@@ -140,7 +140,15 @@ export const transferOwnershipSchema = z.object({
 
 export const documentUploadSchema = z
   .object({
-    kind: z.enum(['resume', 'verification', 'avatar', 'cover', 'post_image', 'listing_image']),
+    kind: z.enum([
+      'resume',
+      'verification',
+      'avatar',
+      'cover',
+      'post_image',
+      'listing_image',
+      'reel_video',
+    ]),
     fileName: z.string().trim().min(1).max(200),
     contentType: z.string().trim().min(1).max(100),
     sizeBytes: z.number().int().min(1),
@@ -157,7 +165,9 @@ export const documentUploadSchema = z
             ? 'Upload a PDF or Word file.'
             : d.kind === 'verification'
               ? 'Upload a PDF, JPG or PNG file.'
-              : 'Upload a JPG, PNG or WebP image.',
+              : d.kind === 'reel_video'
+                ? 'Upload an MP4, WebM or MOV video.'
+                : 'Upload a JPG, PNG or WebP image.',
       });
     }
     if (d.sizeBytes > rules.maxBytes) {

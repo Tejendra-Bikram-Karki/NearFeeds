@@ -6,6 +6,7 @@ import {
   currencyForCountry,
   DOCUMENT_RULES,
   SECTOR_EMOJI,
+  isBusinessKind,
 } from '@nearfeeds/constants';
 import { Alert, Button, Field, Input, Select, Textarea, cn } from '@nearfeeds/ui';
 import { useEffect, useState } from 'react';
@@ -94,7 +95,7 @@ export function ListingForm(props: Props) {
   if (!sectors.data || !branches.data) {
     return <p className="text-sm text-muted-foreground">Loading...</p>;
   }
-  const open = sectors.data.filter((s) => s.kind !== 'job' && s.kind !== 'people');
+  const open = sectors.data.filter((s) => isBusinessKind(s.kind));
   if (!open.length && !props.initial) {
     return (
       <Alert>

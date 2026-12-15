@@ -5,6 +5,7 @@ import { Alert, Card } from '@nearfeeds/ui';
 import { useState } from 'react';
 import { Switch } from '../../../../components/switch';
 import { ApiError, api } from '../../../../lib/api-client';
+import type { Route } from 'next';
 import Link from 'next/link';
 import type { AdminSector } from '../../../../lib/types';
 import { IMPORTABLE, PlaceImport } from './place-import';
@@ -16,6 +17,7 @@ const KIND_LABELS: Record<AdminSector['kind'], string> = {
   offer: 'Offers and deals',
   tour: 'Tours and trips',
   people: 'People who opt in',
+  media: 'Short videos and sponsored reels',
 };
 
 /** Switch sectors on and off for the whole platform. */
@@ -66,7 +68,7 @@ export function SectorsAdmin() {
                     {s.name}
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    {s.kind === 'people'
+                    {s.kind === 'people' || s.kind === 'media'
                       ? KIND_LABELS[s.kind]
                       : `${KIND_LABELS[s.kind]} · ${s.categories} categories · ${s.liveListings} live`}
                   </p>
@@ -78,6 +80,16 @@ export function SectorsAdmin() {
                       reports pause a walker at once.{' '}
                       <Link href="/admin/walk" className="text-primary hover:underline">
                         Review reports
+                      </Link>
+                    </p>
+                  ) : null}
+                  {s.kind === 'media' ? (
+                    <p className="mt-2 text-xs text-muted-foreground">
+                      Sponsored reels run only after you approve them. Members collect in-app points
+                      (no cash value) once per ad, after 10 seconds of watching, up to 200 a day.
+                      Three reports hide a reel until you review it.{' '}
+                      <Link href={'/admin/earn' as Route} className="text-primary hover:underline">
+                        Review ads and reports
                       </Link>
                     </p>
                   ) : null}

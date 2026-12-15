@@ -13,3 +13,4 @@ export * from './feed';
 export * from './messages';
 export * from './geo';
 export * from './walk';
+export * from './earn';

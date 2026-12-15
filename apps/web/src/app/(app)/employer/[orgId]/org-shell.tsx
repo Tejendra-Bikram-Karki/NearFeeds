@@ -1,6 +1,6 @@
 'use client';
 
-import { ORGANIZATION_PERMISSIONS as O } from '@nearfeeds/constants';
+import { isBusinessKind, ORGANIZATION_PERMISSIONS as O } from '@nearfeeds/constants';
 import { Alert, cn } from '@nearfeeds/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
@@ -30,7 +30,8 @@ export function OrgShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const { data: org, error, reload } = useApi<Organization>(`/orgs/${orgId}`);
   const sectors = useApi<Sector[]>('/sectors');
-  const businessOpen = sectors.data?.some((s) => s.kind !== 'job' && s.kind !== 'people') ?? false;
+  const businessOpen = sectors.data?.some((s) => isBusinessKind(s.kind)) ?? false;
+  const earnOpen = sectors.data?.some((s) => s.slug === 'earn') ?? false;
 
   if (error) {
     return (
@@ -58,6 +59,11 @@ export function OrgShell({ children }: { children: ReactNode }) {
       label: 'Applicants',
       show: can(O.APPLICATIONS_READ) || can(O.INTERVIEWS_FEEDBACK_WRITE),
     },
+    {
+      href: `${base}/ads`,
+      label: 'Sponsored reels',
+      show: can(O.PROFILE_READ) && (earnOpen || pathname.startsWith(`${base}/ads`)),
+    },
     { href: `${base}/candidates`, label: 'Find candidates', show: can(O.CANDIDATES_SEARCH) },
     { href: `${base}/branches`, label: 'Branches', show: can(O.BRANCHES_READ) },
     { href: `${base}/team`, label: 'Team', show: can(O.MEMBERS_MANAGE) },
@@ -71,7 +77,7 @@ export function OrgShell({ children }: { children: ReactNode }) {
       <div className="space-y-6">
         <div>
           <Link href="/employer" className="text-sm text-muted-foreground hover:underline">
-            Employer
+            Organization
           </Link>
           <div className="mt-1 flex flex-wrap items-center gap-3">
             <h1 className="text-2xl font-semibold tracking-tight">{org.name}</h1>

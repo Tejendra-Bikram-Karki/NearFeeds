@@ -84,6 +84,13 @@ model User {
   walkInvitesReceived  WalkInvite[]         @relation("WalkInviteTo")
   walkReportsMade      WalkReport[]         @relation("WalkReporter")
   walkReportsAgainst   WalkReport[]         @relation("WalkReported")
+  reels                Reel[]
+  reelLikes            ReelLike[]
+  reelComments         ReelComment[]
+  reelReposts          ReelRepost[]
+  reelViews            ReelView[]
+  reelReports          ReelReport[]
+  pointsEntries        PointsEntry[]
 
   @@index([fullName(ops: raw("gin_trgm_ops"))], type: Gin, map: "users_full_name_trgm_idx")
   @@map("users")
@@ -389,6 +396,7 @@ model Organization {
   listings             Listing[]
   blockedBy            EmployerBlock[]
   applications         Application[]
+  adCampaigns          AdCampaign[]
 
   @@map("organizations")
   @@schema("org")
@@ -740,6 +748,7 @@ enum DocumentKind {
   cover
   post_image
   listing_image
+  reel_video
 
   @@schema("talent")
 }
@@ -773,6 +782,7 @@ model Document {
   resumeOf             CandidateProfile?             @relation("ProfileResume")
   avatarOf             User?                         @relation("UserAvatar")
   postImage            PostImage?
+  reel                 Reel?
   coverOf              User?                         @relation("UserCover")
   sentWithApplications Application[]                 @relation("ApplicationResume")
   verificationRequests VerificationRequestDocument[]
@@ -1584,5 +1594,208 @@ model WalkReport {
   @@unique([reporterUserId, reportedUserId])
   @@index([status, createdAt])
   @@map("walk_reports")
+  @@schema("social")
+}
+
+// ---------------------------------------------------------------------------
+// Earn: short videos, sponsored reels and in-app points
+// ---------------------------------------------------------------------------
+
+enum ReelStatus {
+  published
+  /// Hidden automatically after several reports, until a moderator looks.
+  hidden
+  removed
+
+  @@schema("social")
+}
+
+enum AdCampaignStatus {
+  pending
+  active
+  paused
+  rejected
+  ended
+
+  @@schema("social")
+}
+
+enum ReelReportStatus {
+  open
+  actioned
+  dismissed
+
+  @@schema("social")
+}
+
+enum PointsReason {
+  ad_view
+  admin_adjust
+
+  @@schema("social")
+}
+
+/// A short vertical video. Sponsored reels also have an AdCampaign.
+model Reel {
+  id              String     @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  authorUserId    String     @map("author_user_id") @db.Uuid
+  /// Set for sponsored reels: shown under the organization's name.
+  organizationId  String?    @map("organization_id") @db.Uuid
+  videoDocumentId String     @unique @map("video_document_id") @db.Uuid
+  caption         String?    @db.VarChar(500)
+  status          ReelStatus @default(published)
+  likeCount       Int        @default(0) @map("like_count")
+  commentCount    Int        @default(0) @map("comment_count")
+  repostCount     Int        @default(0) @map("repost_count")
+  shareCount      Int        @default(0) @map("share_count")
+  viewCount       Int        @default(0) @map("view_count")
+  createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  author   User          @relation(fields: [authorUserId], references: [id], onDelete: Cascade)
+  video    Document      @relation(fields: [videoDocumentId], references: [id], onDelete: Restrict)
+  campaign AdCampaign?
+  likes    ReelLike[]
+  comments ReelComment[]
+  reposts  ReelRepost[]
+  views    ReelView[]
+  reports  ReelReport[]
+  points   PointsEntry[]
+
+  @@index([status, createdAt])
+  @@index([authorUserId, createdAt])
+  @@map("reels")
+  @@schema("social")
+}
+
+model ReelLike {
+  reelId    String   @map("reel_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  reel Reel @relation(fields: [reelId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([reelId, userId])
+  @@map("reel_likes")
+  @@schema("social")
+}
+
+model ReelComment {
+  id        String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  reelId    String    @map("reel_id") @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  body      String    @db.VarChar(500)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(3)
+
+  reel Reel @relation(fields: [reelId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([reelId, createdAt])
+  @@map("reel_comments")
+  @@schema("social")
+}
+
+model ReelRepost {
+  reelId    String   @map("reel_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  reel Reel @relation(fields: [reelId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([reelId, userId])
+  @@index([userId, createdAt])
+  @@map("reel_reposts")
+  @@schema("social")
+}
+
+/// One watch session. Sponsored reels pay only for a session the server
+/// started and that stayed open long enough by the server's own clock.
+model ReelView {
+  id          String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  reelId      String    @map("reel_id") @db.Uuid
+  userId      String    @map("user_id") @db.Uuid
+  startedAt   DateTime  @default(now()) @map("started_at") @db.Timestamptz(3)
+  completedAt DateTime? @map("completed_at") @db.Timestamptz(3)
+  watchedMs   Int?      @map("watched_ms")
+
+  reel Reel @relation(fields: [reelId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, startedAt])
+  @@map("reel_views")
+  @@schema("social")
+}
+
+model ReelReport {
+  id             String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  reelId         String           @map("reel_id") @db.Uuid
+  reporterUserId String           @map("reporter_user_id") @db.Uuid
+  reason         String           @db.VarChar(40)
+  details        String?          @db.VarChar(1000)
+  status         ReelReportStatus @default(open)
+  reviewedById   String?          @map("reviewed_by_id") @db.Uuid
+  reviewedAt     DateTime?        @map("reviewed_at") @db.Timestamptz(3)
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  reel     Reel @relation(fields: [reelId], references: [id], onDelete: Cascade)
+  reporter User @relation(fields: [reporterUserId], references: [id], onDelete: Cascade)
+
+  @@unique([reelId, reporterUserId])
+  @@index([status, createdAt])
+  @@map("reel_reports")
+  @@schema("social")
+}
+
+/// An organization's sponsored reel. Runs only after a platform admin approves it.
+model AdCampaign {
+  id             String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  reelId         String           @unique @map("reel_id") @db.Uuid
+  organizationId String           @map("organization_id") @db.Uuid
+  createdById    String           @map("created_by_id") @db.Uuid
+  linkUrl        String?          @map("link_url") @db.VarChar(500)
+  linkLabel      String?          @map("link_label") @db.VarChar(40)
+  /// Points a member collects for one full sponsored view.
+  rewardPoints   Int              @map("reward_points")
+  maxViews       Int              @map("max_views")
+  paidViews      Int              @default(0) @map("paid_views")
+  status         AdCampaignStatus @default(pending)
+  reviewNote     String?          @map("review_note") @db.VarChar(500)
+  reviewedById   String?          @map("reviewed_by_id") @db.Uuid
+  reviewedAt     DateTime?        @map("reviewed_at") @db.Timestamptz(3)
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  reel         Reel          @relation(fields: [reelId], references: [id], onDelete: Cascade)
+  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  points       PointsEntry[]
+
+  @@index([status, createdAt])
+  @@index([organizationId, createdAt])
+  @@map("ad_campaigns")
+  @@schema("social")
+}
+
+/// The points ledger. A balance is the sum of a member's entries; entries are never edited.
+model PointsEntry {
+  id          String       @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId      String       @map("user_id") @db.Uuid
+  delta       Int
+  reason      PointsReason
+  reelId      String?      @map("reel_id") @db.Uuid
+  campaignId  String?      @map("campaign_id") @db.Uuid
+  note        String?      @db.VarChar(300)
+  createdById String?      @map("created_by_id") @db.Uuid
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user     User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reel     Reel?       @relation(fields: [reelId], references: [id], onDelete: SetNull)
+  campaign AdCampaign? @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, campaignId], where: raw("reason = 'ad_view'"), map: "points_entries_one_ad_reward")
+  @@index([userId, createdAt])
+  @@map("points_entries")
   @@schema("social")
 }

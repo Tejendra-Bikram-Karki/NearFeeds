@@ -119,6 +119,15 @@ export const SECTORS = [
       'Adults find people nearby to walk with. Approximate areas only, and both must say yes before chatting.',
     kind: 'people',
   },
+  {
+    slug: 'earn',
+    name: 'Earn',
+    icon: 'play',
+    isActive: false,
+    description:
+      'Watch short videos, like, comment and share, and collect points for sponsored reels.',
+    kind: 'media',
+  },
 ] as const;
 
 /** Starter categories for the non-job sectors. */

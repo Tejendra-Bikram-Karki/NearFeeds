@@ -1,6 +1,12 @@
 /** Response shapes the web app reads from the API. */
 
-import { countryName, formatMoney } from '@nearfeeds/constants';
+import {
+  type SectorField,
+  type SectorFieldType,
+  type SectorFieldValue,
+  countryName,
+  formatMoney,
+} from '@nearfeeds/constants';
 
 export interface LocationSummary {
   id: string;
@@ -642,11 +648,37 @@ export interface Sector {
   isActive: boolean;
   sortOrder: number;
   kind: 'job' | 'place' | 'offer' | 'tour' | 'people' | 'media';
+  /** Extra listing fields a platform admin defined for this sector. */
+  fields: SectorField[];
+  /** Ships with NearFeeds: can be switched off but not deleted. */
+  isBuiltIn: boolean;
 }
 
 export interface AdminSector extends Sector {
   categories: number;
   liveListings: number;
+}
+
+/** One sector with everything a platform admin can change. */
+export interface AdminSectorDetail extends Sector {
+  liveListings: number;
+  totalListings: number;
+  categories: {
+    id: string;
+    slug: string;
+    name: string;
+    isActive: boolean;
+    sortOrder: number;
+    listings: number;
+  }[];
+}
+
+/** A listing's extra field value with its label. */
+export interface FieldDetail {
+  key: string;
+  label: string;
+  type: SectorFieldType;
+  value: SectorFieldValue;
 }
 
 export type BusinessKind = 'place' | 'offer' | 'tour';
@@ -669,6 +701,8 @@ export interface ListingCard {
   endsAt: string | null;
   durationDays: number | null;
   imageId: string | null;
+  /** Extra fields the sector shows on cards. */
+  highlights?: FieldDetail[];
   distanceKm: number | null;
 }
 
@@ -712,6 +746,8 @@ export interface BusinessListing {
   openingHours: string | null;
   features: string[];
   imageIds: string[];
+  customFields: Record<string, SectorFieldValue>;
+  details: FieldDetail[];
   /** "vendor" when a business posted it, "osm" when imported from OpenStreetMap. */
   source: string;
   externalId: string | null;

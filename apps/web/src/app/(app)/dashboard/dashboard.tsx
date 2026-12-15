@@ -45,7 +45,21 @@ const SPACE_CARDS = [
     title: 'Walk together',
     text: 'Find people nearby who want company on a walk.',
   },
+  {
+    key: 'earn',
+    href: '/earn',
+    icon: '🎬',
+    title: 'Earn',
+    text: 'Watch short reels, share your own and collect points.',
+  },
 ] as const;
+
+/** Which home cards the open sectors make available. */
+function openCards(sectors: Sector[]): string[] {
+  const keys = openSpaces(sectors) as string[];
+  for (const slug of ['walk', 'earn']) if (sectors.some((s) => s.slug === slug)) keys.push(slug);
+  return keys;
+}
 
 export function Dashboard() {
   const me = useApi<CurrentUser>('/me');
@@ -54,7 +68,7 @@ export function Dashboard() {
   const apps = useApi<MyApplication[]>('/me/applications?limit=100');
   const unread = useApi<{ unread: number }>('/me/notifications/unread-count');
   const sectors = useApi<Sector[]>('/sectors');
-  const spaces = openSpaces(sectors.data ?? []);
+  const spaces = openCards(sectors.data ?? []);
   const active = apps.data?.filter(
     (a) => !APPLICATION_FINAL_STATUSES.includes(a.status as ApplicationStatus),
   );
@@ -106,7 +120,10 @@ export function Dashboard() {
       </section>
 
       {spaces.length > 1 ? (
-        <nav aria-label="What do you want to do?" className="grid gap-3 sm:grid-cols-3">
+        <nav
+          aria-label="What do you want to do?"
+          className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
+        >
           {SPACE_CARDS.filter((c) => spaces.includes(c.key)).map((c) => (
             <Link
               key={c.key}

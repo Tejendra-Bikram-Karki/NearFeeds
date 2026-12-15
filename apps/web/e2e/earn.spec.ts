@@ -80,9 +80,10 @@ test('members post, like, comment on and share reels, and earn points from spons
     // A member opens Earn from the spaces menu and posts a reel.
     const me = await apiSignUp('earn-poster');
     await logIn(page, me.email, me.password);
+    // Walk Together and Earn live under Explore, and as cards on the home page.
     await page
-      .getByRole('navigation', { name: 'Spaces' })
-      .getByRole('link', { name: 'Earn' })
+      .getByRole('navigation', { name: 'What do you want to do?' })
+      .getByRole('link', { name: /^Earn/ })
       .click();
     await expect(page).toHaveURL(/\/earn$/);
     await page

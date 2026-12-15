@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, type Page, test } from '@playwright/test';
-import { apiSignUp, emailedLink } from './support/helpers';
+import { apiSignUp, emailedLink, mainNav } from './support/helpers';
 
 async function logIn(page: Page, email: string, password: string) {
   await page.getByLabel('Email or mobile number').fill(email);
@@ -29,10 +29,7 @@ test('an employer creates an organization, adds a branch and invites a colleague
   await page.getByRole('link', { name: 'Run a business? Turn on organization mode' }).click();
   await page.getByRole('switch', { name: 'Organization mode' }).click();
   await expect(page.getByRole('link', { name: 'Open Organization area' })).toBeVisible();
-  await page
-    .getByRole('navigation', { name: 'Main' })
-    .getByRole('link', { name: 'Organization' })
-    .click();
+  await (await mainNav(page)).getByRole('link', { name: 'Organization' }).click();
   await page.getByRole('link', { name: 'Create an organization' }).click();
   await page.getByLabel('Name people know you by').fill(name);
   await page.getByLabel('Tax number').fill('123');

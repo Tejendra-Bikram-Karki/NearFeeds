@@ -57,6 +57,7 @@ export async function api<T = unknown>(
 
   const problem = problemDetailsSchema.safeParse(body);
   if (problem.success) {
+    if (problem.data.code === ERROR_CODES.UNAUTHENTICATED) reportSessionEnded();
     throw new ApiError(
       res.status,
       problem.data.code,
@@ -77,6 +78,13 @@ export async function api<T = unknown>(
 export const API_UNREACHABLE_EVENT = 'nearfeeds:api-unreachable';
 export const UNAVAILABLE_MESSAGE =
   'NearFeeds is temporarily unavailable. Please try again in a moment.';
+
+/** Fired on window when the API says the session is gone; signed-in pages send people to log in. */
+export const SESSION_ENDED_EVENT = 'nearfeeds:session-ended';
+
+function reportSessionEnded(): void {
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(SESSION_ENDED_EVENT));
+}
 
 function reportUnreachable(): void {
   if (typeof window !== 'undefined') window.dispatchEvent(new Event(API_UNREACHABLE_EVENT));

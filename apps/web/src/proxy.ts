@@ -25,5 +25,7 @@ export const config = {
     '/employer/:path*',
     '/account/:path*',
     '/admin/:path*',
+    '/walk/:path*',
+    '/earn/:path*',
   ],
 };

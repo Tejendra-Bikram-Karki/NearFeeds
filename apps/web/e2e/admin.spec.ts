@@ -6,6 +6,7 @@ import {
   publishJob,
   totp,
   verifiedEmployer,
+  mainNav,
 } from './support/helpers';
 
 test('a Super Admin approves a job that was waiting, from the admin dashboard', async ({
@@ -46,7 +47,7 @@ test('a Super Admin approves a job that was waiting, from the admin dashboard', 
   await page.getByRole('button', { name: 'Verify' }).click();
   await expect(page.getByRole('heading', { name: /^Namaste/ })).toBeVisible();
 
-  await page.getByRole('link', { name: 'Admin', exact: true }).click();
+  await (await mainNav(page)).getByRole('link', { name: 'Admin', exact: true }).click();
   await expect(page.getByText('Jobs waiting for approval')).toBeVisible();
   await page.getByRole('link', { name: /Jobs waiting for approval/ }).click();
   await page.getByRole('textbox', { name: 'Search jobs' }).fill(title);

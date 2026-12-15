@@ -56,6 +56,9 @@ export const DEFAULT_PHONE_COUNTRY = 'NP';
 
 export const AUDIT_ACTIONS = {
   SECTOR_UPDATED: 'platform.sector_updated',
+  SECTOR_CREATED: 'platform.sector_created',
+  SECTOR_DELETED: 'platform.sector_deleted',
+  CATEGORY_CHANGED: 'platform.category_changed',
   USER_REGISTERED: 'user.registered',
   USER_EMAIL_VERIFIED: 'user.email_verified',
   USER_PHONE_VERIFIED: 'user.phone_verified',

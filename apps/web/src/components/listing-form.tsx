@@ -17,6 +17,7 @@ import { shrinkImage } from '../lib/image';
 import { type Branch, type BusinessListing, listingImageUrl, type Sector } from '../lib/types';
 import { uploadDocument } from '../lib/upload';
 import { useApi } from '../lib/use-api';
+import { type FieldDraft, SectorFieldInputs, fieldDraft } from './sector-fields';
 
 interface Values {
   sector: string;
@@ -120,6 +121,8 @@ function ListingFields({
   const [uploading, setUploading] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [categories, setCategories] = useState<{ id: string; name: string }[] | null>(null);
+  const [extra, setExtra] = useState<FieldDraft>({});
+  const [extraErrors, setExtraErrors] = useState<Record<string, string>>({});
   const {
     register,
     handleSubmit,
@@ -157,6 +160,19 @@ function ListingFields({
   );
   const sector = sectors.find((s) => s.slug === sectorSlug);
   const kind = initial?.kind ?? sector?.kind;
+  const extraFields = sector?.fields ?? [];
+  const [draftFor, setDraftFor] = useState<string | null>(null);
+  // Start the extra fields from what the listing saved, once per sector.
+  if (sector && draftFor !== sector.slug) {
+    setDraftFor(sector.slug);
+    setExtra(
+      fieldDraft(
+        extraFields,
+        initial?.sector.slug === sector.slug ? initial.customFields : undefined,
+      ),
+    );
+    setExtraErrors({});
+  }
 
   useEffect(() => {
     if (!sectorSlug) return;
@@ -210,6 +226,7 @@ function ListingFields({
 
   const submit = handleSubmit(async (v) => {
     setMessage(null);
+    setExtraErrors({});
     try {
       await onSubmit({
         sector: v.sector,
@@ -235,12 +252,27 @@ function ListingFields({
           .filter(Boolean),
         imageIds: images,
         lifetimeDays: Number(v.lifetimeDays),
+        fields: extra,
       });
     } catch (e) {
       const photo =
         e instanceof ApiError ? e.fieldErrors.find((f) => f.path.startsWith('imageIds')) : null;
       if (photo) setPhotoError(photo.message);
-      setMessage(applyApiError(e, setError, FIELDS));
+      if (e instanceof ApiError) {
+        setExtraErrors(
+          Object.fromEntries(
+            e.fieldErrors
+              .filter((f) => f.path.startsWith('fields.'))
+              .map((f) => [f.path.slice('fields.'.length), f.message]),
+          ),
+        );
+      }
+      const placed =
+        e instanceof ApiError &&
+        e.fieldErrors.length > 0 &&
+        e.fieldErrors.every((f) => f.path.startsWith('fields.'));
+      const general = applyApiError(e, setError, FIELDS);
+      setMessage(placed ? null : general);
     }
   });
 
@@ -511,6 +543,19 @@ function ListingFields({
             >
               <Input id="listing-features" {...register('features')} />
             </Field>
+            {extraFields.length ? (
+              <section aria-labelledby="listing-extra" className="space-y-3">
+                <h3 id="listing-extra" className="text-sm font-semibold">
+                  More about it
+                </h3>
+                <SectorFieldInputs
+                  fields={extraFields}
+                  values={extra}
+                  errors={extraErrors}
+                  onChange={(key, value) => setExtra((cur) => ({ ...cur, [key]: value }))}
+                />
+              </section>
+            ) : null}
             {kind !== 'offer' ? (
               <Field
                 id="listing-lifetime"

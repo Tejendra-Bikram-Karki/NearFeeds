@@ -6,6 +6,8 @@ import {
   totp,
   uniqueEmail,
   userIdFor,
+  logOut,
+  mainNav,
 } from './support/helpers';
 
 test('AT-01: a new user signs up with email, confirms the code and reaches their account', async ({
@@ -37,7 +39,7 @@ test('AT-01: a new user signs up with email, confirms the code and reaches their
   await page.getByRole('button', { name: 'Log in' }).click();
 
   await expect(page.getByRole('heading', { name: 'Namaste, Sita' })).toBeVisible();
-  await page.getByRole('link', { name: 'Account', exact: true }).click();
+  await (await mainNav(page)).getByRole('link', { name: 'Account', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible();
   await page.getByRole('link', { name: 'Open security settings' }).click();
   await expect(page.getByRole('heading', { name: 'Account security' })).toBeVisible();
@@ -114,7 +116,7 @@ test('two-factor sign-in can be turned on from account security and is asked at 
   ).toHaveCount(10);
   await page.getByRole('button', { name: 'I have saved them' }).click();
 
-  await page.getByRole('button', { name: 'Log out' }).click();
+  await logOut(page);
   await expect(page).toHaveURL(/\/login/);
   await page.getByLabel('Email or mobile number').fill(email);
   await page.getByLabel('Password').fill(password);

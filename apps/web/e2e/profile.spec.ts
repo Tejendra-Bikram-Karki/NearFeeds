@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { apiSignUp } from './support/helpers';
+import { apiSignUp, mainNav } from './support/helpers';
 
 async function logIn(page: Page, email: string, password: string) {
   await page.goto('/login');
@@ -14,10 +14,7 @@ test('a job seeker builds a profile and previews what employers see', async ({ p
   await session.dispose();
   await logIn(page, email, password);
 
-  await page
-    .getByRole('navigation', { name: 'Main' })
-    .getByRole('link', { name: 'My profile' })
-    .click();
+  await (await mainNav(page)).getByRole('link', { name: 'My profile' }).click();
   await expect(page.getByRole('heading', { name: 'My profile' })).toBeVisible();
   await expect(page.getByText('Profile 0% complete')).toBeVisible();
 

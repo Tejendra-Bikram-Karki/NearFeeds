@@ -2,20 +2,16 @@ import { cn } from '@nearfeeds/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 
-import { isBusinessKind } from '@nearfeeds/constants';
-
-export type Space = 'jobs' | 'explore' | 'walk' | 'earn';
+export type Space = 'jobs' | 'explore';
 
 const SPACES: { key: Space; href: Route; label: string; icon: string }[] = [
   { key: 'jobs', href: '/jobs', label: 'Jobs', icon: '💼' },
   { key: 'explore', href: '/explore' as Route, label: 'Explore', icon: '🧭' },
-  { key: 'walk', href: '/walk' as Route, label: 'Walk Together', icon: '🚶' },
-  { key: 'earn', href: '/earn' as Route, label: 'Earn', icon: '🎬' },
 ];
 
 /**
- * Switches between the platform's spaces: jobs, nearby places, and (when an
- * admin opens it) Walk Together. Only spaces that are open are shown.
+ * Switches between the two top-level spaces: Jobs, and Explore, which holds
+ * every other open sector (nearby places, Walk Together, Earn) as cards.
  */
 export function SpaceSwitcher({
   active,
@@ -50,19 +46,15 @@ export function SpaceSwitcher({
   );
 }
 
-/** Which spaces the open sectors make available. */
+/** Which spaces the open sectors make available: Explore once any sector beyond jobs is open. */
 export function openSpaces(sectors: { slug: string; kind: string }[]): Space[] {
   const spaces: Space[] = ['jobs'];
-  if (sectors.some((s) => isBusinessKind(s.kind))) spaces.push('explore');
-  if (sectors.some((s) => s.slug === 'walk')) spaces.push('walk');
-  if (sectors.some((s) => s.slug === 'earn')) spaces.push('earn');
+  if (sectors.some((s) => s.kind !== 'job')) spaces.push('explore');
   return spaces;
 }
 
 export function spaceOf(pathname: string): Space | null {
-  if (pathname.startsWith('/explore')) return 'explore';
-  if (pathname.startsWith('/walk')) return 'walk';
-  if (pathname.startsWith('/earn')) return 'earn';
+  if (['/explore', '/walk', '/earn'].some((p) => pathname.startsWith(p))) return 'explore';
   if (pathname.startsWith('/jobs') || pathname.startsWith('/applications')) return 'jobs';
   return null;
 }

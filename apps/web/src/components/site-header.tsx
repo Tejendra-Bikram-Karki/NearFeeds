@@ -52,7 +52,11 @@ export async function SiteHeader({ space = null }: { space?: Space | null }) {
       </div>
       {spaces.length > 1 ? (
         <div className="border-t border-border px-4 py-2 md:hidden">
-          <SpaceSwitcher active={space} open={spaces} className="w-fit" />
+          <SpaceSwitcher
+            active={space}
+            open={spaces}
+            className="w-full [&>a]:flex-1 [&>a]:justify-center"
+          />
         </div>
       ) : null}
     </header>

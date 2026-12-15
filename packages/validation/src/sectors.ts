@@ -1,4 +1,14 @@
-import { BUSINESS_LISTING_RULES as R, MAX_RADIUS_KM, MIN_RADIUS_KM } from '@nearfeeds/constants';
+import {
+  BUSINESS_KINDS,
+  BUSINESS_LISTING_RULES as R,
+  MAX_RADIUS_KM,
+  MIN_RADIUS_KM,
+  SECTOR_EMOJI,
+  SECTOR_FIELD_RULES as F,
+  SECTOR_FIELD_TYPES,
+  type SectorField,
+  type SectorFieldValue,
+} from '@nearfeeds/constants';
 import { z } from 'zod';
 import { phoneSchema } from './auth';
 import { optionalCurrencySchema } from './common';
@@ -15,6 +25,82 @@ const optionalDate = z
   .optional()
   .transform((v) => (v === '' || v === null ? undefined : v));
 
+/** One extra field on a sector's listings, as an admin defines it. */
+export const sectorFieldSchema = z
+  .object({
+    key: z
+      .string()
+      .trim()
+      .regex(
+        /^[a-z][a-z0-9_]{1,39}$/,
+        'Use 2 to 40 lowercase letters, digits or _, starting with a letter.',
+      ),
+    label: z.string().trim().min(1, 'Give the field a name.').max(60),
+    type: z.enum(SECTOR_FIELD_TYPES),
+    required: z.boolean().default(false),
+    options: z
+      .array(z.string().trim().min(1).max(60))
+      .max(F.maxOptions, `Add up to ${F.maxOptions} choices.`)
+      .default([]),
+    help: z
+      .string()
+      .trim()
+      .max(200)
+      .nullish()
+      .transform((v) => v || null),
+    showOnCard: z.boolean().default(false),
+  })
+  .superRefine((v, ctx) => {
+    if (v.type === 'choice' && v.options.length < 2) {
+      ctx.addIssue({ code: 'custom', path: ['options'], message: 'Add at least two choices.' });
+    }
+    if (new Set(v.options.map((o) => o.toLowerCase())).size !== v.options.length) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['options'],
+        message: 'Each choice must be different.',
+      });
+    }
+  })
+  .transform((v): SectorField => ({ ...v, options: v.type === 'choice' ? v.options : [] }));
+
+export const sectorFieldsSchema = z
+  .array(sectorFieldSchema)
+  .max(F.maxFields, `A sector can have up to ${F.maxFields} extra fields.`)
+  .superRefine((fields, ctx) => {
+    const seen = new Set<string>();
+    fields.forEach((f, i) => {
+      if (seen.has(f.key)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [i, 'key'],
+          message: `Two fields use the key "${f.key}".`,
+        });
+      }
+      seen.add(f.key);
+    });
+  });
+
+const sectorIcon = z.string().refine((v) => v in SECTOR_EMOJI, 'Choose an icon from the list.');
+
+/** A platform admin's new sector. Only business kinds can be created without code. */
+export const sectorCreateSchema = z.object({
+  slug: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(
+      /^[a-z][a-z0-9-]{1,48}[a-z0-9]$/,
+      'Use 3 to 50 lowercase letters, digits or dashes, for example "car-rentals".',
+    ),
+  name: z.string().trim().min(2, 'Give the sector a name.').max(100),
+  description: z.string().trim().max(500).optional(),
+  icon: sectorIcon.default('store'),
+  kind: z.enum(BUSINESS_KINDS),
+  sortOrder: z.coerce.number().int().min(0).max(10_000).default(100),
+});
+export type SectorCreateInput = z.output<typeof sectorCreateSchema>;
+
 /** A platform admin's change to a sector. */
 export const sectorUpdateSchema = z
   .object({
@@ -22,9 +108,87 @@ export const sectorUpdateSchema = z
     name: z.string().trim().min(2).max(100).optional(),
     description: z.string().trim().max(500).optional(),
     sortOrder: z.coerce.number().int().min(0).max(10_000).optional(),
+    icon: sectorIcon.optional(),
+    kind: z.enum(BUSINESS_KINDS).optional(),
+    fields: sectorFieldsSchema.optional(),
   })
   .refine((v) => Object.values(v).some((x) => x !== undefined), 'Change at least one field.');
 export type SectorUpdateInput = z.output<typeof sectorUpdateSchema>;
+
+/** A category inside a sector. */
+export const categoryCreateSchema = z.object({
+  name: z.string().trim().min(2, 'Give the category a name.').max(100),
+  sortOrder: z.coerce.number().int().min(0).max(10_000).default(100),
+});
+export const categoryUpdateSchema = z
+  .object({
+    name: z.string().trim().min(2).max(100).optional(),
+    isActive: z.boolean().optional(),
+    sortOrder: z.coerce.number().int().min(0).max(10_000).optional(),
+  })
+  .refine((v) => Object.values(v).some((x) => x !== undefined), 'Change at least one field.');
+
+const fieldValue = z.union([
+  z.string().max(F.maxLongTextLength),
+  z.number(),
+  z.boolean(),
+  z.null(),
+]);
+
+/**
+ * Checks a listing's extra field values against its sector's fields. Returns
+ * the cleaned values (unknown keys and blanks dropped) or an error per field.
+ */
+export function checkSectorFieldValues(
+  fields: readonly SectorField[],
+  values: Record<string, unknown>,
+): { values: Record<string, SectorFieldValue>; errors: { path: string; message: string }[] } {
+  const clean: Record<string, SectorFieldValue> = {};
+  const errors: { path: string; message: string }[] = [];
+  for (const f of fields) {
+    const raw = values[f.key];
+    const blank = raw === undefined || raw === null || (typeof raw === 'string' && !raw.trim());
+    const fail = (message: string) => errors.push({ path: `fields.${f.key}`, message });
+    if (blank) {
+      if (f.required && f.type !== 'yes_no') fail(`${f.label} is required.`);
+      continue;
+    }
+    const text = typeof raw === 'string' ? raw.trim() : String(raw);
+    switch (f.type) {
+      case 'text':
+      case 'long_text': {
+        const max = f.type === 'text' ? F.maxTextLength : F.maxLongTextLength;
+        if (text.length > max) fail(`Keep ${f.label} under ${max} characters.`);
+        else clean[f.key] = text;
+        break;
+      }
+      case 'number': {
+        const n = typeof raw === 'number' ? raw : Number(text);
+        if (!Number.isFinite(n)) fail(`${f.label} must be a number.`);
+        else clean[f.key] = n;
+        break;
+      }
+      case 'yes_no':
+        clean[f.key] = raw === true || text === 'true' || text === 'yes';
+        break;
+      case 'choice':
+        if (!f.options.includes(text)) fail(`Choose ${f.label} from the list.`);
+        else clean[f.key] = text;
+        break;
+      case 'date':
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(text) || Number.isNaN(Date.parse(text))) {
+          fail(`${f.label} must be a date.`);
+        } else clean[f.key] = text;
+        break;
+      case 'link':
+        if (!/^https?:\/\/\S+\.\S+/.test(text) || text.length > 300) {
+          fail(`${f.label} must be a full web address.`);
+        } else clean[f.key] = text;
+        break;
+    }
+  }
+  return { values: clean, errors };
+}
 
 /**
  * A business listing: a place, an offer or a tour. Which fields matter depends
@@ -76,6 +240,8 @@ export const businessListingSchema = z
       .int()
       .refine((n) => (R.lifetimes as readonly number[]).includes(n), 'Choose how long it stays up.')
       .default(90),
+    /** Values for the sector's extra fields, checked against them by the API. */
+    fields: z.record(z.string().max(40), fieldValue).default({}),
   })
   .superRefine((v, ctx) => {
     if (v.priceMin !== undefined && v.priceMax !== undefined && v.priceMax < v.priceMin) {

@@ -31,9 +31,11 @@ test('adults join Walk Together, find a walker nearby and chat only after both s
       .toBe(true);
 
     const sita = await apiSignUp('walk-sita');
+    // A per-run area name tells this Sita apart from walkers other runs left nearby.
+    const area = `Lazimpat ${Math.random().toString(36).slice(2, 7)}`;
     const joined = await sita.session.put(
       '/walk/me',
-      walkProfile('Lazimpat, Kathmandu', 27.7233, 85.3232),
+      walkProfile(`${area}, Kathmandu`, 27.7233, 85.3232),
     );
     expect(joined.status()).toBe(200);
 
@@ -44,9 +46,10 @@ test('adults join Walk Together, find a walker nearby and chat only after both s
     await page.getByRole('button', { name: 'Log in' }).click();
     await expect(page).toHaveURL(/\/dashboard/);
 
+    // Walk Together and Earn live under Explore, and as cards on the home page.
     await page
-      .getByRole('navigation', { name: 'Spaces' })
-      .getByRole('link', { name: 'Walk Together' })
+      .getByRole('navigation', { name: 'What do you want to do?' })
+      .getByRole('link', { name: /^Walk together/ })
       .click();
     await expect(page).toHaveURL(/\/walk/);
     await expect(
@@ -73,7 +76,7 @@ test('adults join Walk Together, find a walker nearby and chat only after both s
     await expect(page.getByText(/Welcome to Walk Together/)).toBeVisible();
 
     // Sita shows up by first name and a rough distance only.
-    const card = page.getByRole('article').filter({ hasText: 'Lazimpat' }).first();
+    const card = page.getByRole('article').filter({ hasText: area }).first();
     await expect(card).toContainText('E2E');
     await expect(card).toContainText(/Under 2 km|About \d+ km/);
     await card.getByRole('button', { name: /Invite to walk/ }).click();

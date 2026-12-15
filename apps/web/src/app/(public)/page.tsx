@@ -1,4 +1,4 @@
-import { APP_NAME, APP_TAGLINE } from '@nearfeeds/constants';
+import { APP_NAME, APP_TAGLINE, SECTOR_EMOJI } from '@nearfeeds/constants';
 import { buttonVariants, cn } from '@nearfeeds/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
@@ -7,6 +7,7 @@ import { JobCardView } from '../../components/job-card';
 import { SiteFooter } from '../../components/site-footer';
 import { SiteHeader } from '../../components/site-header';
 import { placeSlug } from '../../lib/browse';
+import { PLANNED_SECTORS, openSectors } from '../../lib/sectors';
 import type { JobCard } from '../../lib/types';
 import { apiBase, jsonLdString, siteUrl } from '@/lib/seo';
 import { AudienceTabs } from './home/audience-tabs';
@@ -100,14 +101,6 @@ const FEATURES = [
   },
 ] as const;
 
-const SECTORS = [
-  ['🛍️', 'Shops nearby'],
-  ['🍜', 'Restaurants'],
-  ['🏨', 'Hotels and stays'],
-  ['🏷️', 'Offers and discounts'],
-  ['🧳', 'Tours and travel'],
-] as const;
-
 const FAQ = [
   [
     'Is NearFeeds free for job seekers?',
@@ -133,7 +126,10 @@ const FAQ = [
 
 export default async function HomePage() {
   const base = siteUrl();
-  const stats = await homeStats();
+  const [stats, sectors] = await Promise.all([homeStats(), openSectors()]);
+  const openMore = (sectors ?? []).filter((x) => x.slug !== 'jobs');
+  const openSlugs = new Set(openMore.map((x) => x.slug));
+  const soon = PLANNED_SECTORS.filter((x) => !openSlugs.has(x.slug));
   const categories = (stats?.categories ?? [])
     .slice()
     .sort((a, b) => b.jobs - a.jobs)
@@ -360,25 +356,39 @@ export default async function HomePage() {
           </section>
         ) : null}
 
-        {/* Coming soon */}
+        {/* More than jobs */}
         <section aria-labelledby="more" className="mx-auto max-w-6xl px-4 pt-20 sm:px-6">
           <div className="overflow-hidden rounded-3xl bg-foreground p-8 text-background sm:p-12">
-            <p className="text-sm font-semibold tracking-wide text-accent uppercase">Coming soon</p>
+            <p className="text-sm font-semibold tracking-wide text-accent uppercase">
+              {openMore.length ? 'Now open' : 'Coming soon'}
+            </p>
             <h2 id="more" className="mt-2 max-w-2xl text-2xl font-bold tracking-tight sm:text-3xl">
               Everything near you, not just jobs
             </h2>
             <p className="mt-3 max-w-2xl text-sm leading-6 opacity-80">
-              The same nearby search is coming to local shops, restaurants, places to stay, offers
-              and trips, so one app shows what is around you.
+              The same nearby search for local shops, restaurants, places to stay, offers and trips,
+              so one app shows what is around you.
             </p>
             <ul className="mt-6 flex flex-wrap gap-2">
-              {SECTORS.map(([icon, label]) => (
+              {openMore.map((x) => (
+                <li key={x.slug}>
+                  <Link
+                    href={`/explore/${x.slug}` as Route}
+                    className="inline-flex items-center gap-2 rounded-full bg-accent px-4 py-2 text-sm font-medium text-accent-foreground hover:bg-accent-hover"
+                  >
+                    <span aria-hidden>{SECTOR_EMOJI[x.icon ?? ''] ?? '📍'}</span>
+                    {x.name}
+                  </Link>
+                </li>
+              ))}
+              {soon.map((x) => (
                 <li
-                  key={label}
+                  key={x.slug}
                   className="inline-flex items-center gap-2 rounded-full bg-background/10 px-4 py-2 text-sm"
                 >
-                  <span aria-hidden>{icon}</span>
-                  {label}
+                  <span aria-hidden>{SECTOR_EMOJI[x.icon]}</span>
+                  {x.name}
+                  <span className="text-xs opacity-60">soon</span>
                 </li>
               ))}
             </ul>

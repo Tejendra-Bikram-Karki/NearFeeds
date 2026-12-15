@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 import { api, type CurrentUser } from '../lib/api-client';
+import type { Sector } from '../lib/types';
 import { useApi } from '../lib/use-api';
 import { Avatar, PROFILE_CHANGED } from './avatar';
 import { Logo } from './logo';
@@ -28,6 +29,8 @@ export function AppHeader() {
   const router = useRouter();
   const pathname = usePathname();
   const me = useApi<CurrentUser>('/me');
+  const sectors = useApi<Sector[]>('/sectors');
+  const exploring = (sectors.data ?? []).some((s) => s.slug !== 'jobs');
   const code = me.error?.code;
   const reloadMe = me.reload;
 
@@ -51,6 +54,8 @@ export function AppHeader() {
 
   const isAdmin = (me.data?.platformRoles.length ?? 0) > 0;
   const nav = NAV.filter((item) => item.href !== '/employer' || me.data?.isEmployer);
+  // "Explore" appears once an admin opens a sector beyond jobs.
+  if (exploring) nav.splice(3, 0, { href: '/explore' as Route, label: 'Explore' });
   const links = isAdmin ? [...nav, { href: '/admin' as Route, label: 'Admin' }] : nav;
 
   return (

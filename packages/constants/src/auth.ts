@@ -55,6 +55,7 @@ export const RATE_LIMITS = {
 export const DEFAULT_PHONE_COUNTRY = 'NP';
 
 export const AUDIT_ACTIONS = {
+  SECTOR_UPDATED: 'platform.sector_updated',
   USER_REGISTERED: 'user.registered',
   USER_EMAIL_VERIFIED: 'user.email_verified',
   USER_PHONE_VERIFIED: 'user.phone_verified',

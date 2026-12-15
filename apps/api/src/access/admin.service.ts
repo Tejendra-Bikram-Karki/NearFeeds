@@ -57,54 +57,70 @@ export class AdminService {
     const can = (p: string) => access.permissions.has(p);
     const weekAgo = new Date(Date.now() - 7 * 86_400_000);
     const now = new Date();
-    const [jobs, verification, organizations, users, applications, posts] = await Promise.all([
-      can(P.LISTINGS_READ)
-        ? Promise.all([
-            this.prisma.listing.count({ where: { status: 'pending_approval' } }),
-            this.prisma.listing.count({
-              where: { status: 'published', expiresAt: { gt: now } },
-            }),
-            this.prisma.listing.count({ where: { status: 'rejected' } }),
-          ]).then(([pending, live, declined]) => ({ pending, live, declined }))
-        : null,
-      can(P.VERIFICATION_READ)
-        ? this.prisma.verificationRequest
-            .count({ where: { status: 'pending' } })
-            .then((pending) => ({ pending }))
-        : null,
-      can(P.ORGANIZATIONS_READ)
-        ? Promise.all([
-            this.prisma.organization.count({ where: { status: { not: 'closed' } } }),
-            this.prisma.organization.count({ where: { verification: 'verified' } }),
-            this.prisma.organization.count({ where: { status: 'suspended' } }),
-          ]).then(([total, verified, suspended]) => ({ total, verified, suspended }))
-        : null,
-      can(P.USERS_READ)
-        ? Promise.all([
-            this.prisma.user.count(),
-            this.prisma.user.count({ where: { createdAt: { gte: weekAgo } } }),
-            this.prisma.user.count({ where: { status: 'disabled' } }),
-            this.prisma.candidateProfile.count({ where: { headline: { not: null } } }),
-          ]).then(([total, newThisWeek, disabled, profiles]) => ({
-            total,
-            newThisWeek,
-            disabled,
-            profiles,
-          }))
-        : null,
-      can(P.LISTINGS_READ)
-        ? Promise.all([
-            this.prisma.application.count(),
-            this.prisma.application.count({ where: { submittedAt: { gte: weekAgo } } }),
-          ]).then(([total, thisWeek]) => ({ total, thisWeek }))
-        : null,
-      can(P.REPORTS_READ)
-        ? this.prisma.post
-            .count({ where: { reports: { some: { resolvedAt: null } } } })
-            .then((reported) => ({ reported }))
-        : null,
-    ]);
-    return { roles: access.roles, jobs, verification, organizations, users, applications, posts };
+    const [jobs, verification, organizations, users, applications, posts, sectors] =
+      await Promise.all([
+        can(P.LISTINGS_READ)
+          ? Promise.all([
+              this.prisma.listing.count({ where: { status: 'pending_approval' } }),
+              this.prisma.listing.count({
+                where: { status: 'published', expiresAt: { gt: now } },
+              }),
+              this.prisma.listing.count({ where: { status: 'rejected' } }),
+            ]).then(([pending, live, declined]) => ({ pending, live, declined }))
+          : null,
+        can(P.VERIFICATION_READ)
+          ? this.prisma.verificationRequest
+              .count({ where: { status: 'pending' } })
+              .then((pending) => ({ pending }))
+          : null,
+        can(P.ORGANIZATIONS_READ)
+          ? Promise.all([
+              this.prisma.organization.count({ where: { status: { not: 'closed' } } }),
+              this.prisma.organization.count({ where: { verification: 'verified' } }),
+              this.prisma.organization.count({ where: { status: 'suspended' } }),
+            ]).then(([total, verified, suspended]) => ({ total, verified, suspended }))
+          : null,
+        can(P.USERS_READ)
+          ? Promise.all([
+              this.prisma.user.count(),
+              this.prisma.user.count({ where: { createdAt: { gte: weekAgo } } }),
+              this.prisma.user.count({ where: { status: 'disabled' } }),
+              this.prisma.candidateProfile.count({ where: { headline: { not: null } } }),
+            ]).then(([total, newThisWeek, disabled, profiles]) => ({
+              total,
+              newThisWeek,
+              disabled,
+              profiles,
+            }))
+          : null,
+        can(P.LISTINGS_READ)
+          ? Promise.all([
+              this.prisma.application.count(),
+              this.prisma.application.count({ where: { submittedAt: { gte: weekAgo } } }),
+            ]).then(([total, thisWeek]) => ({ total, thisWeek }))
+          : null,
+        can(P.REPORTS_READ)
+          ? this.prisma.post
+              .count({ where: { reports: { some: { resolvedAt: null } } } })
+              .then((reported) => ({ reported }))
+          : null,
+        can(P.TAXONOMY_READ)
+          ? Promise.all([
+              this.prisma.sector.count({ where: { isActive: true } }),
+              this.prisma.sector.count(),
+            ]).then(([active, total]) => ({ active, total }))
+          : null,
+      ]);
+    return {
+      roles: access.roles,
+      jobs,
+      verification,
+      organizations,
+      users,
+      applications,
+      posts,
+      sectors,
+    };
   }
 
   async listUsers(query: {

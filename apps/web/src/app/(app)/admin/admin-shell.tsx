@@ -16,6 +16,7 @@ export interface AdminOverview {
   users: { total: number; newThisWeek: number; disabled: number; profiles: number } | null;
   applications: { total: number; thisWeek: number } | null;
   posts: { reported: number } | null;
+  sectors: { active: number; total: number } | null;
 }
 
 const OverviewContext = createContext<{ data: AdminOverview; reload: () => void } | null>(null);
@@ -53,6 +54,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
     },
     { href: '/admin/organizations', label: 'Organizations', show: Boolean(o.organizations) },
     { href: '/admin/users', label: 'Users and profiles', show: Boolean(o.users) },
+    { href: '/admin/sectors' as Route, label: 'Sectors', show: Boolean(o.sectors) },
   ];
 
   return (

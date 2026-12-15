@@ -8,6 +8,7 @@ const COLUMNS: { title: string; links: [string, string][] }[] = [
     title: 'Job seekers',
     links: [
       ['/jobs', 'Find jobs near you'],
+      ['/explore', 'Explore near you'],
       ['/register', 'Create a profile'],
       ['/feed', 'Community feed'],
       ['/applications', 'My jobs'],

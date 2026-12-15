@@ -1,5 +1,6 @@
 import type { MetadataRoute } from 'next';
 import { browseIndex } from '@/lib/browse';
+import { openSectors } from '@/lib/sectors';
 import { apiBase, siteUrl } from '@/lib/seo';
 
 /** Rebuilt at most once an hour. */
@@ -21,10 +22,22 @@ async function entries(): Promise<Entries> {
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = siteUrl();
-  const [{ jobs, organizations }, index] = await Promise.all([entries(), browseIndex()]);
+  const [{ jobs, organizations }, index, sectors] = await Promise.all([
+    entries(),
+    browseIndex(),
+    openSectors(),
+  ]);
   return [
     { url: `${base}/`, changeFrequency: 'daily', priority: 1 },
     { url: `${base}/jobs`, changeFrequency: 'hourly', priority: 0.9 },
+    { url: `${base}/explore`, changeFrequency: 'weekly', priority: 0.7 },
+    ...(sectors ?? [])
+      .filter((x) => x.slug !== 'jobs')
+      .map((x) => ({
+        url: `${base}/explore/${x.slug}`,
+        changeFrequency: 'daily' as const,
+        priority: 0.7,
+      })),
     // Landing lists with jobs in them; empty ones are noindex.
     ...(index?.places ?? [])
       .filter((p) => p.jobs > 0)

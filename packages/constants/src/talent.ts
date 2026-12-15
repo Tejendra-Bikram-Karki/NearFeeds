@@ -37,6 +37,11 @@ export const DOCUMENT_RULES = {
     maxBytes: 6 * 1024 * 1024,
     contentTypes: ['image/jpeg', 'image/png', 'image/webp'],
   },
+  /** A short vertical video for Earn. */
+  reel_video: {
+    maxBytes: 100 * 1024 * 1024,
+    contentTypes: ['video/mp4', 'video/webm', 'video/quicktime'],
+  },
 } as const;
 
 /** Document kinds shown as pictures to other members. */

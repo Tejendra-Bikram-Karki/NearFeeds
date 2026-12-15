@@ -7,5 +7,6 @@ import { MessagesService } from './messages.service';
 @Module({
   controllers: [MessagesController],
   providers: [MessagesService, RateLimitService],
+  exports: [MessagesService],
 })
 export class MessagesModule {}

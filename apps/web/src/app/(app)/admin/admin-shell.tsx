@@ -15,7 +15,7 @@ export interface AdminOverview {
   organizations: { total: number; verified: number; suspended: number } | null;
   users: { total: number; newThisWeek: number; disabled: number; profiles: number } | null;
   applications: { total: number; thisWeek: number } | null;
-  posts: { reported: number; walkers?: number } | null;
+  posts: { reported: number; walkers?: number; reels?: number; ads?: number } | null;
   sectors: { active: number; total: number } | null;
   listings: { pending: number; live: number } | null;
 }
@@ -63,6 +63,12 @@ export function AdminShell({ children }: { children: ReactNode }) {
       href: '/admin/walk' as Route,
       label: 'Walk Together reports',
       count: o.posts?.walkers,
+      show: Boolean(o.posts),
+    },
+    {
+      href: '/admin/earn' as Route,
+      label: 'Earn ads and reports',
+      count: (o.posts?.reels ?? 0) + (o.posts?.ads ?? 0) || undefined,
       show: Boolean(o.posts),
     },
     { href: '/admin/organizations', label: 'Organizations', show: Boolean(o.organizations) },

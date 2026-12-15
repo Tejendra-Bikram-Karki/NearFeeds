@@ -14,15 +14,17 @@ export const SECTOR_SLUGS = {
   FREELANCE: 'freelance',
   COMMUNITY: 'community',
   WALK: 'walk',
+  EARN: 'earn',
 } as const;
 
 export type SectorSlug = (typeof SECTOR_SLUGS)[keyof typeof SECTOR_SLUGS];
 
 /**
  * What a sector lists: jobs, places (shops, restaurants, stays), offers, tours,
- * or people (Walk Together: members who opted in, never businesses).
+ * people (Walk Together: members who opted in, never businesses), or media
+ * (Earn: short videos and sponsored reels).
  */
-export const SECTOR_KINDS = ['job', 'place', 'offer', 'tour', 'people'] as const;
+export const SECTOR_KINDS = ['job', 'place', 'offer', 'tour', 'people', 'media'] as const;
 export type SectorKind = (typeof SECTOR_KINDS)[number];
 
 /** Emoji per sector icon name, for the web. */
@@ -41,11 +43,16 @@ export const SECTOR_EMOJI: Record<string, string> = {
   laptop: '💻',
   users: '👥',
   footprints: '🚶',
+  play: '🎬',
 };
 
 /** Sector kinds that businesses list themselves (everything except jobs). */
 export const BUSINESS_KINDS = ['place', 'offer', 'tour'] as const;
 export type BusinessKind = (typeof BUSINESS_KINDS)[number];
+
+/** Whether businesses list things in a sector of this kind. */
+export const isBusinessKind = (kind: string): kind is BusinessKind =>
+  (BUSINESS_KINDS as readonly string[]).includes(kind);
 
 export const BUSINESS_LISTING_RULES = {
   /** How long a place or tour stays up before the business renews it. */

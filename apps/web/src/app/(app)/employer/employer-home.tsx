@@ -13,9 +13,10 @@ export function EmployerHome() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Employer</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Organization</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Set up your organization, its branches and your hiring team.
+            Set up your company or organization, its branches and team, then post jobs and list your
+            places.
           </p>
         </div>
         <Link href="/employer/new" className={buttonVariants()}>

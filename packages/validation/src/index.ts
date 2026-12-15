@@ -10,3 +10,4 @@ export * from './feed';
 export * from './messages';
 export * from './sectors';
 export * from './walk';
+export * from './earn';

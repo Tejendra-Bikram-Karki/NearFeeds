@@ -100,7 +100,7 @@ export function Dashboard() {
               'border-white/40 bg-transparent text-primary-foreground hover:bg-white/10',
             )}
           >
-            {me.data?.isEmployer ? 'Hire people' : 'Hiring? Turn on employer mode'}
+            {me.data?.isEmployer ? 'My organization' : 'Run a business? Turn on organization mode'}
           </Link>
         </div>
       </section>

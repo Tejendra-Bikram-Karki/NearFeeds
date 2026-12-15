@@ -107,7 +107,9 @@ export class AdminService {
               this.prisma.walkReport
                 .groupBy({ by: ['reportedUserId'], where: { status: 'open' } })
                 .then((g) => g.length),
-            ]).then(([reported, walkers]) => ({ reported, walkers }))
+              this.prisma.reel.count({ where: { reports: { some: { status: 'open' } } } }),
+              this.prisma.adCampaign.count({ where: { status: 'pending' } }),
+            ]).then(([reported, walkers, reels, ads]) => ({ reported, walkers, reels, ads }))
           : null,
         can(P.TAXONOMY_READ)
           ? Promise.all([

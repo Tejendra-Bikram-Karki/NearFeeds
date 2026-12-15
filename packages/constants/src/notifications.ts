@@ -14,6 +14,8 @@ export const NOTIFICATION_TYPES = {
   POST_REMOVED: 'post.removed',
   WALK_INVITE: 'walk.invite',
   WALK_ACCEPTED: 'walk.accepted',
+  REEL_COMMENT: 'reel.comment',
+  AD_REVIEWED: 'reel.ad_reviewed',
 } as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[keyof typeof NOTIFICATION_TYPES];
 

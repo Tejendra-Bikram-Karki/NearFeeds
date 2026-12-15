@@ -42,8 +42,8 @@ export function AccountSettings() {
       {error ? <Alert tone="danger">{error}</Alert> : null}
 
       <Card
-        title="Employer mode"
-        description="Turn this on if you hire people. It adds the Employer area to your menu, where you create your organization, post jobs and manage applicants."
+        title="Organization mode"
+        description="Turn this on if you run a company, shop, restaurant, hotel or other organization. It adds the Organization area to your menu, where you set up your organization, list your places, post jobs and manage applicants."
       >
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
@@ -69,7 +69,7 @@ export function AccountSettings() {
               />
             </button>
             <span id="employer-mode-label" className="text-sm font-medium">
-              Employer mode
+              Organization mode
             </span>
           </div>
           {m?.isEmployer ? (
@@ -77,7 +77,7 @@ export function AccountSettings() {
               href="/employer"
               className={cn(buttonVariants({ variant: 'outline', size: 'sm' }))}
             >
-              Open Employer area
+              Open Organization area
             </Link>
           ) : null}
         </div>

@@ -120,5 +120,11 @@ export const AUDIT_ACTIONS = {
   WALK_PROFILE_SUSPENDED: 'walk.profile_suspended',
   WALK_PROFILE_RESTORED: 'walk.profile_restored',
   WALK_REPORTS_DISMISSED: 'walk.reports_dismissed',
+  REEL_REMOVED: 'reel.removed',
+  REEL_RESTORED: 'reel.restored',
+  REEL_REPORTS_DISMISSED: 'reel.reports_dismissed',
+  AD_APPROVED: 'reel.ad_approved',
+  AD_REJECTED: 'reel.ad_rejected',
+  POINTS_ADJUSTED: 'points.adjusted',
 } as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[keyof typeof AUDIT_ACTIONS];

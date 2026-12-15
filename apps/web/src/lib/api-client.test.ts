@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { api } from './api-client';
+import { API_UNREACHABLE_EVENT, api } from './api-client';
 
 const csrfFailed = () =>
   new Response(
@@ -39,5 +39,28 @@ describe('api', () => {
       code: 'CSRF_FAILED',
     });
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('treats a proxy error page as the service being down and tells the banner', async () => {
+    const events: string[] = [];
+    vi.stubGlobal('window', { dispatchEvent: (e: Event) => events.push(e.type) });
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValue(new Response('<html>Internal Server Error</html>', { status: 500 })),
+    );
+
+    await expect(api('/me')).rejects.toMatchObject({ status: 500, code: 'NETWORK_ERROR' });
+    expect(events).toEqual([API_UNREACHABLE_EVENT]);
+  });
+
+  it('reports a refused connection as a network error', async () => {
+    const events: string[] = [];
+    vi.stubGlobal('window', { dispatchEvent: (e: Event) => events.push(e.type) });
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('fetch failed')));
+
+    await expect(api('/me')).rejects.toMatchObject({ status: 0, code: 'NETWORK_ERROR' });
+    expect(events).toEqual([API_UNREACHABLE_EVENT]);
   });
 });

@@ -49,7 +49,14 @@ export class DocumentsService {
   async requestUpload(
     userId: string,
     input: {
-      kind: 'resume' | 'verification' | 'avatar' | 'cover' | 'post_image' | 'listing_image';
+      kind:
+        | 'resume'
+        | 'verification'
+        | 'avatar'
+        | 'cover'
+        | 'post_image'
+        | 'listing_image'
+        | 'reel_video';
       fileName: string;
       contentType: string;
       sizeBytes: number;

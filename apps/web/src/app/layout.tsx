@@ -2,6 +2,7 @@ import { APP_NAME, APP_TAGLINE } from '@nearfeeds/constants';
 import type { Metadata, Viewport } from 'next';
 import { Inter } from 'next/font/google';
 import type { ReactNode } from 'react';
+import { ConnectionBanner } from '@/components/connection-banner';
 import { siteUrl } from '@/lib/seo';
 import './globals.css';
 
@@ -44,7 +45,10 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className={inter.variable}>
-      <body className="min-h-dvh font-sans">{children}</body>
+      <body className="min-h-dvh font-sans">
+        <ConnectionBanner />
+        {children}
+      </body>
     </html>
   );
 }

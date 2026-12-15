@@ -1,4 +1,4 @@
-import { SECTOR_EMOJI } from '@nearfeeds/constants';
+import { isBusinessKind, SECTOR_EMOJI } from '@nearfeeds/constants';
 import { buttonVariants } from '@nearfeeds/ui';
 import type { Metadata, Route } from 'next';
 import Link from 'next/link';
@@ -40,14 +40,13 @@ export default async function SectorPage({ params, searchParams }: Props) {
   const { sector } = await params;
   if (sector === 'jobs') redirect('/jobs');
   if (sector === 'walk') redirect('/walk');
+  if (sector === 'earn') redirect('/earn');
   const s = await sectorWithCategories(sector);
   if (!s) notFound();
-  const siblings = ((await openSectors()) ?? []).filter(
-    (x) => x.kind !== 'job' && x.kind !== 'people',
-  );
+  const siblings = ((await openSectors()) ?? []).filter((x) => isBusinessKind(x.kind));
   const wanted = one((await searchParams).category);
   const category = s.categories.find((c) => c.slug === wanted);
-  const listable = s.kind !== 'job' && s.kind !== 'people';
+  const listable = isBusinessKind(s.kind);
   const first = listable ? await sectorListings(s.slug, { category: category?.slug }) : null;
   const itemList = first?.data.length
     ? {

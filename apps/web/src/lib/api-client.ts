@@ -64,7 +64,22 @@ export async function api<T = unknown>(
       problem.data.errors ?? [],
     );
   }
+  if (res.status >= 500) {
+    // No problem details means the API itself did not answer (the dev proxy or a
+    // gateway did), so the service is down rather than the request being wrong.
+    reportUnreachable();
+    throw new ApiError(res.status, 'NETWORK_ERROR', UNAVAILABLE_MESSAGE);
+  }
   throw new ApiError(res.status, 'INTERNAL_ERROR', 'Something went wrong. Please try again.');
+}
+
+/** Fired on window whenever the API cannot be reached; the connection banner listens. */
+export const API_UNREACHABLE_EVENT = 'nearfeeds:api-unreachable';
+export const UNAVAILABLE_MESSAGE =
+  'NearFeeds is temporarily unavailable. Please try again in a moment.';
+
+function reportUnreachable(): void {
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(API_UNREACHABLE_EVENT));
 }
 
 export interface CurrentUser {
@@ -80,7 +95,7 @@ export interface CurrentUser {
   platformPermissions: string[];
   employerMode: boolean;
   organizationCount: number;
-  /** Show the Employer area (employer mode on, or already in a team). */
+  /** Show the Organization area (employer mode on, or already in a team). */
   isEmployer: boolean;
   avatarId: string | null;
 }
@@ -100,6 +115,7 @@ async function send(path: string, method: string, body: unknown): Promise<Respon
       ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
     });
   } catch {
+    reportUnreachable();
     throw new ApiError(0, 'NETWORK_ERROR', 'Could not reach NearFeeds. Check your connection.');
   }
 }

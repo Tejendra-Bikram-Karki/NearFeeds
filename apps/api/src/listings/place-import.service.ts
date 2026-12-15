@@ -6,7 +6,7 @@ import {
   isCountryCode,
 } from '@nearfeeds/constants';
 import { Prisma, type PrismaClient } from '@nearfeeds/database';
-import type { placeImportSchema } from '@nearfeeds/validation';
+import type { placeImportSchema, placeRowSchema } from '@nearfeeds/validation';
 import type { z } from 'zod';
 import { AuditService } from '../audit/audit.service';
 import { badRequest } from '../common/errors';
@@ -17,6 +17,8 @@ import type { ApiEnv } from '../config/env';
 import { PRISMA } from '../infrastructure/database.module';
 
 type ImportInput = z.output<typeof placeImportSchema>;
+type PlaceRow = z.output<typeof placeRowSchema>;
+type Place = NonNullable<ReturnType<typeof placeFromOsm>>;
 
 export interface OsmElement {
   type: 'node' | 'way' | 'relation';
@@ -36,7 +38,17 @@ const FILTERS: Record<string, string[]> = {
   restaurants: ['["amenity"~"^(restaurant|cafe|fast_food|bar|pub|food_court|ice_cream)$"]["name"]'],
   stays: ['["tourism"~"^(hotel|guest_house|hostel|motel|resort|chalet|apartment)$"]["name"]'],
   shops: ['["shop"]["name"]'],
+  services: [
+    '["amenity"~"^(bank|clinic|doctors|dentist|veterinary|post_office|car_wash|car_rental|fuel)$"]["name"]',
+    '["shop"~"^(hairdresser|beauty|laundry|dry_cleaning|car_repair|tailor|mobile_phone_repair)$"]["name"]',
+  ],
+  education: [
+    '["amenity"~"^(school|college|university|kindergarten|language_school|driving_school|music_school|library)$"]["name"]',
+  ],
 };
+
+/** Sectors filled from OpenStreetMap, in the order the admin page offers them. */
+export const OSM_SECTORS = Object.keys(FILTERS);
 
 const KIND_LABEL: Record<string, string> = {
   restaurant: 'Restaurant',
@@ -53,6 +65,23 @@ const KIND_LABEL: Record<string, string> = {
   resort: 'Resort',
   chalet: 'Chalet',
   apartment: 'Holiday apartment',
+  bank: 'Bank',
+  clinic: 'Clinic',
+  doctors: 'Doctor',
+  dentist: 'Dentist',
+  veterinary: 'Vet',
+  post_office: 'Post office',
+  car_wash: 'Car wash',
+  car_rental: 'Car rental',
+  fuel: 'Fuel station',
+  school: 'School',
+  college: 'College',
+  university: 'University',
+  kindergarten: 'Kindergarten',
+  language_school: 'Language school',
+  driving_school: 'Driving school',
+  music_school: 'Music school',
+  library: 'Library',
 };
 
 /** Which seeded category an OpenStreetMap place falls into. */
@@ -81,6 +110,24 @@ export function categorySlug(sector: string, tags: Record<string, string>): stri
     if (t === 'hostel') return 'hostels';
     if (t === 'resort' || t === 'chalet') return 'resorts';
     return 'hotels';
+  }
+  if (sector === 'services') {
+    const a = tags['amenity'] ?? '';
+    const shop = tags['shop'] ?? '';
+    if (/clinic|doctors|dentist|veterinary/.test(a)) return 'health';
+    if (/bank|post_office/.test(a)) return 'finance';
+    if (/fuel|car_wash|car_rental/.test(a) || shop === 'car_repair') return 'vehicles';
+    if (/hairdresser|beauty/.test(shop)) return 'beauty';
+    if (/laundry|dry_cleaning|tailor|repair/.test(shop)) return 'repairs';
+    return 'other';
+  }
+  if (sector === 'education') {
+    const a = tags['amenity'] ?? '';
+    if (a === 'kindergarten') return 'kindergartens';
+    if (a === 'school') return 'schools';
+    if (a === 'college' || a === 'university') return 'colleges';
+    if (/language_school|driving_school|music_school/.test(a)) return 'training';
+    return 'other';
   }
   const shop = tags['shop'] ?? '';
   if (/supermarket|convenience|grocery|greengrocer|butcher|bakery|dairy/.test(shop)) {
@@ -129,6 +176,38 @@ function features(tags: Record<string, string>): string[] {
   return out;
 }
 
+/** A spreadsheet row as a place. Rows are matched again on name and position (to ~10 m). */
+export function placeFromRow(row: PlaceRow, categories: ReadonlySet<string>) {
+  const wanted = row.category
+    ?.toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+  const slug = (n: string) =>
+    n
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '');
+  return {
+    externalId: `${slug(row.name).slice(0, 150)}@${row.lat.toFixed(4)},${row.lng.toFixed(4)}`,
+    name: row.name,
+    lat: row.lat,
+    lng: row.lng,
+    city: clip(row.city, 100),
+    street: clip(row.address, 200),
+    countryCode: null,
+    description: clip(row.description, 2000) ?? `${row.name}${row.city ? ` in ${row.city}` : ''}.`,
+    category: wanted && categories.has(wanted) ? wanted : 'other',
+    phone: phone(row.phone),
+    website: website(row.website),
+    openingHours: clip(row.hours, 200),
+    features: (row.features ?? '')
+      .split(/[;|]/)
+      .map((f) => f.trim().slice(0, 40))
+      .filter(Boolean)
+      .slice(0, 12),
+  };
+}
+
 /** What an imported place looks like as a listing. */
 export function placeFromOsm(sector: string, el: OsmElement) {
   const tags = el.tags ?? {};
@@ -137,7 +216,9 @@ export function placeFromOsm(sector: string, el: OsmElement) {
   const name = clip(tags['name:en'] ?? tags['name'], 150);
   if (!name || lat === undefined || lng === undefined) return null;
   const kindTag = tags['amenity'] ?? tags['tourism'];
-  const label = KIND_LABEL[kindTag ?? ''] ?? (tags['shop'] ? 'Shop' : 'Place');
+  const label =
+    KIND_LABEL[kindTag ?? ''] ??
+    (tags['shop'] ? (sector === 'services' ? 'Service' : 'Shop') : 'Place');
   const city = clip(tags['addr:city'] ?? tags['addr:suburb'] ?? tags['addr:place'], 100);
   const street = clip(
     [tags['addr:housenumber'], tags['addr:street']].filter(Boolean).join(' '),
@@ -272,106 +353,117 @@ export class PlaceImportService {
     return org.id;
   }
 
-  async import(sectorSlug: string, adminId: string, input: ImportInput, meta: RequestMeta) {
-    if (!FILTERS[sectorSlug]) {
-      throw badRequest('Places can be imported into Shops, Restaurants and Stays only.');
-    }
+  private async target(sectorSlug: string) {
     const sector = await this.prisma.sector.findUnique({
       where: { slug: sectorSlug },
-      select: { id: true, categories: { select: { id: true, slug: true } } },
+      select: { id: true, config: true, categories: { select: { id: true, slug: true } } },
     });
     if (!sector) throw badRequest('Unknown sector.');
-    const elements = await this.fetchOsm(sectorSlug, input);
-    const orgId = await this.directoryOrg(adminId);
-    const categories = new Map(sector.categories.map((c) => [c.slug, c.id]));
+    if ((sector.config as { kind?: string } | null)?.kind !== 'place') {
+      throw badRequest('Places can be imported only into sectors that list places.');
+    }
+    return { id: sector.id, categories: new Map(sector.categories.map((c) => [c.slug, c.id])) };
+  }
+
+  /** Adds a place, or refreshes the one already imported from the same source. */
+  private async upsert(
+    sector: { id: string; categories: Map<string, string> },
+    orgId: string,
+    adminId: string,
+    place: Place,
+    source: 'osm' | 'csv',
+  ): Promise<'created' | 'updated' | 'skipped'> {
     const now = new Date();
     const expiresAt = new Date(now.getTime() + LIFETIME_DAYS * 86_400_000);
-    let created = 0;
-    let updated = 0;
-    let skipped = 0;
-
-    for (const el of elements.slice(0, input.limit)) {
-      const place = placeFromOsm(sectorSlug, el);
-      if (!place) {
-        skipped += 1;
-        continue;
+    const details = {
+      phone: place.phone,
+      website: place.website,
+      openingHours: place.openingHours,
+      features: place.features,
+    };
+    const categoryId =
+      sector.categories.get(place.category) ?? sector.categories.get('other') ?? null;
+    const existing = await this.prisma.businessListing.findUnique({
+      where: { source_externalId: { source, externalId: place.externalId } },
+      select: { listingId: true, listing: { select: { status: true, sectorId: true } } },
+    });
+    if (existing) {
+      // A place taken down by a moderator or moved to another sector stays as it is.
+      if (
+        existing.listing.sectorId !== sector.id ||
+        !['published', 'paused'].includes(existing.listing.status)
+      ) {
+        return 'skipped';
       }
-      const details = {
-        phone: place.phone,
-        website: place.website,
-        openingHours: place.openingHours,
-        features: place.features,
-      };
-      const categoryId = categories.get(place.category) ?? categories.get('other') ?? null;
-      const existing = await this.prisma.businessListing.findUnique({
-        where: { source_externalId: { source: 'osm', externalId: place.externalId } },
-        select: { listingId: true, listing: { select: { status: true, sectorId: true } } },
+      await this.prisma.listing.update({
+        where: { id: existing.listingId },
+        data: {
+          title: place.name,
+          description: place.description,
+          categoryId,
+          expiresAt,
+          business: { update: details },
+        },
       });
-      if (existing) {
-        // A place taken down by a moderator or moved to another sector stays as it is.
-        if (
-          existing.listing.sectorId !== sector.id ||
-          !['published', 'paused'].includes(existing.listing.status)
-        ) {
-          skipped += 1;
-          continue;
-        }
-        await this.prisma.listing.update({
-          where: { id: existing.listingId },
-          data: {
-            title: place.name,
-            description: place.description,
-            categoryId,
-            expiresAt,
-            business: { update: details },
-          },
-        });
-        updated += 1;
-        continue;
-      }
-      await this.prisma.$transaction(async (tx) => {
-        const pt = Prisma.sql`ST_SetSRID(ST_MakePoint(${place.lng}, ${place.lat}), 4326)::geography`;
-        const loc = await tx.$queryRaw<{ id: string; countryCode: string | null }[]>`
-          INSERT INTO geo.locations (point, address_line, municipality, country_code, source)
-          VALUES (${pt}, ${place.street}, ${place.city},
-                  COALESCE(${place.countryCode}::char(2), (
-                    SELECT l.country_code FROM geo.localities l
-                    WHERE ST_DWithin(l.point, ${pt}, 100000)
-                    ORDER BY l.point <-> ${pt} LIMIT 1)),
-                  'map_pin'::geo."LocationSource")
-          RETURNING id::text, country_code AS "countryCode"`;
-        const branch = await tx.branch.create({
-          data: { organizationId: orgId, name: place.name, locationId: loc[0]!.id },
-          select: { id: true },
-        });
-        await tx.listing.create({
-          data: {
-            sectorId: sector.id,
-            organizationId: orgId,
-            branchId: branch.id,
-            categoryId,
-            createdById: adminId,
-            title: place.name,
-            description: place.description,
-            status: 'published',
-            lifetimeDays: LIFETIME_DAYS,
-            publishedAt: now,
-            expiresAt,
-            business: {
-              create: {
-                kind: 'place',
-                currency: currencyForCountry(loc[0]!.countryCode),
-                source: 'osm',
-                externalId: place.externalId,
-                ...details,
-              },
+      return 'updated';
+    }
+    await this.prisma.$transaction(async (tx) => {
+      const pt = Prisma.sql`ST_SetSRID(ST_MakePoint(${place.lng}, ${place.lat}), 4326)::geography`;
+      const loc = await tx.$queryRaw<{ id: string; countryCode: string | null }[]>`
+        INSERT INTO geo.locations (point, address_line, municipality, country_code, source)
+        VALUES (${pt}, ${place.street}, ${place.city},
+                COALESCE(${place.countryCode}::char(2), (
+                  SELECT l.country_code FROM geo.localities l
+                  WHERE ST_DWithin(l.point, ${pt}, 100000)
+                  ORDER BY l.point <-> ${pt} LIMIT 1)),
+                'map_pin'::geo."LocationSource")
+        RETURNING id::text, country_code AS "countryCode"`;
+      const branch = await tx.branch.create({
+        data: { organizationId: orgId, name: place.name, locationId: loc[0]!.id },
+        select: { id: true },
+      });
+      await tx.listing.create({
+        data: {
+          sectorId: sector.id,
+          organizationId: orgId,
+          branchId: branch.id,
+          categoryId,
+          createdById: adminId,
+          title: place.name,
+          description: place.description,
+          status: 'published',
+          lifetimeDays: LIFETIME_DAYS,
+          publishedAt: now,
+          expiresAt,
+          business: {
+            create: {
+              kind: 'place',
+              currency: currencyForCountry(loc[0]!.countryCode),
+              source,
+              externalId: place.externalId,
+              ...details,
             },
           },
-        });
+        },
       });
-      created += 1;
-    }
+    });
+    return 'created';
+  }
 
+  async import(sectorSlug: string, adminId: string, input: ImportInput, meta: RequestMeta) {
+    if (!FILTERS[sectorSlug]) {
+      throw badRequest(
+        'Places can be imported from OpenStreetMap into Shops, Restaurants, Stays, Services and Education only.',
+      );
+    }
+    const sector = await this.target(sectorSlug);
+    const elements = await this.fetchOsm(sectorSlug, input);
+    const orgId = await this.directoryOrg(adminId);
+    const counts = { created: 0, updated: 0, skipped: 0 };
+    for (const el of elements.slice(0, input.limit)) {
+      const place = placeFromOsm(sectorSlug, el);
+      counts[place ? await this.upsert(sector, orgId, adminId, place, 'osm') : 'skipped'] += 1;
+    }
     await this.audit.record(
       {
         action: AUDIT_ACTIONS.PLACES_IMPORTED,
@@ -379,10 +471,36 @@ export class PlaceImportService {
         organizationId: orgId,
         targetType: 'sector',
         targetId: sectorSlug,
-        metadata: { ...input, found: elements.length, created, updated, skipped },
+        metadata: { ...input, found: elements.length, ...counts },
       },
       meta,
     );
-    return { found: elements.length, created, updated, skipped };
+    return { found: elements.length, ...counts };
+  }
+
+  /**
+   * Imports places from a spreadsheet (rows already parsed from CSV). Any sector
+   * that lists places accepts them; running the same file again refreshes them.
+   */
+  async importRows(sectorSlug: string, adminId: string, rows: PlaceRow[], meta: RequestMeta) {
+    const sector = await this.target(sectorSlug);
+    const orgId = await this.directoryOrg(adminId);
+    const known = new Set(sector.categories.keys());
+    const counts = { created: 0, updated: 0, skipped: 0 };
+    for (const row of rows) {
+      counts[await this.upsert(sector, orgId, adminId, placeFromRow(row, known), 'csv')] += 1;
+    }
+    await this.audit.record(
+      {
+        action: AUDIT_ACTIONS.PLACES_IMPORTED,
+        actorUserId: adminId,
+        organizationId: orgId,
+        targetType: 'sector',
+        targetId: sectorSlug,
+        metadata: { source: 'csv', found: rows.length, ...counts },
+      },
+      meta,
+    );
+    return { found: rows.length, ...counts };
   }
 }

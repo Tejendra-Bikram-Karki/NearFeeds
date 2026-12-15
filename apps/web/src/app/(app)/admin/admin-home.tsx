@@ -54,6 +54,9 @@ export function AdminHome() {
     (o.jobs?.pending ?? 0) +
     (o.verification?.pending ?? 0) +
     (o.posts?.reported ?? 0) +
+    (o.posts?.walkers ?? 0) +
+    (o.posts?.reels ?? 0) +
+    (o.posts?.ads ?? 0) +
     (o.listings?.pending ?? 0);
 
   return (
@@ -104,8 +107,65 @@ export function AdminHome() {
               attention
             />
           ) : null}
+          {o.posts?.ads ? (
+            <Stat
+              label="Sponsored reels to review"
+              value={o.posts.ads}
+              hint="Organizations waiting to run an Earn ad"
+              href={'/admin/earn' as Route}
+              attention
+            />
+          ) : null}
+          {o.posts?.reels ? (
+            <Stat
+              label="Reported reels"
+              value={o.posts.reels}
+              hint="Short videos members flagged"
+              href={'/admin/earn' as Route}
+              attention
+            />
+          ) : null}
+          {o.posts?.walkers ? (
+            <Stat
+              label="Walk Together reports"
+              value={o.posts.walkers}
+              hint="Safety reports about walkers"
+              href={'/admin/walk' as Route}
+              attention
+            />
+          ) : null}
         </div>
       </section>
+
+      {o.sectors ? (
+        <section className="space-y-3">
+          <h2 className="text-lg font-semibold">Quick actions</h2>
+          <div className="flex flex-wrap gap-2">
+            {(
+              [
+                ['/admin/import', 'Import nearby businesses'],
+                ['/admin/sectors', 'Open or close sectors'],
+                ['/admin/organizations', 'Verify organizations'],
+                ['/admin/users', 'Find a user'],
+              ] as const
+            ).map(([href, label]) => (
+              <Link
+                key={href}
+                href={href as Route}
+                className="rounded-full border border-border bg-surface px-4 py-2 text-sm font-medium transition hover:border-primary hover:text-primary"
+              >
+                {label}
+              </Link>
+            ))}
+            <span className="self-center text-xs text-muted-foreground">
+              {o.sectors.active} of {o.sectors.total} sectors open
+              {o.listings
+                ? ` · ${o.listings.live.toLocaleString('en-IN')} live places, offers and trips`
+                : ''}
+            </span>
+          </div>
+        </section>
+      ) : null}
 
       <section className="space-y-3">
         <h2 className="text-lg font-semibold">Marketplace</h2>

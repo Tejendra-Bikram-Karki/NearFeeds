@@ -132,7 +132,11 @@ const CARD_SELECT = {
 } as const satisfies Prisma.ListingSelect;
 type CardRow = Prisma.ListingGetPayload<{ select: typeof CARD_SELECT }>;
 
-function card(row: CardRow, meters: number | null) {
+function card(
+  row: CardRow,
+  meters: number | null,
+  pin: { lat: number; lng: number } | null = null,
+) {
   const b = row.business!;
   const loc = b.location ?? row.branch?.location;
   const area =
@@ -158,6 +162,8 @@ function card(row: CardRow, meters: number | null) {
     imageId: b.imageIds[0] ?? null,
     highlights: fieldDetails(row.sector.config, b.customFields, true),
     distanceKm: meters === null ? null : Math.round(meters / 100) / 10,
+    /** Where the place is (its own pin, else its branch), for the explore map. */
+    pin,
   };
 }
 
@@ -630,10 +636,11 @@ export class ListingsService {
         select: CARD_SELECT,
       });
       const byId = new Map(cards.map((c) => [c.id, c]));
+      const pins = await this.pins(rows.map((r) => r.id));
       return {
         data: rows.flatMap((r) => {
           const row = byId.get(r.id);
-          return row ? [card(row, r.m)] : [];
+          return row ? [card(row, r.m, pins.get(r.id) ?? null)] : [];
         }),
         total: Number(rows[0]?.total ?? 0),
         page: query.page,
@@ -657,7 +664,46 @@ export class ListingsService {
         take: size,
       }),
     ]);
-    return { data: rows.map((r) => card(r, null)), total, page: query.page, pageSize: size };
+    const pins = await this.pins(rows.map((r) => r.id));
+    return {
+      data: rows.map((r) => card(r, null, pins.get(r.id) ?? null)),
+      total,
+      page: query.page,
+      pageSize: size,
+    };
+  }
+
+  /** An organization's live places, offers and tours, for its public page. */
+  async forOrganization(slug: string) {
+    const rows = await this.prisma.listing.findMany({
+      where: {
+        ...this.live(),
+        organization: { slug, status: 'active' },
+        business: { isNot: null },
+        sector: { isActive: true },
+      },
+      select: CARD_SELECT,
+      orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }],
+      take: 24,
+    });
+    const pins = await this.pins(rows.map((r) => r.id));
+    return rows.map((r) => card(r, null, pins.get(r.id) ?? null));
+  }
+
+  /** Map points of live listings: the listing's own pin, else its branch. Public, like the detail page map. */
+  private async pins(ids: string[]): Promise<Map<string, { lat: number; lng: number }>> {
+    if (ids.length === 0) return new Map();
+    const rows = await this.prisma.$queryRaw<{ id: string; lat: number; lng: number }[]>`
+      SELECT l.id::text AS id,
+             ST_Y(COALESCE(own.point, at_branch.point)::geometry) AS lat,
+             ST_X(COALESCE(own.point, at_branch.point)::geometry) AS lng
+      FROM market.listings l
+      LEFT JOIN market.business_listings bl ON bl.listing_id = l.id
+      LEFT JOIN geo.locations own ON own.id = bl.location_id
+      LEFT JOIN org.branches b ON b.id = l.branch_id
+      LEFT JOIN geo.locations at_branch ON at_branch.id = b.location_id
+      WHERE l.id = ANY(${ids}::uuid[]) AND COALESCE(own.point, at_branch.point) IS NOT NULL`;
+    return new Map(rows.map((r) => [r.id, { lat: Number(r.lat), lng: Number(r.lng) }]));
   }
 
   /** A live listing as anyone sees it, with the business's map point. */

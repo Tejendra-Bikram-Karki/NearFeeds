@@ -67,6 +67,8 @@ export function JobMap({
   onPick,
   className = 'h-96',
   label = 'Map of jobs',
+  linkLabel = 'View job',
+  fitPins = false,
 }: {
   pins: MapPin[];
   origin?: { lat: number; lng: number } | null;
@@ -74,6 +76,10 @@ export function JobMap({
   onPick?: (point: { lat: number; lng: number }) => void;
   className?: string;
   label?: string;
+  /** Text of the link in a pin's popup. */
+  linkLabel?: string;
+  /** Without an origin, zoom to show every pin. */
+  fitPins?: boolean;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<MapLibreMap | null>(null);
@@ -166,7 +172,7 @@ export function JobMap({
       for (const marker of markers.current) marker.remove();
       markers.current = pins.map((p) => {
         const html = `<strong>${escape(p.title)}</strong>${p.subtitle ? `<br/>${escape(p.subtitle)}` : ''}${
-          p.href ? `<br/><a href="${escape(p.href)}">View job</a>` : ''
+          p.href ? `<br/><a href="${escape(p.href)}">${escape(linkLabel)}</a>` : ''
         }`;
         return new Marker({ color: '#6629fa' })
           .setLngLat([p.lng, p.lat])
@@ -177,12 +183,23 @@ export function JobMap({
         markers.current.push(
           new Marker({ color: '#f59e0b' }).setLngLat([origin.lng, origin.lat]).addTo(m),
         );
+      } else if (fitPins && pins.length) {
+        // No search point yet: show every pin.
+        const lngs = pins.map((p) => p.lng);
+        const lats = pins.map((p) => p.lat);
+        m.fitBounds(
+          [
+            [Math.min(...lngs), Math.min(...lats)],
+            [Math.max(...lngs), Math.max(...lats)],
+          ],
+          { padding: 48, maxZoom: 15, duration: 0 },
+        );
       }
     });
     return () => {
       cancelled = true;
     };
-  }, [ready, pins, origin]);
+  }, [ready, pins, origin, fitPins, linkLabel]);
 
   if (failed) {
     return (

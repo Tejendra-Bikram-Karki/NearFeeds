@@ -284,6 +284,26 @@ export const adminListingQuerySchema = z.object({
 });
 
 /** An admin's import of places around a point from OpenStreetMap. */
+/** One place in a spreadsheet import. Only name and position are needed. */
+export const placeRowSchema = z.object({
+  name: z.string().trim().min(1).max(150),
+  lat: z.coerce.number().min(-90).max(90),
+  lng: z.coerce.number().min(-180).max(180),
+  category: z.string().trim().max(80).optional(),
+  address: z.string().trim().max(200).optional(),
+  city: z.string().trim().max(100).optional(),
+  phone: z.string().trim().max(40).optional(),
+  website: z.string().trim().max(300).optional(),
+  hours: z.string().trim().max(200).optional(),
+  description: z.string().trim().max(2000).optional(),
+  /** Separated by ";" or "|", such as "Wi-Fi; Parking". */
+  features: z.string().trim().max(500).optional(),
+});
+
+export const placeRowsImportSchema = z.object({
+  rows: z.array(placeRowSchema).min(1).max(500),
+});
+
 export const placeImportSchema = z.object({
   lat: z.coerce.number().min(-90).max(90),
   lng: z.coerce.number().min(-180).max(180),

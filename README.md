@@ -47,6 +47,53 @@ yourself the first Super Admin, register and confirm your account, then run
 admin dashboard, where jobs from unverified employers are approved before they show in
 search.
 
+## Sample data
+
+To see every part of NearFeeds working without typing anything in, load the sample data
+around the Kathmandu Valley:
+
+```bash
+pnpm demo:seed            # adds it (run again to see the logins)
+pnpm demo:seed --reset    # removes it and adds it again
+pnpm demo:seed --remove   # removes it
+pnpm demo:code            # the demo admin's current two-factor code
+```
+
+It adds 12 people, 7 organizations with 16 jobs, a café, a hotel, a supermarket and a
+restaurant on Explore, two offers, two tours, feed posts with photos and comments, six
+reels (one running as a sponsored ad, one waiting for review), Walk Together walkers with
+invites, applications at different stages and a few conversations. It also switches on the
+sectors it uses. Every account has an `@demo.example.com` address and the password
+`NearFeeds@2026` (set `DEMO_PASSWORD` to change it):
+
+| Account                                   | What to try                                                        |
+| ----------------------------------------- | ------------------------------------------------------------------ |
+| `admin@demo.example.com`                  | Super Admin: reviews, sponsored reel waiting, Import places        |
+| `rohan@demo.example.com`                  | Employer: Kathmandu Tech Labs, IT jobs and a shortlisted applicant |
+| `sita@demo.example.com`                   | Employer: Himalayan Brew Café, café listing, offer, sponsored reel |
+| `anisha@demo.example.com`                 | Job seeker: applications, saved jobs, a walk invite, messages      |
+| `bikash@`, `nisha@`, `suman@`, `prakash@` | More job seekers and walkers                                       |
+| `pema@`, `maya@`, `kiran@`, `deepa@`      | Hotel, trekking, hospital and supermarket owners                   |
+
+The demo admin signs in with two-factor already on: add the secret the seed prints to an
+authenticator app, or run `pnpm demo:code`. The seed refuses production unless
+`DEMO_SEED_ALLOW_PRODUCTION=true` and `DEMO_PASSWORD` are set. Integration tests expect a
+fresh database (most sectors closed), so run `pnpm demo:seed --remove` before them.
+
+## Importing nearby businesses
+
+Admins fill Explore from **Admin → Import places** (`/admin/import`):
+
+- **From OpenStreetMap**: search a town, use your location or click the map, choose
+  Restaurants, Hotels and stays, Shops, Services and Education together, and import them in
+  one go. Running it again refreshes the same places instead of adding copies.
+- **From a spreadsheet**: upload or paste a CSV with `name`, `lat` and `lng` (optional
+  category, address, city, phone, website, hours, description and features) into any sector
+  that lists places. A template is on the page.
+
+Imported places belong to the NearFeeds Directory organization until their owners post
+their own listing.
+
 ## Repository layout
 
 ```text

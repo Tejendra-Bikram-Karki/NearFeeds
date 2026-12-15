@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { categorySlug, placeFromOsm } from './place-import.service';
+import { categorySlug, placeFromOsm, placeFromRow } from './place-import.service';
 
 describe('OpenStreetMap places', () => {
   it('maps tags to the seeded categories', () => {
@@ -50,5 +50,59 @@ describe('OpenStreetMap places', () => {
     expect(
       placeFromOsm('shops', { type: 'node', id: 1, tags: { shop: 'x', name: 'A' } }),
     ).toBeNull();
+  });
+
+  it('maps services and education places to their categories', () => {
+    expect(categorySlug('services', { amenity: 'dentist' })).toBe('health');
+    expect(categorySlug('services', { amenity: 'bank' })).toBe('finance');
+    expect(categorySlug('services', { shop: 'hairdresser' })).toBe('beauty');
+    expect(categorySlug('services', { shop: 'car_repair' })).toBe('vehicles');
+    expect(categorySlug('services', { shop: 'laundry' })).toBe('repairs');
+    expect(categorySlug('education', { amenity: 'kindergarten' })).toBe('kindergartens');
+    expect(categorySlug('education', { amenity: 'university' })).toBe('colleges');
+    expect(categorySlug('education', { amenity: 'driving_school' })).toBe('training');
+    expect(
+      placeFromOsm('services', {
+        type: 'node',
+        id: 7,
+        lat: 27.7,
+        lon: 85.3,
+        tags: { shop: 'tailor', name: 'Ram Tailors' },
+      })?.description,
+    ).toMatch(/^Service\./);
+  });
+});
+
+describe('Spreadsheet places', () => {
+  const categories = new Set(['cafe', 'nepali', 'other']);
+
+  it('keeps known categories, cleans contacts and splits features', () => {
+    const place = placeFromRow(
+      {
+        name: 'Momo Corner',
+        lat: 27.71234567,
+        lng: 85.3123,
+        category: 'Nepali',
+        phone: '01-4412345, 9800000000',
+        website: 'momocorner.example.com',
+        features: 'Wi-Fi; Takeaway | Delivery',
+        city: 'Thamel',
+      },
+      categories,
+    );
+    expect(place).toMatchObject({
+      externalId: 'momo-corner@27.7123,85.3123',
+      category: 'nepali',
+      phone: '014412345',
+      website: 'https://momocorner.example.com',
+      features: ['Wi-Fi', 'Takeaway', 'Delivery'],
+      description: 'Momo Corner in Thamel.',
+    });
+  });
+
+  it('falls back to "other" for an unknown category', () => {
+    expect(
+      placeFromRow({ name: 'X', lat: 1, lng: 2, category: 'Spaceships' }, categories).category,
+    ).toBe('other');
   });
 });

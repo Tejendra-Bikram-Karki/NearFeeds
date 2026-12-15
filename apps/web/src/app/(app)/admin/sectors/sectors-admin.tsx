@@ -9,7 +9,6 @@ import { ApiError, api } from '../../../../lib/api-client';
 import type { Route } from 'next';
 import Link from 'next/link';
 import type { AdminSector } from '../../../../lib/types';
-import { IMPORTABLE, PlaceImport } from './place-import';
 import { useApi } from '../../../../lib/use-api';
 
 const KIND_LABELS: Record<AdminSector['kind'], string> = {
@@ -235,8 +234,13 @@ export function SectorsAdmin() {
                   </span>
                 )}
               </div>
-              {IMPORTABLE.includes(s.slug) ? (
-                <PlaceImport slug={s.slug} name={s.name} onDone={sectors.reload} />
+              {s.kind === 'place' ? (
+                <Link
+                  href={`/admin/import?sector=${s.slug}` as Route}
+                  className="mt-3 inline-block text-sm font-medium text-primary hover:underline"
+                >
+                  Import {s.name.toLowerCase()} from OpenStreetMap or a spreadsheet
+                </Link>
               ) : null}
             </Card>
           </li>

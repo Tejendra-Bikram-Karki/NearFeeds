@@ -117,5 +117,8 @@ export const AUDIT_ACTIONS = {
   COMMENT_DELETED: 'comment.deleted',
   POST_REMOVED: 'post.removed',
   POST_REPORTS_DISMISSED: 'post.reports_dismissed',
+  WALK_PROFILE_SUSPENDED: 'walk.profile_suspended',
+  WALK_PROFILE_RESTORED: 'walk.profile_restored',
+  WALK_REPORTS_DISMISSED: 'walk.reports_dismissed',
 } as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[keyof typeof AUDIT_ACTIONS];

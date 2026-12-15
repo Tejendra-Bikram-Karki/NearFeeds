@@ -50,7 +50,7 @@ export function SpaceSwitcher({
 /** Which spaces the open sectors make available. */
 export function openSpaces(sectors: { slug: string; kind: string }[]): Space[] {
   const spaces: Space[] = ['jobs'];
-  if (sectors.some((s) => s.kind !== 'job' && s.slug !== 'walk')) spaces.push('explore');
+  if (sectors.some((s) => s.kind !== 'job' && s.kind !== 'people')) spaces.push('explore');
   if (sectors.some((s) => s.slug === 'walk')) spaces.push('walk');
   return spaces;
 }

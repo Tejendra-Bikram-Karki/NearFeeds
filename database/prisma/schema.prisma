@@ -79,6 +79,11 @@ model User {
   blocksMade           UserBlock[]          @relation("Blocker")
   blocksReceived       UserBlock[]          @relation("Blocked")
   savedListings        SavedListing[]
+  walkProfile          WalkProfile?
+  walkInvitesSent      WalkInvite[]         @relation("WalkInviteFrom")
+  walkInvitesReceived  WalkInvite[]         @relation("WalkInviteTo")
+  walkReportsMade      WalkReport[]         @relation("WalkReporter")
+  walkReportsAgainst   WalkReport[]         @relation("WalkReported")
 
   @@index([fullName(ops: raw("gin_trgm_ops"))], type: Gin, map: "users_full_name_trgm_idx")
   @@map("users")
@@ -1481,4 +1486,103 @@ model SavedListing {
   @@index([listingId])
   @@map("saved_listings")
   @@schema("market")
+}
+
+// ---------------------------------------------------------------------------
+// social: Walk Together. Adults (18+) opt in to be found by people nearby who
+// want to walk. Only a ~1 km grid cell is stored, never the exact position;
+// chat opens only after both say yes; reports go to platform moderators.
+// ---------------------------------------------------------------------------
+
+enum WalkProfileStatus {
+  active
+  paused
+  suspended
+
+  @@schema("social")
+}
+
+enum WalkInviteStatus {
+  pending
+  accepted
+  declined
+  cancelled
+
+  @@schema("social")
+}
+
+enum WalkReportStatus {
+  open
+  actioned
+  dismissed
+
+  @@schema("social")
+}
+
+model WalkProfile {
+  /// Public handle for this walker. Never the user id, so walkers cannot be
+  /// linked to their main profile before both agree to talk.
+  id           String                                @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  userId       String                                @unique @map("user_id") @db.Uuid
+  /// Kept to prove the 18+ rule; never shown to anyone.
+  birthDate    DateTime                              @map("birth_date") @db.Date
+  bio          String?                               @db.VarChar(300)
+  paces        String[]                              @default([])
+  times        String[]                              @default([])
+  purposes     String[]                              @default([])
+  /// Centre of a ~1 km grid cell around the walker's area. Never exact.
+  areaPoint    Unsupported("geography(Point, 4326)") @map("area_point")
+  areaLabel    String                                @map("area_label") @db.VarChar(150)
+  countryCode  String?                               @map("country_code") @db.Char(2)
+  status       WalkProfileStatus                     @default(active)
+  /// Shown to the walker when an admin suspends them.
+  statusReason String?                               @map("status_reason") @db.VarChar(300)
+  safetyAckAt  DateTime                              @map("safety_ack_at") @db.Timestamptz(3)
+  createdAt    DateTime                              @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime                              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([areaPoint], type: Gist, map: "walk_profiles_area_gist")
+  @@map("walk_profiles")
+  @@schema("social")
+}
+
+model WalkInvite {
+  id          String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  fromUserId  String           @map("from_user_id") @db.Uuid
+  toUserId    String           @map("to_user_id") @db.Uuid
+  message     String?          @db.VarChar(200)
+  status      WalkInviteStatus @default(pending)
+  createdAt   DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  respondedAt DateTime?        @map("responded_at") @db.Timestamptz(3)
+
+  from User @relation("WalkInviteFrom", fields: [fromUserId], references: [id], onDelete: Cascade)
+  to   User @relation("WalkInviteTo", fields: [toUserId], references: [id], onDelete: Cascade)
+
+  /// One pending invite per direction between two people.
+  @@unique([fromUserId, toUserId], where: raw("status = 'pending'"), map: "walk_invites_one_pending")
+  @@index([toUserId, status])
+  @@map("walk_invites")
+  @@schema("social")
+}
+
+model WalkReport {
+  id             String           @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  reporterUserId String           @map("reporter_user_id") @db.Uuid
+  reportedUserId String           @map("reported_user_id") @db.Uuid
+  reason         String           @db.VarChar(40)
+  details        String?          @db.VarChar(1000)
+  status         WalkReportStatus @default(open)
+  reviewedById   String?          @map("reviewed_by_id") @db.Uuid
+  reviewedAt     DateTime?        @map("reviewed_at") @db.Timestamptz(3)
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  reporter User @relation("WalkReporter", fields: [reporterUserId], references: [id], onDelete: Cascade)
+  reported User @relation("WalkReported", fields: [reportedUserId], references: [id], onDelete: Cascade)
+
+  @@unique([reporterUserId, reportedUserId])
+  @@index([status, createdAt])
+  @@map("walk_reports")
+  @@schema("social")
 }

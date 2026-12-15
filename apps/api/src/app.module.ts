@@ -7,6 +7,7 @@ import { ApplicationsModule } from './applications/applications.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { AuditModule } from './audit/audit.module';
 import { FeedModule } from './feed/feed.module';
+import { WalkModule } from './walk/walk.module';
 import { MessagesModule } from './messages/messages.module';
 import { PeopleModule } from './people/people.module';
 import { HealthModule } from './health/health.module';
@@ -63,6 +64,7 @@ import { RedisModule } from './infrastructure/redis.module';
     ListingsModule,
     ApplicationsModule,
     FeedModule,
+    WalkModule,
     MessagesModule,
     PeopleModule,
   ],

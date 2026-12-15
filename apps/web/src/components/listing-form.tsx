@@ -94,7 +94,7 @@ export function ListingForm(props: Props) {
   if (!sectors.data || !branches.data) {
     return <p className="text-sm text-muted-foreground">Loading...</p>;
   }
-  const open = sectors.data.filter((s) => s.kind !== 'job');
+  const open = sectors.data.filter((s) => s.kind !== 'job' && s.kind !== 'people');
   if (!open.length && !props.initial) {
     return (
       <Alert>

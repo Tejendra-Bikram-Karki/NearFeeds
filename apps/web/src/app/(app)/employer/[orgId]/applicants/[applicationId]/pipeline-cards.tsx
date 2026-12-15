@@ -330,7 +330,9 @@ function ScheduleForm({
             id="iv-location"
             value={location}
             maxLength={300}
-            placeholder={mode === 'video' ? 'https://meet...' : 'Head office, New Road, Kathmandu'}
+            placeholder={
+              mode === 'video' ? 'https://meet...' : 'Head office, 2nd floor, Main Street'
+            }
             onChange={(e) => setLocation(e.target.value)}
           />
         </Field>

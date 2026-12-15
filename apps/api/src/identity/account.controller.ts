@@ -94,8 +94,11 @@ export class AccountController {
   ) {
     const user = await this.prisma.user.update({
       where: { id: auth.user.id },
-      data: { employerMode: body.employerMode },
-      select: { employerMode: true },
+      data: {
+        ...(body.employerMode !== undefined ? { employerMode: body.employerMode } : {}),
+        ...(body.timeZone ? { timezone: body.timeZone } : {}),
+      },
+      select: { employerMode: true, timezone: true },
     });
     return { data: user };
   }

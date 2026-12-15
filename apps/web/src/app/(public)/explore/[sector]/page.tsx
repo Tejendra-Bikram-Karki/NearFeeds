@@ -39,14 +39,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function SectorPage({ params, searchParams }: Props) {
   const { sector } = await params;
   if (sector === 'jobs') redirect('/jobs');
+  if (sector === 'walk') redirect('/walk');
   const s = await sectorWithCategories(sector);
   if (!s) notFound();
   const siblings = ((await openSectors()) ?? []).filter(
-    (x) => x.kind !== 'job' && x.slug !== 'walk',
+    (x) => x.kind !== 'job' && x.kind !== 'people',
   );
   const wanted = one((await searchParams).category);
   const category = s.categories.find((c) => c.slug === wanted);
-  const listable = s.kind !== 'job';
+  const listable = s.kind !== 'job' && s.kind !== 'people';
   const first = listable ? await sectorListings(s.slug, { category: category?.slug }) : null;
   const itemList = first?.data.length
     ? {

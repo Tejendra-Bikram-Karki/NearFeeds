@@ -5,6 +5,7 @@ import { Alert, Card } from '@nearfeeds/ui';
 import { useState } from 'react';
 import { Switch } from '../../../../components/switch';
 import { ApiError, api } from '../../../../lib/api-client';
+import Link from 'next/link';
 import type { AdminSector } from '../../../../lib/types';
 import { IMPORTABLE, PlaceImport } from './place-import';
 import { useApi } from '../../../../lib/use-api';
@@ -14,6 +15,7 @@ const KIND_LABELS: Record<AdminSector['kind'], string> = {
   place: 'Business places',
   offer: 'Offers and deals',
   tour: 'Tours and trips',
+  people: 'People who opt in',
 };
 
 /** Switch sectors on and off for the whole platform. */
@@ -64,9 +66,21 @@ export function SectorsAdmin() {
                     {s.name}
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    {KIND_LABELS[s.kind]} · {s.categories} categories · {s.liveListings} live
+                    {s.kind === 'people'
+                      ? KIND_LABELS[s.kind]
+                      : `${KIND_LABELS[s.kind]} · ${s.categories} categories · ${s.liveListings} live`}
                   </p>
                   {s.description ? <p className="mt-1 text-sm">{s.description}</p> : null}
+                  {s.kind === 'people' ? (
+                    <p className="mt-2 text-xs text-muted-foreground">
+                      Safety built in: 18+ only, areas rounded to about 1 km, chat only after both
+                      say yes, block and report on every walker, and an under-18 report or three
+                      reports pause a walker at once.{' '}
+                      <Link href="/admin/walk" className="text-primary hover:underline">
+                        Review reports
+                      </Link>
+                    </p>
+                  ) : null}
                 </div>
                 <Switch
                   checked={s.isActive}

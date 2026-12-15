@@ -111,7 +111,7 @@ function QueueCard({
             <dd>{o.legalName ?? 'Not given'}</dd>
           </div>
           <div>
-            <dt className="text-muted-foreground">PAN / VAT</dt>
+            <dt className="text-muted-foreground">Tax number</dt>
             <dd>{o.panNumber ?? 'Not given'}</dd>
           </div>
           <div>

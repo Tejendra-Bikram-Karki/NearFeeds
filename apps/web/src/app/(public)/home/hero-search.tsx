@@ -3,9 +3,11 @@
 import { buttonVariants, cn } from '@nearfeeds/ui';
 import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { browserTimeZone, timeZoneCity } from '@/lib/geo';
 
-const TOWNS = ['Kathmandu', 'Lalitpur', 'Bhaktapur', 'Pokhara', 'Biratnagar', 'Butwal', 'Chitwan'];
+/** Suggestions; the visitor's own city (from their time zone) goes first. */
+const CITIES = ['London', 'New York', 'Dubai', 'Singapore', 'Kathmandu', 'Sydney', 'Toronto'];
 
 /**
  * The landing search: what (keyword) and where (a town or the device's
@@ -17,6 +19,11 @@ export function HeroSearch() {
   const [near, setNear] = useState('');
   const [locating, setLocating] = useState(false);
   const [hint, setHint] = useState<string | null>(null);
+  const [towns, setTowns] = useState(CITIES);
+  useEffect(() => {
+    const mine = timeZoneCity(browserTimeZone());
+    if (mine) queueMicrotask(() => setTowns([mine, ...CITIES.filter((c) => c !== mine)]));
+  }, []);
 
   const go = (extra: Record<string, string>) => {
     const p = new URLSearchParams();
@@ -89,7 +96,7 @@ export function HeroSearch() {
             className="h-12 w-full bg-transparent text-base outline-none placeholder:text-muted-foreground"
           />
           <datalist id="hero-towns">
-            {TOWNS.map((t) => (
+            {towns.map((t) => (
               <option key={t} value={t} />
             ))}
           </datalist>
@@ -110,7 +117,7 @@ export function HeroSearch() {
         >
           <span aria-hidden>◎</span> {locating ? 'Finding you...' : 'Jobs near my location'}
         </button>
-        {TOWNS.slice(0, 4).map((t) => (
+        {towns.slice(0, 4).map((t) => (
           <button
             key={t}
             type="button"

@@ -110,6 +110,15 @@ export const SECTORS = [
     description: 'Groups and notices from your area.',
     kind: 'place',
   },
+  {
+    slug: 'walk',
+    name: 'Walk Together',
+    icon: 'footprints',
+    isActive: false,
+    description:
+      'Adults find people nearby to walk with. Approximate areas only, and both must say yes before chatting.',
+    kind: 'people',
+  },
 ] as const;
 
 /** Starter categories for the non-job sectors. */

@@ -51,7 +51,7 @@ test('a business lists its restaurant and visitors find it nearby', async ({ pag
       .fill('Thakali set meals with buckwheat dhido, gundruk and local ghee, served all day.');
     await expect(page.getByLabel('Category').locator('option')).not.toHaveCount(1);
     await page.getByLabel('Category').selectOption({ label: 'Nepali and momo' });
-    await page.getByLabel('Price from (NPR)').fill('350');
+    await page.getByLabel('Price from').fill('350');
     await page.getByLabel('Price is').fill('per set');
     await page.getByLabel('Opening hours').fill('Every day 10am to 9pm');
     await page.getByLabel('Highlights').fill('Family seating, Parking');

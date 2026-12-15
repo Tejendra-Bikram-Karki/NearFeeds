@@ -5,7 +5,7 @@ import { API_CONFIG } from '../../config/config.module';
 import type { ApiEnv } from '../../config/env';
 
 /**
- * SMS delivery behind one interface. A Nepali gateway (Sparrow SMS or
+ * SMS delivery behind one interface. A local gateway per market (Sparrow SMS or
  * Aakash SMS) plugs in here once the account and sender ID are approved.
  */
 @Injectable()

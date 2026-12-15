@@ -8,7 +8,7 @@ import './globals.css';
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter', display: 'swap' });
 
 const description =
-  'Find jobs near you and hire people around you. NearFeeds ranks jobs by fit and distance across Nepal, from Kathmandu to every district.';
+  'Find jobs, places and people near you, anywhere in the world. NearFeeds ranks jobs by fit and distance and shows cafés, stays, shops and communities around you.';
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl()),
@@ -16,19 +16,20 @@ export const metadata: Metadata = {
   description,
   applicationName: APP_NAME,
   keywords: [
-    'jobs in Nepal',
     'jobs near me',
-    'Kathmandu jobs',
-    'Pokhara jobs',
-    'hiring in Nepal',
     'local jobs',
-    'recruitment Nepal',
+    'hiring near me',
+    'places near me',
+    'cafes near me',
+    'hotels near me',
+    'local community',
+    'walking partners near me',
   ],
   alternates: { canonical: '/' },
   openGraph: {
     type: 'website',
     siteName: APP_NAME,
-    locale: 'en_NP',
+    locale: 'en_US',
     title: `${APP_NAME} - ${APP_TAGLINE}`,
     description,
   },

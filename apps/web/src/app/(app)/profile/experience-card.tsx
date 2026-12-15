@@ -176,7 +176,11 @@ function ExperienceForm({
           </Select>
         </Field>
         <Field id="exp-location" label="Where" error={errors.location?.message}>
-          <Input id="exp-location" placeholder="For example: Kathmandu" {...register('location')} />
+          <Input
+            id="exp-location"
+            placeholder="For example: Berlin, Germany"
+            {...register('location')}
+          />
         </Field>
         <Field id="exp-start" label="Started" error={errors.startDate?.message}>
           <Input id="exp-start" type="date" {...register('startDate')} />

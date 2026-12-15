@@ -1,6 +1,11 @@
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
-import { AUDIT_ACTIONS, ERROR_CODES } from '@nearfeeds/constants';
-import type { PrismaClient } from '@nearfeeds/database';
+import {
+  AUDIT_ACTIONS,
+  currencyForCountry,
+  ERROR_CODES,
+  isCountryCode,
+} from '@nearfeeds/constants';
+import { Prisma, type PrismaClient } from '@nearfeeds/database';
 import type { placeImportSchema } from '@nearfeeds/validation';
 import type { z } from 'zod';
 import { AuditService } from '../audit/audit.service';
@@ -158,6 +163,8 @@ export function placeFromOsm(sector: string, el: OsmElement) {
     lng,
     city,
     street,
+    /** ISO country from the OSM address, when tagged. */
+    countryCode: isCountryCode(tags['addr:country']) ? tags['addr:country']!.toUpperCase() : null,
     description,
     category: categorySlug(sector, tags),
     phone: phone(tags['phone'] ?? tags['contact:phone']),
@@ -292,11 +299,16 @@ export class PlaceImportService {
         continue;
       }
       await this.prisma.$transaction(async (tx) => {
-        const loc = await tx.$queryRaw<{ id: string }[]>`
-          INSERT INTO geo.locations (point, address_line, municipality, source)
-          VALUES (ST_SetSRID(ST_MakePoint(${place.lng}, ${place.lat}), 4326)::geography,
-                  ${place.street}, ${place.city}, 'map_pin'::geo."LocationSource")
-          RETURNING id::text`;
+        const pt = Prisma.sql`ST_SetSRID(ST_MakePoint(${place.lng}, ${place.lat}), 4326)::geography`;
+        const loc = await tx.$queryRaw<{ id: string; countryCode: string | null }[]>`
+          INSERT INTO geo.locations (point, address_line, municipality, country_code, source)
+          VALUES (${pt}, ${place.street}, ${place.city},
+                  COALESCE(${place.countryCode}::char(2), (
+                    SELECT l.country_code FROM geo.localities l
+                    WHERE ST_DWithin(l.point, ${pt}, 100000)
+                    ORDER BY l.point <-> ${pt} LIMIT 1)),
+                  'map_pin'::geo."LocationSource")
+          RETURNING id::text, country_code AS "countryCode"`;
         const branch = await tx.branch.create({
           data: { organizationId: orgId, name: place.name, locationId: loc[0]!.id },
           select: { id: true },
@@ -317,6 +329,7 @@ export class PlaceImportService {
             business: {
               create: {
                 kind: 'place',
+                currency: currencyForCountry(loc[0]!.countryCode),
                 source: 'osm',
                 externalId: place.externalId,
                 ...details,

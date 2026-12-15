@@ -30,7 +30,7 @@ export function OrgShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const { data: org, error, reload } = useApi<Organization>(`/orgs/${orgId}`);
   const sectors = useApi<Sector[]>('/sectors');
-  const businessOpen = sectors.data?.some((s) => s.kind !== 'job') ?? false;
+  const businessOpen = sectors.data?.some((s) => s.kind !== 'job' && s.kind !== 'people') ?? false;
 
   if (error) {
     return (

@@ -1,4 +1,4 @@
-import { LABELS } from '@nearfeeds/constants';
+import { countryName, LABELS } from '@nearfeeds/constants';
 import { Badge } from '@nearfeeds/ui';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
@@ -24,7 +24,12 @@ interface PublicOrganization {
     id: string;
     name: string;
     isHeadquarters: boolean;
-    location: { municipality: string | null; district: string | null; province: string | null };
+    location: {
+      municipality: string | null;
+      district: string | null;
+      province: string | null;
+      countryCode: string | null;
+    };
   }[];
 }
 
@@ -97,7 +102,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ slug: 
         '@type': 'PostalAddress',
         ...(b.location.municipality ? { addressLocality: b.location.municipality } : {}),
         ...(b.location.district ? { addressRegion: b.location.district } : {}),
-        addressCountry: 'NP',
+        ...(b.location.countryCode ? { addressCountry: b.location.countryCode } : {}),
       })),
   };
 
@@ -150,8 +155,13 @@ export default async function CompanyPage({ params }: { params: Promise<{ slug: 
                     {b.isHeadquarters ? <Badge tone="success">Head office</Badge> : null}
                   </p>
                   <p className="text-muted-foreground">
-                    {[b.location.municipality, b.location.district].filter(Boolean).join(', ') ||
-                      'Nepal'}
+                    {[
+                      b.location.municipality,
+                      b.location.district,
+                      b.location.countryCode ? countryName(b.location.countryCode) : null,
+                    ]
+                      .filter(Boolean)
+                      .join(', ') || 'Location not given'}
                   </p>
                 </li>
               ))}

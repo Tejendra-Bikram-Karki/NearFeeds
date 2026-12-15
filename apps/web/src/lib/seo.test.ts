@@ -26,6 +26,7 @@ const job = (extra: Partial<PublicJob> = {}): PublicJob =>
         municipality: 'Kathmandu',
         district: 'Kathmandu',
         province: 'Bagmati',
+        countryCode: 'NP',
         source: 'pin',
       },
     },
@@ -34,10 +35,12 @@ const job = (extra: Partial<PublicJob> = {}): PublicJob =>
     openings: 2,
     salaryMin: 40000,
     salaryMax: 60000,
+    currency: 'NPR',
     salaryVisible: true,
     minExperienceYears: 3,
     educationLevel: null,
     benefits: ['Lunch'],
+    remoteCountryCode: null,
     remoteDistrict: null,
     remoteProvince: null,
     requiredSkills: [{ id: 's', name: 'Tally' }],
@@ -54,6 +57,42 @@ const job = (extra: Partial<PublicJob> = {}): PublicJob =>
   }) as PublicJob;
 
 describe('jobPostingJsonLd', () => {
+  it('uses the job country and currency outside Nepal', () => {
+    const ld = jobPostingJsonLd(
+      job({
+        currency: 'EUR',
+        branch: {
+          id: 'b',
+          name: 'Office',
+          location: {
+            id: 'l',
+            addressLine: null,
+            ward: null,
+            municipality: 'Berlin',
+            district: 'Berlin',
+            province: 'Berlin',
+            countryCode: 'DE',
+            source: 'manual',
+          },
+        },
+      }),
+    );
+    expect(ld).toMatchObject({
+      jobLocation: { address: { addressLocality: 'Berlin', addressCountry: 'DE' } },
+      baseSalary: { currency: 'EUR' },
+    });
+  });
+
+  it('names the country a remote job is open to, or the world', () => {
+    const remote = { workMode: 'remote', branch: null } as const;
+    expect(jobPostingJsonLd(job({ ...remote, remoteCountryCode: 'IN' }))).toMatchObject({
+      applicantLocationRequirements: { '@type': 'Country', name: 'India' },
+    });
+    expect(jobPostingJsonLd(job(remote))).toMatchObject({
+      applicantLocationRequirements: { '@type': 'Country', name: 'Worldwide' },
+    });
+  });
+
   it('describes an on-site job with a salary range and a town, never the exact pin', () => {
     const ld = jobPostingJsonLd(job());
     expect(ld).toMatchObject({

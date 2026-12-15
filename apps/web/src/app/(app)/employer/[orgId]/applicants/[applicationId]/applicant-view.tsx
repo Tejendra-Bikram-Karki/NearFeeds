@@ -82,7 +82,12 @@ export function ApplicantView({ applicationId }: { applicationId: string }) {
   const p = app.profile;
   const withdrawn = app.status === 'withdrawn';
   const editable = !readOnly && !withdrawn;
-  const salary = formatSalary(p.expectedSalaryMin ?? null, p.expectedSalaryMax ?? null);
+  const salary = formatSalary(
+    p.expectedSalaryMin ?? null,
+    p.expectedSalaryMax ?? null,
+    // Applications sent before currencies were stored were all in NPR.
+    p.salaryCurrency ?? 'NPR',
+  );
 
   return (
     <div className="space-y-5">

@@ -29,6 +29,7 @@ import {
   jobListQuerySchema,
   jobSchema,
   localitySearchSchema,
+  reverseGeocodeSchema,
   mapBoundsSchema,
 } from '@nearfeeds/validation';
 import type { z } from 'zod';
@@ -40,6 +41,7 @@ import type { AuthContext, AuthedRequest } from '../identity/auth.types';
 import { Auth, Public } from '../identity/decorators';
 import { PRISMA } from '../infrastructure/database.module';
 import { type OrgRequest, RequireOrgPermissions } from '../organizations/org-permissions.guard';
+import { GeocoderService } from '../geo/geocoder.service';
 import { BrowseService } from './browse.service';
 import { DiscoveryService } from './discovery.service';
 import { HomeStatsService } from './home-stats.service';
@@ -62,6 +64,7 @@ export class JobsController {
     private readonly discovery: DiscoveryService,
     private readonly homeStats: HomeStatsService,
     private readonly browse: BrowseService,
+    private readonly geocoder: GeocoderService,
     @Inject(PRISMA) private readonly prisma: PrismaClient,
   ) {}
 
@@ -241,7 +244,16 @@ export class JobsController {
   async places(
     @Query(new ZodPipe(localitySearchSchema)) query: z.output<typeof localitySearchSchema>,
   ) {
-    return { data: await this.discovery.searchLocalities(query.q) };
+    return { data: await this.geocoder.search(query.q) };
+  }
+
+  /** Town, region and country for a point, to fill in a form after "use my location". */
+  @Public()
+  @Get('locations/reverse')
+  async reverse(
+    @Query(new ZodPipe(reverseGeocodeSchema)) query: z.output<typeof reverseGeocodeSchema>,
+  ) {
+    return { data: await this.geocoder.reverse(query.lat, query.lng) };
   }
 
   @Public()

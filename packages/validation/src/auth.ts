@@ -5,13 +5,19 @@ import {
   PASSWORD_MIN_LENGTH,
   TOTP_DIGITS,
 } from '@nearfeeds/constants';
-import { type CountryCode, parsePhoneNumberFromString } from 'libphonenumber-js/max';
+import {
+  type CountryCode,
+  getCountryCallingCode,
+  isSupportedCountry,
+  parsePhoneNumberFromString,
+} from 'libphonenumber-js/max';
 import { z } from 'zod';
+import { timeZoneSchema } from './common';
 import { paginationQuerySchema } from './pagination';
 
 /**
  * Normalizes a phone number to E.164. Numbers without a country code are
- * read as Nepali. Returns null for anything that is not a valid number.
+ * read as numbers of the first market (forms send E.164 with the +code). Returns null for anything that is not a valid number.
  */
 export function normalizePhone(
   input: string,
@@ -20,6 +26,23 @@ export function normalizePhone(
   const parsed = parsePhoneNumberFromString(input.trim(), defaultCountry);
   if (!parsed?.isValid()) return null;
   return parsed.number;
+}
+
+/** "+977" for NP, "+1" for US; null for a country without phone numbering data. */
+export function callingCode(country: string): string | null {
+  return isSupportedCountry(country) ? `+${getCountryCallingCode(country)}` : null;
+}
+
+/**
+ * Turns a number typed in a form into E.164 using the country the person
+ * picked, so "0612345678" with France becomes "+33612345678". Numbers that
+ * already start with + are left alone. Invalid input is returned unchanged
+ * for the schema to reject with a helpful message.
+ */
+export function phoneForCountry(input: string, country: string | null | undefined): string {
+  const text = input.trim();
+  if (!text || text.startsWith('+') || !country || !isSupportedCountry(country)) return text;
+  return normalizePhone(text, country) ?? text;
 }
 
 export const emailSchema = z
@@ -95,6 +118,8 @@ export const registerSchema = z
     email: z.union([z.literal(''), emailSchema]).optional(),
     phone: z.union([z.literal(''), phoneSchema]).optional(),
     password: passwordSchema,
+    /** The browser's IANA time zone, so dates in messages read in local time. */
+    timeZone: timeZoneSchema.optional(),
   })
   .transform(({ email, phone, ...rest }) => ({
     ...rest,
@@ -171,4 +196,7 @@ export const adminUserListQuerySchema = paginationQuerySchema.extend({
 });
 
 /** Personal settings a member can change themselves. */
-export const preferencesSchema = z.object({ employerMode: z.boolean() });
+export const preferencesSchema = z
+  .object({ employerMode: z.boolean(), timeZone: timeZoneSchema })
+  .partial()
+  .refine((p) => p.employerMode !== undefined || p.timeZone !== undefined, 'Nothing to update.');

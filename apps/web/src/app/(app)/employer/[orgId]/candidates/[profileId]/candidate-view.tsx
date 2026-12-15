@@ -19,6 +19,7 @@ interface Candidate {
   employmentTypes: (keyof typeof LABELS.employmentType)[];
   expectedSalaryMin: number | null;
   expectedSalaryMax: number | null;
+  salaryCurrency: string;
   totalExperienceMonths: number;
   experiences: {
     id: string;
@@ -51,7 +52,7 @@ export function CandidateView() {
       </Alert>
     );
   if (!c) return <p className="text-sm text-muted-foreground">Loading...</p>;
-  const salary = formatSalary(c.expectedSalaryMin, c.expectedSalaryMax);
+  const salary = formatSalary(c.expectedSalaryMin, c.expectedSalaryMax, c.salaryCurrency);
 
   return (
     <div className="space-y-6">

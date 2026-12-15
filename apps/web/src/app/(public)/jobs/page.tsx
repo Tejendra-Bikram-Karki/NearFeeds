@@ -33,8 +33,8 @@ export async function generateMetadata({ searchParams }: Search): Promise<Metada
   return {
     title: q ? `${q} jobs near you` : 'Find jobs near you',
     description: q
-      ? `Search ${q} jobs within a few kilometres of any place in Nepal, ranked by fit and distance.`
-      : 'Search jobs within a few kilometres of any place in Nepal, ranked by fit and distance.',
+      ? `Search ${q} jobs within a few kilometres of any place in the world, ranked by fit and distance.`
+      : 'Search jobs within a few kilometres of any place in the world, ranked by fit and distance.',
     // One canonical list page; keyword variants are not separate pages.
     alternates: { canonical: '/jobs' },
   };

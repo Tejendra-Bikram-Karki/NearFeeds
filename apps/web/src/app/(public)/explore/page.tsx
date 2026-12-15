@@ -30,7 +30,13 @@ export default async function ExplorePage() {
           {open.map((s) => (
             <li key={s.slug}>
               <Link
-                href={(s.slug === 'jobs' ? '/jobs' : `/explore/${s.slug}`) as Route}
+                href={
+                  (s.slug === 'jobs'
+                    ? '/jobs'
+                    : s.slug === 'walk'
+                      ? '/walk'
+                      : `/explore/${s.slug}`) as Route
+                }
                 className="group flex h-full items-start gap-4 rounded-2xl border border-border bg-surface p-5 transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-lg hover:shadow-primary/5"
               >
                 <span

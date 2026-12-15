@@ -13,12 +13,16 @@ export const SECTOR_SLUGS = {
   PRODUCTS: 'products',
   FREELANCE: 'freelance',
   COMMUNITY: 'community',
+  WALK: 'walk',
 } as const;
 
 export type SectorSlug = (typeof SECTOR_SLUGS)[keyof typeof SECTOR_SLUGS];
 
-/** What a sector lists: jobs, places (shops, restaurants, stays), offers or tours. */
-export const SECTOR_KINDS = ['job', 'place', 'offer', 'tour'] as const;
+/**
+ * What a sector lists: jobs, places (shops, restaurants, stays), offers, tours,
+ * or people (Walk Together: members who opted in, never businesses).
+ */
+export const SECTOR_KINDS = ['job', 'place', 'offer', 'tour', 'people'] as const;
 export type SectorKind = (typeof SECTOR_KINDS)[number];
 
 /** Emoji per sector icon name, for the web. */
@@ -36,6 +40,7 @@ export const SECTOR_EMOJI: Record<string, string> = {
   package: '📦',
   laptop: '💻',
   users: '👥',
+  footprints: '🚶',
 };
 
 /** Sector kinds that businesses list themselves (everything except jobs). */

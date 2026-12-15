@@ -136,7 +136,7 @@ function JobReviewCard({
   const [declining, setDeclining] = useState(false);
   const [reason, setReason] = useState('');
   const [pending, setPending] = useState(false);
-  const salary = formatSalary(job.salaryMin, job.salaryMax);
+  const salary = formatSalary(job.salaryMin, job.salaryMax, job.currency);
   const live = job.status === 'published';
 
   const decide = async (decision: 'approved' | 'rejected') => {

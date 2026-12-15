@@ -19,7 +19,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   const path = `/jobs/category/${data.category.slug}${page > 1 ? `?page=${page}` : ''}`;
   return {
     title: `${name} jobs${page > 1 ? ` (page ${page})` : ''}`,
-    description: `${data.total} open ${name.toLowerCase()} jobs across Nepal, ranked by distance from you. Apply free on NearFeeds.`,
+    description: `${data.total} open ${name.toLowerCase()} jobs near you, ranked by distance. Apply free on NearFeeds.`,
     alternates: { canonical: path },
     robots: data.total === 0 ? { index: false, follow: true } : undefined,
     openGraph: { title: `${name} jobs | NearFeeds`, url: path },

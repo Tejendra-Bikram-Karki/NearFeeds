@@ -1,17 +1,18 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { PASSWORD_MIN_LENGTH } from '@nearfeeds/constants';
-import { Alert, Field, Input } from '@nearfeeds/ui';
-import { registerSchema } from '@nearfeeds/validation';
+import { countryOptions, PASSWORD_MIN_LENGTH } from '@nearfeeds/constants';
+import { Alert, Field, Input, Select } from '@nearfeeds/ui';
+import { callingCode, phoneForCountry, registerSchema } from '@nearfeeds/validation';
 import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import type { z } from 'zod';
 import { SubmitButton } from '../../../components/submit-button';
 import { api } from '../../../lib/api-client';
 import { applyApiError } from '../../../lib/forms';
+import { browserCountry, browserTimeZone } from '../../../lib/geo';
 
 type FormIn = z.input<typeof registerSchema>;
 type FormOut = z.output<typeof registerSchema>;
@@ -19,13 +20,35 @@ type FormOut = z.output<typeof registerSchema>;
 export function RegisterForm() {
   const router = useRouter();
   const [formError, setFormError] = useState<string | null>(null);
+  const [phoneCountry, setPhoneCountry] = useState('');
+  useEffect(() => {
+    const guess = browserCountry();
+    if (guess) queueMicrotask(() => setPhoneCountry((c) => c || guess));
+  }, []);
+  const phoneCountries = useMemo(
+    () =>
+      countryOptions()
+        .map((c) => ({ ...c, dial: callingCode(c.code) }))
+        .filter((c) => c.dial),
+    [],
+  );
   const {
     register,
     handleSubmit,
     setError,
     formState: { errors, isSubmitting },
   } = useForm<FormIn, unknown, FormOut>({
-    resolver: zodResolver(registerSchema),
+    // Local numbers are read in the chosen country before the schema checks them.
+    resolver: (values, context, options) =>
+      zodResolver(registerSchema)(
+        {
+          ...values,
+          phone: phoneForCountry(values.phone ?? '', phoneCountry),
+          timeZone: browserTimeZone() ?? undefined,
+        },
+        context,
+        options,
+      ),
     defaultValues: { fullName: '', email: '', phone: '', password: '' },
   });
 
@@ -64,18 +87,32 @@ export function RegisterForm() {
       <Field
         id="phone"
         label="Mobile number"
-        hint="Optional if you gave an email. Nepali numbers need no +977."
+        hint="Optional if you gave an email. Pick your country, then type your number."
         error={errors.phone?.message}
       >
-        <Input
-          id="phone"
-          type="tel"
-          autoComplete="tel"
-          inputMode="tel"
-          placeholder="98XXXXXXXX"
-          aria-invalid={!!errors.phone}
-          {...register('phone')}
-        />
+        <div className="flex gap-2">
+          <Select
+            aria-label="Phone country"
+            className="w-36 shrink-0"
+            value={phoneCountry}
+            onChange={(e) => setPhoneCountry(e.target.value)}
+          >
+            <option value="">Code…</option>
+            {phoneCountries.map((c) => (
+              <option key={c.code} value={c.code}>
+                {c.name} ({c.dial})
+              </option>
+            ))}
+          </Select>
+          <Input
+            id="phone"
+            type="tel"
+            autoComplete="tel"
+            inputMode="tel"
+            aria-invalid={!!errors.phone}
+            {...register('phone')}
+          />
+        </div>
       </Field>
       <Field
         id="password"

@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { RateLimitService } from '../common/rate-limit.service';
+import { GeocoderService } from '../geo/geocoder.service';
 import { BrowseService } from './browse.service';
 import { DiscoveryService } from './discovery.service';
 import { HomeStatsService } from './home-stats.service';
@@ -18,6 +19,7 @@ import { SavedJobsService } from './saved-jobs.service';
     RateLimitService,
     HomeStatsService,
     BrowseService,
+    GeocoderService,
   ],
 })
 export class JobsModule {}

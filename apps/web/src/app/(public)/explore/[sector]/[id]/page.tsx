@@ -51,6 +51,7 @@ export default async function ListingPage({ params }: Props) {
   if (l.sector.slug !== sector) permanentRedirect(`/explore/${l.sector.slug}/${l.id}`);
   const price = formatPrice(l.priceMin, l.priceMax, l.priceUnit);
   const [cover, ...more] = l.imageIds;
+  const imported = l.source === 'osm';
 
   const facts: [string, string][] = [];
   if (price) facts.push(['Price', price]);
@@ -180,18 +181,28 @@ export default async function ListingPage({ params }: Props) {
 
         <aside className="space-y-4">
           <div className="rounded-2xl border border-border bg-surface p-5">
-            <div className="flex items-center gap-3">
-              <CompanyMark name={l.organization.name} />
-              <div className="min-w-0">
-                <p className="font-semibold">{l.organization.name}</p>
-                <VerificationBadge
-                  status={
-                    l.organization.verification as
-                      'unverified' | 'pending' | 'verified' | 'rejected'
-                  }
-                />
+            {imported ? (
+              <div>
+                <p className="font-semibold">{l.title}</p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Listed from OpenStreetMap open data. Is this your business? Create a free business
+                  account to post your own listing with photos and offers.
+                </p>
               </div>
-            </div>
+            ) : (
+              <div className="flex items-center gap-3">
+                <CompanyMark name={l.organization.name} />
+                <div className="min-w-0">
+                  <p className="font-semibold">{l.organization.name}</p>
+                  <VerificationBadge
+                    status={
+                      l.organization.verification as
+                        'unverified' | 'pending' | 'verified' | 'rejected'
+                    }
+                  />
+                </div>
+              </div>
+            )}
             <div className="mt-4 grid gap-2">
               {l.phone ? (
                 <a href={`tel:${l.phone}`} className={buttonVariants()}>
@@ -218,18 +229,50 @@ export default async function ListingPage({ params }: Props) {
                   Visit website
                 </a>
               ) : null}
-              <Link
-                href={`/companies/${l.organization.slug}` as Route}
-                className={buttonVariants({ variant: 'ghost' })}
-              >
-                More from this business
-              </Link>
+              {imported ? (
+                <Link href="/employer/new" className={buttonVariants({ variant: 'ghost' })}>
+                  List your business
+                </Link>
+              ) : (
+                <Link
+                  href={`/companies/${l.organization.slug}` as Route}
+                  className={buttonVariants({ variant: 'ghost' })}
+                >
+                  More from this business
+                </Link>
+              )}
             </div>
           </div>
           {l.place ? <JobMapStatic point={l.place} title={l.title} /> : null}
           <p className="text-xs text-muted-foreground">
-            {l.publishedAt ? `Listed on ${day(l.publishedAt)}. ` : ''}Prices and times come from the
-            business. Check with them before you go.
+            {imported ? (
+              <>
+                Map data ©{' '}
+                <a
+                  href={`https://www.openstreetmap.org/${l.externalId ?? ''}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline"
+                >
+                  OpenStreetMap contributors
+                </a>
+                , available under the{' '}
+                <a
+                  href="https://www.openstreetmap.org/copyright"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline"
+                >
+                  ODbL
+                </a>
+                . Details may be out of date. Check with the business before you go.
+              </>
+            ) : (
+              <>
+                {l.publishedAt ? `Listed on ${day(l.publishedAt)}. ` : ''}Prices and times come from
+                the business. Check with them before you go.
+              </>
+            )}
           </p>
         </aside>
       </main>

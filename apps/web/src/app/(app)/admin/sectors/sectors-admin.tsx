@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { Switch } from '../../../../components/switch';
 import { ApiError, api } from '../../../../lib/api-client';
 import type { AdminSector } from '../../../../lib/types';
+import { IMPORTABLE, PlaceImport } from './place-import';
 import { useApi } from '../../../../lib/use-api';
 
 const KIND_LABELS: Record<AdminSector['kind'], string> = {
@@ -74,6 +75,9 @@ export function SectorsAdmin() {
                   aria-labelledby={`sector-${s.slug}`}
                 />
               </div>
+              {IMPORTABLE.includes(s.slug) ? (
+                <PlaceImport slug={s.slug} name={s.name} onDone={sectors.reload} />
+              ) : null}
             </Card>
           </li>
         ))}

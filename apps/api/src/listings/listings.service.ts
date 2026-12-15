@@ -49,6 +49,7 @@ const BUSINESS_SELECT = {
   features: true,
   imageIds: true,
   source: true,
+  externalId: true,
 } as const satisfies Prisma.BusinessListingSelect;
 
 export const LISTING_SELECT = {
@@ -597,7 +598,7 @@ export class ListingsService {
         WHERE b.id = ${listing.branch.id}::uuid`;
       place = rows[0] ?? null;
     }
-    const { moderationReason: _reason, source: _source, ...visible } = listing;
+    const { moderationReason: _reason, ...visible } = listing;
     return { ...visible, organization, place };
   }
 

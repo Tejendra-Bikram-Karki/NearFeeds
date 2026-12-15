@@ -19,7 +19,7 @@ const NAV: { href: Route; label: string }[] = [
   { href: '/profile', label: 'My profile' },
   { href: '/applications', label: 'My applications' },
   { href: '/employer', label: 'Employer' },
-  { href: '/account/security', label: 'Account' },
+  { href: '/account' as Route, label: 'Account' },
 ];
 
 /** Header for signed-in pages. Sends expired sessions back to login. */
@@ -43,7 +43,8 @@ export function AppHeader() {
   };
 
   const isAdmin = (me.data?.platformRoles.length ?? 0) > 0;
-  const links = isAdmin ? [...NAV, { href: '/admin' as Route, label: 'Admin' }] : NAV;
+  const nav = NAV.filter((item) => item.href !== '/employer' || me.data?.isEmployer);
+  const links = isAdmin ? [...nav, { href: '/admin' as Route, label: 'Admin' }] : nav;
 
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-surface/90 backdrop-blur">

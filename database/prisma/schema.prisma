@@ -367,6 +367,8 @@ model Organization {
   statusReason       String?                  @map("status_reason") @db.VarChar(500)
   verification       OrganizationVerification @default(unverified)
   verifiedAt         DateTime?                @map("verified_at") @db.Timestamptz(3)
+  /// Opt-in: teammates may run AI applicant evaluation (anonymised data, Gemini).
+  aiReviewEnabled    Boolean                  @default(false) @map("ai_review_enabled")
   createdById        String                   @map("created_by_id") @db.Uuid
   createdAt          DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt          DateTime                 @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)

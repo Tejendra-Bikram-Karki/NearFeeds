@@ -2,6 +2,8 @@
 
 import { AI_VERDICT_LABELS } from '@nearfeeds/constants';
 import { Alert, Button, Card } from '@nearfeeds/ui';
+import type { Route } from 'next';
+import Link from 'next/link';
 import { useState } from 'react';
 import { ApiError, api } from '../../../../../../lib/api-client';
 import type { AiReview } from '../../../../../../lib/types';
@@ -22,12 +24,14 @@ export function AiReviewCard({
   applicationId,
   review,
   available,
+  enabled,
   onReviewed,
 }: {
   orgId: string;
   applicationId: string;
   review: AiReview | null;
   available: boolean;
+  enabled: boolean;
   onReviewed: (review: AiReview) => void;
 }) {
   const [busy, setBusy] = useState(false);
@@ -119,13 +123,21 @@ export function AiReviewCard({
               <p className="text-xs text-muted-foreground">
                 {new Date(review.reviewedAt).toLocaleDateString('en-GB')} · {review.model}
               </p>
-              {available ? (
+              {available && enabled ? (
                 <Button variant="ghost" size="sm" onClick={run} disabled={busy}>
                   {busy ? 'Evaluating...' : 'Evaluate again'}
                 </Button>
               ) : null}
             </div>
           </>
+        ) : available && !enabled ? (
+          <p className="text-sm text-muted-foreground">
+            AI evaluation is off for your organization. An admin can turn it on in{' '}
+            <Link href={`/employer/${orgId}#ai` as Route} className="font-medium underline">
+              employer settings
+            </Link>
+            .
+          </p>
         ) : available ? (
           <div className="space-y-3">
             <p className="text-sm text-muted-foreground">

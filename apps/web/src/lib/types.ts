@@ -83,6 +83,7 @@ export interface Organization {
   foundedYear: number | null;
   status: 'active' | 'suspended' | 'closed';
   statusReason: string | null;
+  aiReviewEnabled: boolean;
   verification: 'unverified' | 'pending' | 'verified' | 'rejected';
   branchCount: number;
   memberCount: number;
@@ -356,6 +357,8 @@ export interface OrgApplicationDetail {
   aiReview: AiReview | null;
   /** Whether the server has a Gemini key for AI evaluation. */
   aiAvailable: boolean;
+  /** Whether this employer turned AI evaluation on. */
+  aiEnabled: boolean;
   submittedAt: string;
   withdrawnAt: string | null;
   job: { id: string; title: string; status: string };

@@ -80,3 +80,17 @@ test('an employer asks screening questions and filters applicants who meet them'
   await expect(page.getByText('AI evaluation is not set up on this server yet.')).toBeVisible();
   await expect(page.getByText(/Only anonymised facts are sent/)).toBeVisible();
 });
+
+test('AI evaluation is off until an employer admin turns it on', async ({ page }) => {
+  const owner = await verifiedEmployer('ai-optin-owner');
+  await logIn(page, owner.email, owner.password);
+  await page.goto(`/employer/${owner.orgId}`);
+  const toggle = page.getByRole('switch', { name: /let your team evaluate applicants with AI/ });
+  await expect(toggle).toHaveAttribute('aria-checked', 'false');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-checked', 'true');
+  await page.reload();
+  await expect(toggle).toHaveAttribute('aria-checked', 'true');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-checked', 'false');
+});

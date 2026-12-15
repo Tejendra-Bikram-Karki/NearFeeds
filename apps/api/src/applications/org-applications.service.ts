@@ -166,7 +166,7 @@ export class OrgApplicationsService {
       ...(query.screening === 'passed' ? { screeningPassed: true } : {}),
       ...(onlyMine ? this.mineWhere(access) : {}),
     };
-    const [rows, groups, mine] = await Promise.all([
+    const [rows, groups, mine, org] = await Promise.all([
       this.prisma.application.findMany({
         where: { ...scope, ...(query.status ? { status: query.status } : {}) },
         select: {
@@ -200,6 +200,10 @@ export class OrgApplicationsService {
           status: { notIn: [...APPLICATION_FINAL_STATUSES] },
         },
       }),
+      this.prisma.organization.findUniqueOrThrow({
+        where: { id: access.organizationId },
+        select: { aiReviewEnabled: true },
+      }),
     ]);
     const page = rows.slice(0, query.limit);
     const counts = Object.fromEntries(groups.map((g) => [g.status, g._count]));
@@ -214,7 +218,7 @@ export class OrgApplicationsService {
           updatedAt: r.updatedAt,
           matchScore: r.matchScore,
           screeningPassed: r.screeningPassed,
-          aiScore: r.aiScore,
+          aiScore: org.aiReviewEnabled ? r.aiScore : null,
           coverNote: withdrawn ? null : r.coverNote,
           hasResume: !withdrawn && Boolean(r.resumeDocumentId),
           job: r.listing,
@@ -312,6 +316,7 @@ export class OrgApplicationsService {
         assignee: { select: { id: true, user: { select: { fullName: true } } } },
         resume: { select: { fileName: true, sizeBytes: true, status: true } },
         listing: { select: { id: true, title: true, status: true } },
+        organization: { select: { aiReviewEnabled: true } },
         events: {
           select: {
             id: true,
@@ -357,8 +362,9 @@ export class OrgApplicationsService {
       matchScore: row.matchScore,
       screeningPassed: row.screeningPassed,
       screeningAnswers: withdrawn ? [] : ((row.screeningAnswers as ScreeningAnswer[] | null) ?? []),
-      aiReview: withdrawn ? null : shapeAiReview(row),
+      aiReview: withdrawn || !row.organization.aiReviewEnabled ? null : shapeAiReview(row),
       aiAvailable: this.gemini.available,
+      aiEnabled: row.organization.aiReviewEnabled,
       submittedAt: row.submittedAt,
       withdrawnAt: row.withdrawnAt,
       job: row.listing,

@@ -36,6 +36,14 @@ export class AiReviewService {
     if (visible.status === 'withdrawn') {
       throw badRequest('This application was withdrawn.');
     }
+    if (!this.gemini.available) await this.gemini.review(null); // throws "not set up"
+    const org = await this.prisma.organization.findUniqueOrThrow({
+      where: { id: access.organizationId },
+      select: { aiReviewEnabled: true },
+    });
+    if (!org.aiReviewEnabled) {
+      throw forbidden('AI evaluation is off for this employer. Turn it on in the settings.');
+    }
     const row = await this.prisma.application.findUniqueOrThrow({
       where: { id },
       select: {
@@ -76,7 +84,6 @@ export class AiReviewService {
       ),
     };
 
-    if (!this.gemini.available) await this.gemini.review(input); // throws "not set up"
     await this.rateLimits.consume(
       'ai-review',
       access.organizationId,

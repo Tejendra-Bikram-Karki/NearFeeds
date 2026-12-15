@@ -31,6 +31,7 @@ export const ORGANIZATION_SELECT = {
   statusReason: true,
   verification: true,
   verifiedAt: true,
+  aiReviewEnabled: true,
   createdAt: true,
   updatedAt: true,
 } as const satisfies Prisma.OrganizationSelect;

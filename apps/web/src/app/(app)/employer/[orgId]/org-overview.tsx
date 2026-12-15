@@ -4,6 +4,7 @@ import { LABELS, ORGANIZATION_PERMISSIONS as O } from '@nearfeeds/constants';
 import { Card } from '@nearfeeds/ui';
 import { OrganizationForm } from '../../../../components/organization-form';
 import { api } from '../../../../lib/api-client';
+import { AiSettingsCard } from './ai-settings-card';
 import { useOrg } from './org-shell';
 
 export function OrgOverview() {
@@ -21,6 +22,7 @@ export function OrgOverview() {
           <p className="text-sm">{org.me.roles.map((r) => r.name).join(', ')}</p>
         </Card>
       </div>
+      {can(O.PROFILE_MANAGE) ? <AiSettingsCard /> : null}
       {can(O.PROFILE_MANAGE) ? (
         <Card title="Organization details">
           <OrganizationForm

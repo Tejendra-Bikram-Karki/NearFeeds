@@ -6,24 +6,28 @@ import {
   type BusinessKind,
   ORGANIZATION_PERMISSIONS,
   PLATFORM_PERMISSIONS,
+  type SectorField,
+  type SectorFieldValue,
   currencyForCountry,
 } from '@nearfeeds/constants';
 import { Prisma, type PrismaClient } from '@nearfeeds/database';
-import type {
-  adminListingQuerySchema,
-  businessListingSchema,
-  exploreQuerySchema,
+import {
+  type adminListingQuerySchema,
+  type businessListingSchema,
+  checkSectorFieldValues,
+  type exploreQuerySchema,
 } from '@nearfeeds/validation';
 import type { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import { AuditService } from '../audit/audit.service';
-import { badRequest, conflict, notFound } from '../common/errors';
+import { badRequest, conflict, invalid, notFound } from '../common/errors';
 import type { RequestMeta } from '../common/request-context';
 import { LOCATION_SUMMARY_SELECT } from '../geo/location.service';
 import { PRISMA } from '../infrastructure/database.module';
 import { StorageService } from '../infrastructure/storage.service';
 import { effectiveStatus } from '../jobs/jobs.service';
 import { OrgAccessService } from '../organizations/org-access.service';
+import { sectorFields } from '../sectors/sectors.service';
 
 type ListingInput = z.output<typeof businessListingSchema>;
 type ExploreQuery = z.output<typeof exploreQuerySchema>;
@@ -49,6 +53,7 @@ const BUSINESS_SELECT = {
   website: true,
   openingHours: true,
   features: true,
+  customFields: true,
   imageIds: true,
   source: true,
   externalId: true,
@@ -67,7 +72,7 @@ export const LISTING_SELECT = {
   closedAt: true,
   createdAt: true,
   updatedAt: true,
-  sector: { select: { slug: true, name: true, icon: true } },
+  sector: { select: { slug: true, name: true, icon: true, config: true } },
   category: { select: { id: true, slug: true, name: true } },
   branch: { select: { id: true, name: true, location: { select: LOCATION_SUMMARY_SELECT } } },
   business: { select: BUSINESS_SELECT },
@@ -75,17 +80,33 @@ export const LISTING_SELECT = {
 
 type ListingRow = Prisma.ListingGetPayload<{ select: typeof LISTING_SELECT }>;
 
+/** A listing's extra field values with their labels, in the sector's field order. */
+function fieldDetails(config: unknown, values: unknown, onlyCard = false) {
+  const saved = (values ?? {}) as Record<string, SectorFieldValue>;
+  return sectorFields(config)
+    .filter((f: SectorField) => saved[f.key] !== undefined && (!onlyCard || f.showOnCard))
+    .map((f) => ({ key: f.key, label: f.label, type: f.type, value: saved[f.key]! }));
+}
+
 export function shapeListing(row: ListingRow) {
-  const { business, ...listing } = row;
+  const { business, sector, ...listing } = row;
   if (!business) throw new Error(`Listing ${row.id} has no business details`);
-  return { ...listing, ...business, displayStatus: effectiveStatus(row) };
+  const { config, ...sectorInfo } = sector;
+  return {
+    ...listing,
+    sector: sectorInfo,
+    ...business,
+    customFields: (business.customFields ?? {}) as Record<string, SectorFieldValue>,
+    details: fieldDetails(config, business.customFields),
+    displayStatus: effectiveStatus(row),
+  };
 }
 
 const CARD_SELECT = {
   id: true,
   title: true,
   publishedAt: true,
-  sector: { select: { slug: true, name: true } },
+  sector: { select: { slug: true, name: true, config: true } },
   category: { select: { slug: true, name: true } },
   organization: { select: { name: true, slug: true, verification: true } },
   branch: { select: { location: { select: { municipality: true, district: true } } } },
@@ -100,6 +121,7 @@ const CARD_SELECT = {
       endsAt: true,
       durationDays: true,
       imageIds: true,
+      customFields: true,
     },
   },
 } as const satisfies Prisma.ListingSelect;
@@ -116,7 +138,7 @@ function card(row: CardRow, meters: number | null) {
     id: row.id,
     title: row.title,
     publishedAt: row.publishedAt,
-    sector: row.sector,
+    sector: { slug: row.sector.slug, name: row.sector.name },
     category: row.category,
     organization: row.organization,
     area,
@@ -129,6 +151,7 @@ function card(row: CardRow, meters: number | null) {
     endsAt: b.endsAt,
     durationDays: b.durationDays,
     imageId: b.imageIds[0] ?? null,
+    highlights: fieldDetails(row.sector.config, b.customFields, true),
     distanceKm: meters === null ? null : Math.round(meters / 100) / 10,
   };
 }
@@ -164,7 +187,12 @@ export class ListingsService {
     ) {
       throw badRequest('This sector is not open for listings.');
     }
-    return { id: sector.id, slug: sector.slug, kind: kind as BusinessKind };
+    return {
+      id: sector.id,
+      slug: sector.slug,
+      kind: kind as BusinessKind,
+      fields: sectorFields(sector.config),
+    };
   }
 
   private async checkRefs(
@@ -204,8 +232,23 @@ export class ListingsService {
     return input.currency ?? currencyForCountry(branch.location?.countryCode);
   }
 
-  private details(kind: BusinessKind, input: ListingInput, currency: string) {
+  /** The listing's extra field values, checked against the sector's fields. */
+  private customFields(fields: SectorField[], input: ListingInput) {
+    const checked = checkSectorFieldValues(fields, input.fields);
+    if (checked.errors.length) {
+      throw invalid(checked.errors[0]!.message, checked.errors);
+    }
+    return checked.values;
+  }
+
+  private details(
+    kind: BusinessKind,
+    input: ListingInput,
+    currency: string,
+    customFields: Record<string, SectorFieldValue>,
+  ) {
     return {
+      customFields,
       kind,
       priceMin: input.priceMin ?? null,
       priceMax: input.priceMax ?? null,
@@ -249,6 +292,7 @@ export class ListingsService {
 
   async create(orgId: string, userId: string, input: ListingInput, meta: RequestMeta) {
     const sector = await this.sector(input.sector);
+    const customFields = this.customFields(sector.fields, input);
     const currency = await this.checkRefs(orgId, userId, sector.id, sector.kind, input);
     const id = await this.prisma.$transaction(async (tx) => {
       const listing = await tx.listing.create({
@@ -261,7 +305,7 @@ export class ListingsService {
           title: input.title,
           description: input.description,
           lifetimeDays: input.lifetimeDays,
-          business: { create: this.details(sector.kind, input, currency) },
+          business: { create: this.details(sector.kind, input, currency, customFields) },
         },
         select: { id: true },
       });
@@ -295,6 +339,7 @@ export class ListingsService {
       throw badRequest('A listing stays in its sector. Create a new one instead.');
     }
     const sector = await this.sector(input.sector);
+    const customFields = this.customFields(sector.fields, input);
     const currency = await this.checkRefs(
       orgId,
       userId,
@@ -321,7 +366,7 @@ export class ListingsService {
           description: input.description,
           lifetimeDays: input.lifetimeDays,
           ...(backToReview ? { status: 'pending_approval', moderationReason: null } : {}),
-          business: { update: this.details(sector.kind, input, currency) },
+          business: { update: this.details(sector.kind, input, currency, customFields) },
         },
       });
       await this.audit.record(

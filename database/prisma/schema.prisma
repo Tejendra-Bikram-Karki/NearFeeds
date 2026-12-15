@@ -850,7 +850,8 @@ model Sector {
   icon        String? @db.VarChar(50)
   isActive    Boolean @default(false) @map("is_active")
   sortOrder   Int     @default(0) @map("sort_order")
-  /// Sector configuration (modules, filters, publication rules) as the registry grows.
+  /// Sector configuration: { kind, fields } where fields are the admin-defined extra
+  /// listing fields (see SectorField in @nearfeeds/constants).
   config      Json    @default("{}")
 
   categories Category[]
@@ -1023,6 +1024,8 @@ model BusinessListing {
   website         String?      @db.VarChar(300)
   openingHours    String?      @map("opening_hours") @db.VarChar(200)
   features        String[]     @default([])
+  /// Values for the sector's admin-defined extra fields (sectors.config.fields), by key.
+  customFields    Json         @default("{}") @map("custom_fields")
   /// Photos (talent.documents of kind listing_image), first is the cover.
   imageIds        String[]     @default([]) @map("image_ids") @db.Uuid
   /// "vendor" for listings a business posted; importers set their own source.

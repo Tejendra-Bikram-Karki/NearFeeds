@@ -1,6 +1,7 @@
 import { SECTOR_EMOJI } from '@nearfeeds/constants';
 import type { Route } from 'next';
 import Link from 'next/link';
+import { formatFieldValue } from '../lib/field-format';
 import { formatDistance, formatPrice, listingImageUrl, type ListingCard } from '../lib/types';
 
 const SECTOR_ICON: Record<string, string> = {
@@ -87,6 +88,22 @@ export function ListingCardView({ listing }: { listing: ListingCard }) {
             </span>
           ) : null}
         </p>
+        {listing.highlights?.length ? (
+          <ul className="mt-1 flex flex-wrap gap-1.5">
+            {listing.highlights.map((h) => (
+              <li
+                key={h.key}
+                className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground"
+              >
+                {h.type === 'yes_no'
+                  ? h.value
+                    ? h.label
+                    : `No ${h.label.toLowerCase()}`
+                  : `${h.label}: ${formatFieldValue(h.type, h.value)}`}
+              </li>
+            ))}
+          </ul>
+        ) : null}
         <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-2 text-sm">
           {price ? <span className="font-semibold">{price}</span> : <span />}
           {ends ? <span className="text-xs font-medium text-danger">{ends}</span> : null}

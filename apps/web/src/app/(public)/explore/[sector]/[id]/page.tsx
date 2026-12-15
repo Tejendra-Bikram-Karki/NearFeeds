@@ -10,6 +10,7 @@ import { SiteFooter } from '@/components/site-footer';
 import { SiteHeader } from '@/components/site-header';
 import { VerificationBadge } from '@/components/verification-badge';
 import { jsonLdString, listingJsonLd, siteUrl, summary } from '@/lib/seo';
+import { formatFieldValue } from '@/lib/field-format';
 import { publicListing } from '@/lib/sectors';
 import { areaName, formatPrice, listingImageUrl } from '@/lib/types';
 
@@ -162,6 +163,35 @@ export default async function ListingPage({ params }: Props) {
             </h2>
             <p className="mt-2 whitespace-pre-line text-foreground/90">{l.description}</p>
           </section>
+
+          {l.details?.length ? (
+            <section aria-labelledby="details">
+              <h2 id="details" className="text-lg font-semibold">
+                Details
+              </h2>
+              <dl className="mt-2 grid gap-x-6 gap-y-3 rounded-2xl border border-border bg-surface p-4 sm:grid-cols-2">
+                {l.details.map((d) => (
+                  <div key={d.key} className={d.type === 'long_text' ? 'sm:col-span-2' : undefined}>
+                    <dt className="text-xs font-medium text-muted-foreground">{d.label}</dt>
+                    <dd className="mt-0.5 whitespace-pre-line text-sm">
+                      {d.type === 'link' ? (
+                        <a
+                          href={String(d.value)}
+                          rel="nofollow noopener noreferrer"
+                          target="_blank"
+                          className="break-all text-primary hover:underline"
+                        >
+                          {String(d.value)}
+                        </a>
+                      ) : (
+                        formatFieldValue(d.type, d.value)
+                      )}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          ) : null}
 
           {l.features.length ? (
             <section aria-labelledby="features">

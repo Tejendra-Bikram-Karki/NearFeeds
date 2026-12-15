@@ -229,3 +229,14 @@ export async function logOut(page: import('@playwright/test').Page) {
   if (await button.isVisible()) await button.click();
   await page.getByRole('button', { name: 'Log out' }).click();
 }
+
+/** Removes a sector an e2e test created, with its listings. */
+export async function dropSector(slug: string): Promise<void> {
+  const prisma = createPrismaClient({ connectionString: process.env['DATABASE_URL']! });
+  try {
+    await prisma.listing.deleteMany({ where: { sector: { slug } } });
+    await prisma.sector.deleteMany({ where: { slug } });
+  } finally {
+    await prisma.$disconnect();
+  }
+}

@@ -69,3 +69,48 @@ export const BUSINESS_KIND_LABELS: Record<BusinessKind, string> = {
   offer: 'Offer',
   tour: 'Tour',
 };
+
+/** Sectors that ship with NearFeeds. Admins can switch them off, but not delete them. */
+export const BUILT_IN_SECTOR_SLUGS: readonly string[] = Object.values(SECTOR_SLUGS);
+
+/** Kinds of extra fields an admin can add to a sector's listings. */
+export const SECTOR_FIELD_TYPES = [
+  'text',
+  'long_text',
+  'number',
+  'yes_no',
+  'choice',
+  'date',
+  'link',
+] as const;
+export type SectorFieldType = (typeof SECTOR_FIELD_TYPES)[number];
+
+export const SECTOR_FIELD_TYPE_LABELS: Record<SectorFieldType, string> = {
+  text: 'Short text',
+  long_text: 'Paragraph',
+  number: 'Number',
+  yes_no: 'Yes or no',
+  choice: 'Pick from a list',
+  date: 'Date',
+  link: 'Web link',
+};
+
+export const SECTOR_FIELD_RULES = {
+  maxFields: 30,
+  maxOptions: 30,
+  maxTextLength: 200,
+  maxLongTextLength: 2000,
+} as const;
+
+/** One extra field that listings in a sector carry, defined by a platform admin. */
+export interface SectorField {
+  key: string;
+  label: string;
+  type: SectorFieldType;
+  required: boolean;
+  options: string[];
+  help: string | null;
+  showOnCard: boolean;
+}
+
+export type SectorFieldValue = string | number | boolean;

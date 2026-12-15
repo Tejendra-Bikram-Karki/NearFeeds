@@ -17,6 +17,7 @@ import { ApiError, api } from '@/lib/api-client';
 import { shrinkImage } from '@/lib/image';
 import type { FeedPost, Place } from '@/lib/types';
 import { uploadDocument } from '@/lib/upload';
+import { isKnownPlace, placeLabel } from '@/lib/geo';
 import { AreaPicker } from './area-picker';
 import { KIND_STYLE } from './kind-style';
 
@@ -41,7 +42,8 @@ export function Composer({
   const [photos, setPhotos] = useState<{ key: string; id: string | null; preview: string }[]>([]);
   const fileInput = useRef<HTMLInputElement>(null);
   const mentions = useMentions();
-  const where = postArea ?? area;
+  // Posts attach to a known town; a raw device or geocoder spot needs a pick first.
+  const where = isKnownPlace(postArea ?? area) ? (postArea ?? area) : null;
   const uploading = photos.some((p) => !p.id);
 
   const addPhotos = async (files: FileList | null) => {
@@ -192,6 +194,7 @@ export function Composer({
                 {changing ? (
                   <div className="w-64">
                     <AreaPicker
+                      allowDevice={false}
                       label="Area for this post"
                       onPick={(p) => {
                         setPostArea(p);
@@ -203,7 +206,7 @@ export function Composer({
                   <span>
                     <span aria-hidden>📍</span> Posting to{' '}
                     <strong className="text-foreground">
-                      {where ? `${where.name}, ${where.district}` : '…'}
+                      {where ? placeLabel(where) : 'choose a nearby town'}
                     </strong>{' '}
                     <button
                       type="button"

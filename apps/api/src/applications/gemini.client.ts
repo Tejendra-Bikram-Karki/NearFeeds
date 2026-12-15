@@ -50,7 +50,7 @@ const RESPONSE_SCHEMA = {
 };
 
 const SYSTEM = [
-  'You help a small employer in Nepal screen job applicants.',
+  'You help a small employer screen job applicants.',
   'You get a job and one anonymised applicant as JSON. Judge only job-relevant facts:',
   'skills, experience, education, availability, expectations and screening answers.',
   'Never guess or use gender, age, religion, caste, ethnicity, nationality, disability,',

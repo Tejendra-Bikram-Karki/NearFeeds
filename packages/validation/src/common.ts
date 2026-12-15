@@ -1,4 +1,10 @@
-import { clampRadiusKm, MAX_RADIUS_KM, MIN_RADIUS_KM } from '@nearfeeds/constants';
+import {
+  clampRadiusKm,
+  CURRENCY_CODES,
+  isCountryCode,
+  MAX_RADIUS_KM,
+  MIN_RADIUS_KM,
+} from '@nearfeeds/constants';
 import { z } from 'zod';
 
 export const uuidSchema = z.uuid();
@@ -16,3 +22,43 @@ export const radiusKmSchema = z
   .min(MIN_RADIUS_KM)
   .max(MAX_RADIUS_KM)
   .transform((km) => clampRadiusKm(km));
+
+/** An ISO 3166-1 alpha-2 country code, such as "NP", "US" or "GB". */
+export const countryCodeSchema = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .refine((c) => isCountryCode(c), 'Choose a country.');
+
+/** An ISO 4217 currency code, such as "NPR", "USD" or "EUR". */
+export const currencySchema = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .refine((c) => CURRENCY_CODES.includes(c), 'Choose a currency.');
+
+/** Optional currency: an empty string means "use the local one". */
+export const optionalCurrencySchema = z
+  .union([z.literal(''), z.null(), currencySchema])
+  .optional()
+  .transform((v) => v || undefined);
+
+/** Optional country: an empty string means "not set". */
+export const optionalCountrySchema = z
+  .union([z.literal(''), z.null(), countryCodeSchema])
+  .optional()
+  .transform((v) => v || undefined);
+
+/** An IANA time zone such as "Asia/Kathmandu" or "America/New_York". */
+export const timeZoneSchema = z
+  .string()
+  .trim()
+  .max(64)
+  .refine((tz) => {
+    try {
+      new Intl.DateTimeFormat('en', { timeZone: tz });
+      return true;
+    } catch {
+      return false;
+    }
+  }, 'Choose a valid time zone.');

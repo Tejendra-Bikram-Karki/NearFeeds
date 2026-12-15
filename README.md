@@ -1,7 +1,8 @@
 # NearFeeds
 
 **Opportunities Around You.** A location-first recruitment marketplace, built as a
-multi-sector SaaS platform. Jobs is the first active sector; Nepal is the first market.
+multi-sector SaaS platform for every country. Jobs is the first active sector and Nepal
+the first market; places, prices, phone numbers and time zones work worldwide.
 
 | Area    | Technology                                                             |
 | ------- | ---------------------------------------------------------------------- |

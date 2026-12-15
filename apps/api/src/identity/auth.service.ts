@@ -80,6 +80,7 @@ export class AuthService {
       email?: string | undefined;
       phone?: string | undefined;
       password: string;
+      timeZone?: string | undefined;
     },
     meta: RequestMeta,
   ): Promise<{ channels: ('email' | 'sms')[] }> {
@@ -110,6 +111,7 @@ export class AuthService {
           fullName: input.fullName,
           email: input.email ?? null,
           phone: input.phone ?? null,
+          ...(input.timeZone ? { timezone: input.timeZone } : {}),
           credential: { create: { passwordHash } },
         },
       });

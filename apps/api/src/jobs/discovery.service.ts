@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
   AUDIT_ACTIONS,
+  countryName,
   DISCOVERY_ELIGIBLE_LIMIT,
   RADIUS_EXPANSION_THRESHOLD,
   RADIUS_STOPS_KM,
@@ -52,9 +53,11 @@ export const JOB_CARD_SELECT = {
       workMode: true,
       salaryMin: true,
       salaryMax: true,
+      currency: true,
       salaryVisible: true,
       minExperienceYears: true,
       educationLevel: true,
+      remoteCountryCode: true,
       remoteDistrict: true,
       remoteProvince: true,
       skills: { select: { skillId: true, isRequired: true } },
@@ -71,6 +74,7 @@ function jobFacts(row: JobCardRow): JobFacts {
     minExperienceYears: j.minExperienceYears,
     salaryMin: j.salaryMin,
     salaryMax: j.salaryMax,
+    currency: j.currency,
     categoryId: row.categoryId,
     educationLevel: j.educationLevel,
     isRemote: j.workMode === 'remote',
@@ -94,15 +98,28 @@ export function jobCard(
       ? [...new Set([row.branch.location.municipality, row.branch.location.district])]
           .filter(Boolean)
           .join(', ') || null
-      : [j.remoteDistrict, j.remoteProvince].filter(Boolean).join(', ') || 'Anywhere in Nepal',
+      : remoteArea(j.remoteDistrict, j.remoteProvince, j.remoteCountryCode),
     employmentType: j.employmentType,
     workMode: j.workMode,
     salaryMin: j.salaryVisible ? j.salaryMin : null,
     salaryMax: j.salaryVisible ? j.salaryMax : null,
+    currency: j.currency,
     // Workplaces are business addresses, so job distances keep one decimal.
     distanceKm: meters === null ? null : Math.round(meters / 100) / 10,
     match: match ? { score: match.score, reasons: match.reasons, missing: match.missing } : null,
   };
+}
+
+/** "Anywhere", "Anywhere in Germany", "Bavaria, Germany"... for remote jobs. */
+export function remoteArea(
+  district: string | null,
+  province: string | null,
+  countryCode: string | null,
+): string {
+  const country = countryCode ? countryName(countryCode) : null;
+  const parts = [district, province].filter(Boolean);
+  if (!parts.length) return country ? `Anywhere in ${country}` : 'Anywhere';
+  return [...parts, country].filter(Boolean).join(', ');
 }
 
 /** Search origin and radius stops beyond the current one. */
@@ -123,10 +140,13 @@ export class DiscoveryService {
   ) {}
 
   /** What matching knows about a user's profile, or null without one. */
-  async candidateFacts(
-    userId: string,
-  ): Promise<
-    | (CandidateFacts & { profileId: string; locationId: string | null; district: string | null })
+  async candidateFacts(userId: string): Promise<
+    | (CandidateFacts & {
+        profileId: string;
+        locationId: string | null;
+        district: string | null;
+        countryCode: string | null;
+      })
     | null
   > {
     const p = await this.prisma.candidateProfile.findUnique({
@@ -134,9 +154,10 @@ export class DiscoveryService {
       select: {
         id: true,
         locationId: true,
-        location: { select: { district: true } },
+        location: { select: { district: true, countryCode: true } },
         expectedSalaryMin: true,
         expectedSalaryMax: true,
+        salaryCurrency: true,
         availability: true,
         skills: { select: { skillId: true } },
         categories: { select: { categoryId: true } },
@@ -149,11 +170,13 @@ export class DiscoveryService {
       profileId: p.id,
       locationId: p.locationId,
       district: p.location?.district ?? null,
+      countryCode: p.location?.countryCode ?? null,
       skillIds: new Set(p.skills.map((s) => s.skillId)),
       totalExperienceMonths: totalExperienceMonths(p.experiences),
       hasExperienceEntries: p.experiences.length > 0,
       expectedSalaryMin: p.expectedSalaryMin,
       expectedSalaryMax: p.expectedSalaryMax,
+      salaryCurrency: p.salaryCurrency,
       categoryIds: new Set(p.categories.map((c) => c.categoryId)),
       highestEducation: highestEducation(p.educations.map((e) => e.level)),
       availability: p.availability,
@@ -318,7 +341,13 @@ export class DiscoveryService {
   /** Remote jobs open to the searcher's area, shown in their own section. */
   private async remoteJobs(
     query: JobQuery,
-    facts: (CandidateFacts & { profileId: string; district: string | null }) | null,
+    facts:
+      | (CandidateFacts & {
+          profileId: string;
+          district: string | null;
+          countryCode: string | null;
+        })
+      | null,
   ) {
     const rows = await this.prisma.listing.findMany({
       where: {
@@ -335,8 +364,20 @@ export class DiscoveryService {
           ...(query.employmentTypes.length
             ? { employmentType: { in: query.employmentTypes } }
             : {}),
-          ...(facts?.district
-            ? { OR: [{ remoteDistrict: null }, { remoteDistrict: facts.district }] }
+          // Open to everyone, or to the searcher's country (and district, if narrowed).
+          ...(facts
+            ? {
+                AND: [
+                  facts.countryCode
+                    ? {
+                        OR: [{ remoteCountryCode: null }, { remoteCountryCode: facts.countryCode }],
+                      }
+                    : { remoteCountryCode: null },
+                  facts.district
+                    ? { OR: [{ remoteDistrict: null }, { remoteDistrict: facts.district }] }
+                    : { remoteDistrict: null },
+                ],
+              }
             : {}),
         },
       },
@@ -493,6 +534,7 @@ export class DiscoveryService {
         availability: true,
         expectedSalaryMin: true,
         expectedSalaryMax: true,
+        salaryCurrency: true,
         user: { select: { fullName: true } },
         location: { select: { municipality: true, district: true } },
         skills: { select: { skillId: true, skill: { select: { name: true } } } },
@@ -514,6 +556,7 @@ export class DiscoveryService {
               hasExperienceEntries: p.experiences.length > 0,
               expectedSalaryMin: p.expectedSalaryMin,
               expectedSalaryMax: p.expectedSalaryMax,
+              salaryCurrency: p.salaryCurrency,
               categoryIds: new Set(p.categories.map((c) => c.categoryId)),
               highestEducation: highestEducation(p.educations.map((e) => e.level)),
               availability: p.availability,
@@ -600,6 +643,7 @@ export class DiscoveryService {
         workModes: true,
         expectedSalaryMin: true,
         expectedSalaryMax: true,
+        salaryCurrency: true,
         user: { select: { fullName: true } },
         location: { select: { municipality: true, district: true } },
         experiences: {
@@ -645,6 +689,7 @@ export class DiscoveryService {
       workModes: p.workModes,
       expectedSalaryMin: p.expectedSalaryMin,
       expectedSalaryMax: p.expectedSalaryMax,
+      salaryCurrency: p.salaryCurrency,
       totalExperienceMonths: totalExperienceMonths(p.experiences),
       experiences: p.experiences.map((e) => ({
         ...e,
@@ -656,19 +701,5 @@ export class DiscoveryService {
       languages: p.languages.map((l) => ({ ...l.language, proficiency: l.proficiency })),
       contactNote: 'Contact details are shared when the candidate applies to one of your jobs.',
     };
-  }
-
-  // --- Places ----------------------------------------------------------------
-
-  searchLocalities(q: string) {
-    return this.prisma.$queryRaw<
-      { id: string; name: string; district: string; province: string; lat: number; lng: number }[]
-    >`
-      SELECT id::text AS id, name, district, province,
-             ST_Y(point::geometry) AS lat, ST_X(point::geometry) AS lng
-      FROM geo.localities
-      WHERE name ILIKE ${`%${q}%`} OR district ILIKE ${`${q}%`} OR similarity(name, ${q}) > 0.3
-      ORDER BY (name ILIKE ${`${q}%`}) DESC, similarity(name, ${q}) DESC, sort_order
-      LIMIT 10`;
   }
 }

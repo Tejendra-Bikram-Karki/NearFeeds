@@ -14,6 +14,8 @@ export interface LocationSummary {
   municipality: string | null;
   district: string | null;
   province: string | null;
+  /** ISO 3166-1 alpha-2; null when neither the form nor a nearby town said. */
+  countryCode: string | null;
   source: string;
 }
 
@@ -21,7 +23,8 @@ export interface LocationSummary {
  * geo.locations is written with SQL because Prisma cannot write geography
  * columns. Candidate points also get a display point snapped to a ~500 m grid
  * (in metres, via Web Mercator), so employers can only ever see an
- * approximate position.
+ * approximate position. The country comes from the form, or else from the
+ * nearest known town within 100 km.
  */
 @Injectable()
 export class LocationService {
@@ -30,7 +33,8 @@ export class LocationService {
   async create(input: LocationInput, options: { snap: boolean }, db: Tx = this.prisma) {
     const rows = await db.$queryRaw<{ id: string }[]>`
       INSERT INTO geo.locations
-        (point, display_point, address_line, ward, municipality, district, province, source, accuracy_m)
+        (point, display_point, address_line, ward, municipality, district, province, country_code,
+         source, accuracy_m)
       VALUES (
         ST_SetSRID(ST_MakePoint(${input.lng}, ${input.lat}), 4326)::geography,
         CASE WHEN ${options.snap} THEN
@@ -38,6 +42,11 @@ export class LocationService {
         ELSE NULL END,
         ${input.addressLine ?? null}, ${input.ward ?? null}, ${input.municipality ?? null},
         ${input.district ?? null}, ${input.province ?? null},
+        COALESCE(${input.countryCode ?? null}::char(2), (
+          SELECT l.country_code FROM geo.localities l
+          WHERE ST_DWithin(l.point, ST_SetSRID(ST_MakePoint(${input.lng}, ${input.lat}), 4326)::geography, 100000)
+          ORDER BY l.point <-> ST_SetSRID(ST_MakePoint(${input.lng}, ${input.lat}), 4326)::geography
+          LIMIT 1)),
         ${input.source}::geo."LocationSource", ${input.accuracyM ?? null}
       )
       RETURNING id::text`;
@@ -66,5 +75,6 @@ export const LOCATION_SUMMARY_SELECT = {
   municipality: true,
   district: true,
   province: true,
+  countryCode: true,
   source: true,
 } as const;

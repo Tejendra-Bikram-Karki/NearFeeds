@@ -1,6 +1,7 @@
 import { BUSINESS_LISTING_RULES as R, MAX_RADIUS_KM, MIN_RADIUS_KM } from '@nearfeeds/constants';
 import { z } from 'zod';
 import { phoneSchema } from './auth';
+import { optionalCurrencySchema } from './common';
 import { optionalText } from './organizations';
 
 const optionalInt = (min: number, max: number) =>
@@ -49,6 +50,7 @@ export const businessListingSchema = z
       .max(5000, 'Keep the description under 5,000 characters.'),
     priceMin: optionalInt(0, 100_000_000),
     priceMax: optionalInt(0, 100_000_000),
+    currency: optionalCurrencySchema,
     priceUnit: optionalText(30),
     discountPercent: optionalInt(1, R.maxDiscountPercent),
     offerCode: optionalText(30),
@@ -89,7 +91,7 @@ export const businessListingSchema = z
   });
 export type BusinessListingInput = z.input<typeof businessListingSchema>;
 
-/** Nearby search in one sector. Without a point, newest first across Nepal. */
+/** Nearby search in one sector. Without a point, newest first everywhere. */
 export const exploreQuerySchema = z.object({
   lat: z.coerce.number().min(-90).max(90).optional(),
   lng: z.coerce.number().min(-180).max(180).optional(),

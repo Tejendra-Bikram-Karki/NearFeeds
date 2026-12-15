@@ -65,6 +65,13 @@ export const apiEnvSchema = z
      * stays). Data is ODbL: listings credit "OpenStreetMap contributors".
      */
     OVERPASS_URL: z.url().default('https://overpass-api.de/api/interpreter'),
+    /**
+     * Nominatim-compatible geocoder for worldwide place search, such as a
+     * self-hosted Nominatim or a commercial provider. Unset, place search uses
+     * the built-in gazetteer only. Public nominatim.openstreetmap.org allows
+     * light use only (one request a second, with attribution).
+     */
+    GEOCODER_URL: z.url().optional(),
     /** Turns off login and code rate limits for end-to-end tests. Refused in production. */
     RATE_LIMITS_ENABLED: booleanString.default(true),
   })

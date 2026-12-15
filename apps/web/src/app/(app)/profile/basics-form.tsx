@@ -1,7 +1,14 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { AVAILABILITY, EMPLOYMENT_TYPES, GENDERS, LABELS, WORK_MODES } from '@nearfeeds/constants';
+import {
+  AVAILABILITY,
+  CURRENCY_CODES,
+  EMPLOYMENT_TYPES,
+  GENDERS,
+  LABELS,
+  WORK_MODES,
+} from '@nearfeeds/constants';
 import { Alert, Button, Card, Field, Input, Select, Textarea } from '@nearfeeds/ui';
 import { candidateProfileSchema } from '@nearfeeds/validation';
 import { useState } from 'react';
@@ -9,6 +16,7 @@ import { useForm } from 'react-hook-form';
 import type { z } from 'zod';
 import { api } from '../../../lib/api-client';
 import { applyApiError } from '../../../lib/forms';
+import { defaultCurrency } from '../../../lib/geo';
 import type { CandidateProfile } from '../../../lib/types';
 import type { OnProfile } from './profile-editor';
 
@@ -35,6 +43,11 @@ export function BasicsForm({
       summary: profile.summary ?? '',
       expectedSalaryMin: profile.expectedSalaryMin ?? '',
       expectedSalaryMax: profile.expectedSalaryMax ?? '',
+      // No salary yet: start with the local currency of where they live.
+      salaryCurrency:
+        profile.expectedSalaryMin === null && profile.expectedSalaryMax === null
+          ? defaultCurrency(profile.location?.countryCode)
+          : profile.salaryCurrency,
       availability: profile.availability as FormIn['availability'],
       employmentTypes: profile.employmentTypes as FormIn['employmentTypes'],
       workModes: profile.workModes as FormIn['workModes'],
@@ -59,6 +72,7 @@ export function BasicsForm({
         'summary',
         'expectedSalaryMin',
         'expectedSalaryMax',
+        'salaryCurrency',
         'dateOfBirth',
       ]);
       if (text) setMessage({ tone: 'danger', text });
@@ -81,16 +95,25 @@ export function BasicsForm({
           <Textarea id="summary" rows={4} {...register('summary')} />
         </Field>
         <div className="grid gap-4 sm:grid-cols-3">
+          <Field id="salaryCurrency" label="Currency" error={errors.salaryCurrency?.message}>
+            <Select id="salaryCurrency" {...register('salaryCurrency')}>
+              {CURRENCY_CODES.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </Select>
+          </Field>
           <Field
             id="expectedSalaryMin"
-            label="Expected salary from (NPR / month)"
+            label="Expected salary from (per month)"
             error={errors.expectedSalaryMin?.message}
           >
             <Input id="expectedSalaryMin" inputMode="numeric" {...register('expectedSalaryMin')} />
           </Field>
           <Field
             id="expectedSalaryMax"
-            label="Up to (NPR / month)"
+            label="Up to (per month)"
             error={errors.expectedSalaryMax?.message}
           >
             <Input id="expectedSalaryMax" inputMode="numeric" {...register('expectedSalaryMax')} />

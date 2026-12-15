@@ -1,6 +1,12 @@
 'use client';
 
-import { BUSINESS_LISTING_RULES as R, DOCUMENT_RULES, SECTOR_EMOJI } from '@nearfeeds/constants';
+import {
+  BUSINESS_LISTING_RULES as R,
+  CURRENCY_CODES,
+  currencyForCountry,
+  DOCUMENT_RULES,
+  SECTOR_EMOJI,
+} from '@nearfeeds/constants';
 import { Alert, Button, Field, Input, Select, Textarea, cn } from '@nearfeeds/ui';
 import { useEffect, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
@@ -20,6 +26,7 @@ interface Values {
   priceMin: string;
   priceMax: string;
   priceUnit: string;
+  currency: string;
   discountPercent: string;
   offerCode: string;
   startsAt: string;
@@ -40,6 +47,7 @@ const FIELDS = [
   'priceMin',
   'priceMax',
   'priceUnit',
+  'currency',
   'discountPercent',
   'offerCode',
   'startsAt',
@@ -128,6 +136,7 @@ function ListingFields({
       priceMin: initial?.priceMin?.toString() ?? '',
       priceMax: initial?.priceMax?.toString() ?? '',
       priceUnit: initial?.priceUnit ?? '',
+      currency: initial?.currency ?? '',
       discountPercent: initial?.discountPercent?.toString() ?? '',
       offerCode: initial?.offerCode ?? '',
       startsAt: dateValue(initial?.startsAt),
@@ -141,6 +150,10 @@ function ListingFields({
     },
   });
   const sectorSlug = useWatch({ control, name: 'sector' });
+  const branchId = useWatch({ control, name: 'branchId' });
+  const localCurrency = currencyForCountry(
+    branches.find((b) => b.id === branchId)?.location.countryCode ?? null,
+  );
   const sector = sectors.find((s) => s.slug === sectorSlug);
   const kind = initial?.kind ?? sector?.kind;
 
@@ -206,6 +219,7 @@ function ListingFields({
         priceMin: v.priceMin,
         priceMax: v.priceMax,
         priceUnit: v.priceUnit,
+        currency: v.currency,
         discountPercent: kind === 'offer' ? v.discountPercent : '',
         offerCode: kind === 'offer' ? v.offerCode : '',
         startsAt: kind === 'place' ? '' : isoDate(v.startsAt),
@@ -373,15 +387,21 @@ function ListingFields({
               {photoError ? <p className="text-sm text-danger">{photoError}</p> : null}
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-3">
-              <Field
-                id="listing-price-min"
-                label="Price from (NPR)"
-                error={errors.priceMin?.message}
-              >
+            <div className="grid gap-4 sm:grid-cols-4">
+              <Field id="listing-currency" label="Currency" error={errors.currency?.message}>
+                <Select id="listing-currency" {...register('currency')}>
+                  <option value="">Local ({localCurrency})</option>
+                  {CURRENCY_CODES.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <Field id="listing-price-min" label="Price from" error={errors.priceMin?.message}>
                 <Input id="listing-price-min" inputMode="numeric" {...register('priceMin')} />
               </Field>
-              <Field id="listing-price-max" label="Up to (NPR)" error={errors.priceMax?.message}>
+              <Field id="listing-price-max" label="Up to" error={errors.priceMax?.message}>
                 <Input id="listing-price-max" inputMode="numeric" {...register('priceMax')} />
               </Field>
               <Field id="listing-price-unit" label="Price is" error={errors.priceUnit?.message}>

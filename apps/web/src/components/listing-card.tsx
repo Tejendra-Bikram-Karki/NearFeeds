@@ -23,7 +23,12 @@ function endsLabel(endsAt: string | null): string | null {
 
 /** One place, offer or tour in a grid: photo, name, business, area, price. */
 export function ListingCardView({ listing }: { listing: ListingCard }) {
-  const price = formatPrice(listing.priceMin, listing.priceMax, listing.priceUnit);
+  const price = formatPrice(
+    listing.priceMin,
+    listing.priceMax,
+    listing.priceUnit,
+    listing.currency,
+  );
   const distance = formatDistance(listing.distanceKm);
   const ends = listing.kind === 'offer' ? endsLabel(listing.endsAt) : null;
   return (

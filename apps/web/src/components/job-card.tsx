@@ -28,7 +28,7 @@ export function JobCardView({
   job: JobCard;
   onSavedChange?: (saved: boolean) => void;
 }) {
-  const salary = formatSalary(job.salaryMin, job.salaryMax);
+  const salary = formatSalary(job.salaryMin, job.salaryMax, job.currency);
   const distance = formatDistance(job.distanceKm);
   return (
     <article className="group relative rounded-xl border border-border bg-surface p-4 transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-lg hover:shadow-primary/5">

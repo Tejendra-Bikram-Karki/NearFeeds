@@ -39,7 +39,7 @@ model User {
   disabledAt       DateTime?  @map("disabled_at") @db.Timestamptz(3)
   disabledReason   String?    @map("disabled_reason") @db.VarChar(500)
   locale           String     @default("en") @db.VarChar(10)
-  timezone         String     @default("Asia/Kathmandu") @db.VarChar(64)
+  timezone         String     @default("UTC") @db.VarChar(64)
   /// Shows the Employer area in the menu for people who hire but have no organization yet.
   employerMode     Boolean    @default(false) @map("employer_mode")
   /// Profile photo and cover image (documents of kind avatar and cover).
@@ -494,7 +494,8 @@ model Location {
   municipality String?                                @db.VarChar(100)
   district     String?                                @db.VarChar(100)
   province     String?                                @db.VarChar(100)
-  countryCode  String                                 @default("NP") @map("country_code") @db.Char(2)
+  /// ISO 3166-1 alpha-2. Null only where neither the form nor a nearby town said.
+  countryCode  String?                                @map("country_code") @db.Char(2)
   source       LocationSource
   accuracyM    Int?                                   @map("accuracy_m")
   createdAt    DateTime                               @default(now()) @map("created_at") @db.Timestamptz(3)
@@ -618,6 +619,8 @@ model CandidateProfile {
   summary           String?           @db.VarChar(3000)
   expectedSalaryMin Int?              @map("expected_salary_min")
   expectedSalaryMax Int?              @map("expected_salary_max")
+  /// ISO 4217 currency of the expected salary.
+  salaryCurrency    String            @default("USD") @map("salary_currency") @db.Char(3)
   availability      Availability      @default(immediately)
   employmentTypes   EmploymentType[]  @map("employment_types")
   workModes         WorkMode[]        @map("work_modes")
@@ -988,9 +991,11 @@ enum BusinessKind {
 model BusinessListing {
   listingId       String       @id @map("listing_id") @db.Uuid
   kind            BusinessKind
-  /// Prices in NPR. A single price sets only priceMin.
+  /// Prices in `currency`. A single price sets only priceMin.
   priceMin        Int?         @map("price_min")
   priceMax        Int?         @map("price_max")
+  /// ISO 4217, such as NPR, USD or EUR.
+  currency        String       @default("USD") @db.Char(3)
   /// "per night", "per person", "per plate"...
   priceUnit       String?      @map("price_unit") @db.VarChar(30)
   discountPercent Int?         @map("discount_percent") @db.SmallInt
@@ -1025,11 +1030,15 @@ model JobPosting {
   openings           Int             @default(1) @db.SmallInt
   salaryMin          Int?            @map("salary_min")
   salaryMax          Int?            @map("salary_max")
+  /// ISO 4217 currency of the salary, such as NPR, USD or EUR.
+  currency           String          @default("USD") @db.Char(3)
   salaryVisible      Boolean         @default(true) @map("salary_visible")
   minExperienceYears Int?            @map("min_experience_years") @db.SmallInt
   educationLevel     EducationLevel? @map("education_level")
   benefits           String[]        @default([])
-  /// Remote jobs: who may apply. Null district and province means all of Nepal.
+  /// Remote jobs: the country applicants must live in. Null means anywhere.
+  remoteCountryCode  String?         @map("remote_country_code") @db.Char(2)
+  /// Remote jobs: narrower area within that country (optional).
   remoteDistrict     String?         @map("remote_district") @db.VarChar(100)
   /// Screening questions: [{id, prompt, kind, mustHave, ideal?, min?}], at most 5.
   screeningQuestions Json            @default("[]") @map("screening_questions")
@@ -1072,15 +1081,17 @@ model CandidateCategory {
 
 /// Searchable towns and cities (the starting gazetteer; admins add more later).
 model Locality {
-  id        String                                @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  name      String                                @db.VarChar(100)
-  district  String                                @db.VarChar(100)
-  province  String                                @db.VarChar(100)
-  point     Unsupported("geography(Point, 4326)")
-  sortOrder Int                                   @default(0) @map("sort_order")
-  posts     Post[]
+  id          String                                @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  name        String                                @db.VarChar(100)
+  district    String                                @db.VarChar(100)
+  province    String                                @db.VarChar(100)
+  /// ISO 3166-1 alpha-2.
+  countryCode String                                @map("country_code") @db.Char(2)
+  point       Unsupported("geography(Point, 4326)")
+  sortOrder   Int                                   @default(0) @map("sort_order")
+  posts       Post[]
 
-  @@unique([name, district])
+  @@unique([name, district, countryCode])
   @@index([point], type: Gist, map: "localities_point_idx")
   @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "localities_name_trgm_idx")
   @@map("localities")

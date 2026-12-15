@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { JobCardView } from '../../../components/job-card';
 import { JobMap, type MapPin } from '../../../components/map/job-map';
 import { type Origin, PlacePicker } from '../../../components/place-picker';
+import { browserTimeZone, placeLabel, timeZoneCity } from '../../../lib/geo';
 import { api, type CurrentUser } from '../../../lib/api-client';
 import type {
   CandidateProfile,
@@ -16,7 +17,14 @@ import type {
   Place,
 } from '../../../lib/types';
 
-const KATHMANDU: Origin = { kind: 'point', lat: 27.7172, lng: 85.324, label: 'Kathmandu' };
+/** Where a search starts when nothing else says: the first market's capital. */
+const FALLBACK: Origin = { kind: 'point', lat: 27.7172, lng: 85.324, label: 'Kathmandu' };
+
+/** The city of the browser's time zone (Europe/Paris -> Paris), if it is a known place. */
+async function timeZoneOrigin(): Promise<Origin | null> {
+  const city = timeZoneCity(browserTimeZone());
+  return city ? resolvePlace({ name: city }) : null;
+}
 
 const DEFAULT_FILTERS: Filters = { q: '', categoryId: '', employmentType: '', sort: 'best' };
 
@@ -37,9 +45,7 @@ async function resolvePlace(place: InitialPlace): Promise<Origin | null> {
     `/locations/search?q=${encodeURIComponent(place.name)}`,
   ).catch(() => null);
   const hit = res?.data[0];
-  return hit
-    ? { kind: 'point', lat: hit.lat, lng: hit.lng, label: `${hit.name}, ${hit.district}` }
-    : null;
+  return hit ? { kind: 'point', lat: hit.lat, lng: hit.lng, label: placeLabel(hit) } : null;
 }
 
 export function JobSearch({
@@ -137,7 +143,9 @@ export function JobSearch({
         const r = profile?.data.preferredRadiusKm ?? 5;
         const o: Origin =
           (await asked) ??
-          (hasLocation ? { kind: 'profile', label: 'My profile location' } : KATHMANDU);
+          (hasLocation
+            ? { kind: 'profile', label: 'My profile location' }
+            : ((await timeZoneOrigin()) ?? FALLBACK));
         const f = await firstFilters;
         if (latest.current > 0) return;
         setRadiusKm(r);
@@ -146,7 +154,7 @@ export function JobSearch({
       })
       .catch(async () => {
         setMe({ signedIn: false, hasLocation: false });
-        const o = (await asked) ?? KATHMANDU;
+        const o = (await asked) ?? (await timeZoneOrigin()) ?? FALLBACK;
         const f = await firstFilters;
         if (latest.current > 0) return;
         setOrigin(o);
@@ -157,7 +165,7 @@ export function JobSearch({
   }, []);
 
   const update = (patch: Partial<Omit<Params, 'cursor'>>) => {
-    const next = { origin: origin ?? KATHMANDU, radiusKm, filters, ...patch };
+    const next = { origin: origin ?? FALLBACK, radiusKm, filters, ...patch };
     if (patch.origin) setOrigin(patch.origin);
     if (patch.radiusKm) setRadiusKm(patch.radiusKm);
     if (patch.filters) setFilters(patch.filters);
@@ -359,7 +367,7 @@ export function JobSearch({
               disabled={loading}
               onClick={() =>
                 void run({
-                  origin: origin ?? KATHMANDU,
+                  origin: origin ?? FALLBACK,
                   radiusKm,
                   filters,
                   cursor: meta.nextCursor!,

@@ -51,7 +51,7 @@ export const RATE_LIMITS = {
   MESSAGE_PER_USER: [120, 60 * 60],
 } as const satisfies Record<string, readonly [number, number]>;
 
-/** Default country for phone numbers entered without a country code. */
+/** Country assumed for a phone number typed without a +code (the first market). Forms send E.164. */
 export const DEFAULT_PHONE_COUNTRY = 'NP';
 
 export const AUDIT_ACTIONS = {

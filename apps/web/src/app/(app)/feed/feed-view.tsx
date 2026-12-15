@@ -15,6 +15,7 @@ import { Avatar } from '@/components/avatar';
 import { ApiError, api, type CurrentUser } from '@/lib/api-client';
 import { useApi } from '@/lib/use-api';
 import { type FeedPost, formatSalary, type JobCard } from '@/lib/types';
+import { placeLabel } from '@/lib/geo';
 import { AreaPicker, useFeedArea } from './area-picker';
 import { Composer } from './composer';
 import { KIND_STYLE } from './kind-style';
@@ -90,7 +91,7 @@ export function FeedView() {
     return () => io.disconnect();
   }, [cursor, loading, load]);
 
-  const radiusLabel = radius === 'all' ? 'All of Nepal' : `Within ${radius} km`;
+  const radiusLabel = radius === 'all' ? 'Everywhere' : `Within ${radius} km`;
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
@@ -109,7 +110,7 @@ export function FeedView() {
           <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm">
             <span className="truncate">
               <span aria-hidden>📍</span> <strong>{area ? area.name : '…'}</strong> ·{' '}
-              {radius === 'all' ? 'All Nepal' : `${radius} km`}
+              {radius === 'all' ? 'Everywhere' : `${radius} km`}
             </span>
             <span className="font-medium text-primary">Change</span>
           </summary>
@@ -183,7 +184,7 @@ export function FeedView() {
                   className="mt-4"
                   onClick={() => setRadius('all')}
                 >
-                  Show all of Nepal
+                  Show everywhere
                 </Button>
               ) : null}
             </div>
@@ -203,8 +204,7 @@ export function FeedView() {
         <section className="rounded-2xl border border-border bg-surface p-4 shadow-sm">
           <h2 className="text-sm font-semibold">Area</h2>
           <p className="mt-1 text-sm">
-            <span aria-hidden>📍</span>{' '}
-            <strong>{area ? `${area.name}, ${area.district}` : 'Loading…'}</strong>
+            <span aria-hidden>📍</span> <strong>{area ? placeLabel(area) : 'Loading…'}</strong>
           </p>
           <div className="mt-3">
             <AreaPicker onPick={setArea} />
@@ -264,7 +264,7 @@ function RadiusChips({ radius, setRadius }: { radius: Radius; setRadius: (r: Rad
               : 'border-border hover:border-primary',
           )}
         >
-          {r === 'all' ? 'All Nepal' : `${r} km`}
+          {r === 'all' ? 'Everywhere' : `${r} km`}
         </button>
       ))}
     </div>
@@ -341,9 +341,9 @@ function JobsNearby({ area }: { area: { name: string; lat: number; lng: number }
                 {j.organization.name}
                 {j.distanceKm !== null ? ` · ${j.distanceKm} km` : ''}
               </p>
-              {formatSalary(j.salaryMin, j.salaryMax) ? (
+              {formatSalary(j.salaryMin, j.salaryMax, j.currency) ? (
                 <p className="truncate text-xs text-success">
-                  {formatSalary(j.salaryMin, j.salaryMax)}
+                  {formatSalary(j.salaryMin, j.salaryMax, j.currency)}
                 </p>
               ) : null}
             </Link>

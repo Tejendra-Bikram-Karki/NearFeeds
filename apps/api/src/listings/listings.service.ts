@@ -6,6 +6,7 @@ import {
   type BusinessKind,
   ORGANIZATION_PERMISSIONS,
   PLATFORM_PERMISSIONS,
+  currencyForCountry,
 } from '@nearfeeds/constants';
 import { Prisma, type PrismaClient } from '@nearfeeds/database';
 import type {
@@ -37,6 +38,7 @@ const BUSINESS_SELECT = {
   kind: true,
   priceMin: true,
   priceMax: true,
+  currency: true,
   priceUnit: true,
   discountPercent: true,
   offerCode: true,
@@ -92,6 +94,7 @@ const CARD_SELECT = {
       kind: true,
       priceMin: true,
       priceMax: true,
+      currency: true,
       priceUnit: true,
       discountPercent: true,
       endsAt: true,
@@ -120,6 +123,7 @@ function card(row: CardRow, meters: number | null) {
     kind: b.kind,
     priceMin: b.priceMin,
     priceMax: b.priceMax,
+    currency: b.currency,
     priceUnit: b.priceUnit,
     discountPercent: b.discountPercent,
     endsAt: b.endsAt,
@@ -170,7 +174,7 @@ export class ListingsService {
     kind: BusinessKind,
     input: ListingInput,
     currentImages: string[] = [],
-  ) {
+  ): Promise<string> {
     if (input.categoryId) {
       const category = await this.prisma.category.findFirst({
         where: { id: input.categoryId, sectorId, isActive: true },
@@ -179,6 +183,7 @@ export class ListingsService {
     }
     const branch = await this.prisma.branch.findFirst({
       where: { id: input.branchId, organizationId: orgId, isActive: true },
+      select: { location: { select: { countryCode: true } } },
     });
     if (!branch) throw badRequest('Choose an active branch of this organization.');
     if (kind === 'offer' && !input.endsAt) throw badRequest('Give the offer an end date.');
@@ -196,13 +201,15 @@ export class ListingsService {
         throw badRequest('One of the photos is not uploaded yet. Add it again.');
       }
     }
+    return input.currency ?? currencyForCountry(branch.location?.countryCode);
   }
 
-  private details(kind: BusinessKind, input: ListingInput) {
+  private details(kind: BusinessKind, input: ListingInput, currency: string) {
     return {
       kind,
       priceMin: input.priceMin ?? null,
       priceMax: input.priceMax ?? null,
+      currency,
       priceUnit: input.priceUnit ?? null,
       discountPercent: kind === 'offer' ? (input.discountPercent ?? null) : null,
       offerCode: kind === 'offer' ? (input.offerCode ?? null) : null,
@@ -242,7 +249,7 @@ export class ListingsService {
 
   async create(orgId: string, userId: string, input: ListingInput, meta: RequestMeta) {
     const sector = await this.sector(input.sector);
-    await this.checkRefs(orgId, userId, sector.id, sector.kind, input);
+    const currency = await this.checkRefs(orgId, userId, sector.id, sector.kind, input);
     const id = await this.prisma.$transaction(async (tx) => {
       const listing = await tx.listing.create({
         data: {
@@ -254,7 +261,7 @@ export class ListingsService {
           title: input.title,
           description: input.description,
           lifetimeDays: input.lifetimeDays,
-          business: { create: this.details(sector.kind, input) },
+          business: { create: this.details(sector.kind, input, currency) },
         },
         select: { id: true },
       });
@@ -288,7 +295,14 @@ export class ListingsService {
       throw badRequest('A listing stays in its sector. Create a new one instead.');
     }
     const sector = await this.sector(input.sector);
-    await this.checkRefs(orgId, userId, sector.id, sector.kind, input, current.imageIds);
+    const currency = await this.checkRefs(
+      orgId,
+      userId,
+      sector.id,
+      sector.kind,
+      input,
+      current.imageIds,
+    );
     const org = await this.prisma.organization.findUniqueOrThrow({ where: { id: orgId } });
     const textChanged = MODERATED_FIELDS.some((f) => current[f] !== input[f]);
     const photosAdded = input.imageIds.some((id) => !current.imageIds.includes(id));
@@ -307,7 +321,7 @@ export class ListingsService {
           description: input.description,
           lifetimeDays: input.lifetimeDays,
           ...(backToReview ? { status: 'pending_approval', moderationReason: null } : {}),
-          business: { update: this.details(sector.kind, input) },
+          business: { update: this.details(sector.kind, input, currency) },
         },
       });
       await this.audit.record(

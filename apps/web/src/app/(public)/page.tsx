@@ -196,7 +196,7 @@ export default async function HomePage() {
                     <CountUp value={stats.liveJobs} /> jobs live near you
                   </span>
                 ) : (
-                  'Now live in Nepal'
+                  'Live worldwide'
                 )}
               </p>
               <h1 className="mt-5 text-4xl font-bold tracking-tight text-balance sm:text-5xl lg:text-6xl">

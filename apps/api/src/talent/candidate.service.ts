@@ -134,6 +134,7 @@ export class CandidateService {
       summary?: string | undefined;
       expectedSalaryMin?: number | undefined;
       expectedSalaryMax?: number | undefined;
+      salaryCurrency?: string | undefined;
       availability: Prisma.CandidateProfileUpdateInput['availability'];
       employmentTypes: Prisma.CandidateProfileUpdateInput['employmentTypes'];
       workModes: Prisma.CandidateProfileUpdateInput['workModes'];
@@ -150,6 +151,7 @@ export class CandidateService {
         summary: input.summary ?? null,
         expectedSalaryMin: input.expectedSalaryMin ?? null,
         expectedSalaryMax: input.expectedSalaryMax ?? null,
+        ...(input.salaryCurrency ? { salaryCurrency: input.salaryCurrency } : {}),
         availability: input.availability,
         employmentTypes: input.employmentTypes,
         workModes: input.workModes,
@@ -364,6 +366,7 @@ export class CandidateService {
       workModes: p.workModes,
       expectedSalaryMin: p.expectedSalaryMin,
       expectedSalaryMax: p.expectedSalaryMax,
+      salaryCurrency: p.salaryCurrency,
       totalExperienceMonths: p.totalExperienceMonths,
       experiences: p.experiences.map(({ profileId: _p, ...e }) => e),
       educations: p.educations.map(({ profileId: _p, ...e }) => e),

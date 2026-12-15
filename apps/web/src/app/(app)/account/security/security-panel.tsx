@@ -41,7 +41,6 @@ const when = (iso: string) =>
   new Intl.DateTimeFormat('en-GB', {
     dateStyle: 'medium',
     timeStyle: 'short',
-    timeZone: 'Asia/Kathmandu',
   }).format(new Date(iso));
 
 function device(userAgent: string | null): string {

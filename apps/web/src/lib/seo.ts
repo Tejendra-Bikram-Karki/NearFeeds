@@ -1,4 +1,4 @@
-import { APP_NAME } from '@nearfeeds/constants';
+import { APP_NAME, countryName, formatMoney } from '@nearfeeds/constants';
 import type { PublicJob, PublicListing } from './types';
 
 /** The public origin of the site, for canonical links, sitemaps and share cards. */
@@ -78,8 +78,11 @@ export function jobPostingJsonLd(job: PublicJob): Record<string, unknown> {
   if (job.workMode === 'remote') {
     posting['jobLocationType'] = 'TELECOMMUTE';
     posting['applicantLocationRequirements'] = {
-      '@type': job.remoteDistrict ? 'AdministrativeArea' : 'Country',
-      name: job.remoteDistrict ?? job.remoteProvince ?? 'Nepal',
+      '@type': job.remoteDistrict || job.remoteProvince ? 'AdministrativeArea' : 'Country',
+      name:
+        job.remoteDistrict ??
+        job.remoteProvince ??
+        (job.remoteCountryCode ? countryName(job.remoteCountryCode) : 'Worldwide'),
     };
   }
   if (job.workMode !== 'remote' || loc) {
@@ -89,7 +92,7 @@ export function jobPostingJsonLd(job: PublicJob): Record<string, unknown> {
         '@type': 'PostalAddress',
         ...(loc?.municipality ? { addressLocality: loc.municipality } : {}),
         ...(loc?.district || loc?.province ? { addressRegion: loc.district ?? loc.province } : {}),
-        addressCountry: 'NP',
+        ...(loc?.countryCode ? { addressCountry: loc.countryCode } : {}),
       },
     };
   }
@@ -101,7 +104,7 @@ export function jobPostingJsonLd(job: PublicJob): Record<string, unknown> {
     } else {
       value['value'] = job.salaryMin ?? job.salaryMax;
     }
-    posting['baseSalary'] = { '@type': 'MonetaryAmount', currency: 'NPR', value };
+    posting['baseSalary'] = { '@type': 'MonetaryAmount', currency: job.currency, value };
   }
   return posting;
 }
@@ -125,7 +128,7 @@ export function listingJsonLd(l: PublicListing): Record<string, unknown> {
         ...(loc.addressLine ? { streetAddress: loc.addressLine } : {}),
         ...(loc.municipality ? { addressLocality: loc.municipality } : {}),
         ...(loc.district || loc.province ? { addressRegion: loc.district ?? loc.province } : {}),
-        addressCountry: 'NP',
+        ...(loc.countryCode ? { addressCountry: loc.countryCode } : {}),
       }
     : undefined;
   const geo = l.place
@@ -141,9 +144,9 @@ export function listingJsonLd(l: PublicListing): Record<string, unknown> {
   };
   const price =
     l.priceMin !== null
-      ? { price: l.priceMin, priceCurrency: 'NPR' }
+      ? { price: l.priceMin, priceCurrency: l.currency }
       : l.priceMax !== null
-        ? { price: l.priceMax, priceCurrency: 'NPR' }
+        ? { price: l.priceMax, priceCurrency: l.currency }
         : {};
   if (l.kind === 'offer') {
     return {
@@ -185,7 +188,7 @@ export function listingJsonLd(l: PublicListing): Record<string, unknown> {
       ? {
           priceRange: [l.priceMin, l.priceMax]
             .filter((n) => n !== null)
-            .map((n) => `NPR ${n}`)
+            .map((n) => formatMoney(n!, l.currency))
             .join(' - '),
         }
       : {}),

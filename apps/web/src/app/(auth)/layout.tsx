@@ -40,7 +40,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
           </ul>
         </div>
         <p className="relative text-sm opacity-75">
-          Made for Nepal&apos;s job seekers and employers.
+          Made for job seekers, neighbours and businesses everywhere.
         </p>
       </aside>
       <div className="flex flex-col items-center px-4 py-10 sm:py-16 lg:justify-center">

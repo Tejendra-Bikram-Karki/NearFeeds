@@ -27,8 +27,8 @@ export const JOB_CATEGORIES = [
 ] as const;
 
 /**
- * Starting gazetteer: neighbourhoods of the Kathmandu Valley (the launch
- * area, Q12) and the main towns elsewhere. Points are approximate centres.
+ * Starting gazetteer for Nepal, the first market: neighbourhoods of the
+ * Kathmandu Valley and the main towns elsewhere. Points are approximate centres.
  */
 export const LOCALITIES: [
   name: string,
@@ -89,6 +89,104 @@ export const LOCALITIES: [
   ['Bhimdatta (Mahendranagar)', 'Kanchanpur', 'Sudurpashchim', 28.9631, 80.1781],
 ];
 
+/**
+ * Major cities worldwide, so place search, the feed and location pickers work in
+ * every country from day one: [name, district, region, country, lat, lng].
+ * The district is the metro area; a geocoder fills in everything else.
+ */
+export const WORLD_LOCALITIES: [
+  name: string,
+  district: string,
+  province: string,
+  countryCode: string,
+  lat: number,
+  lng: number,
+][] = [
+  ['New York', 'New York City', 'New York', 'US', 40.7128, -74.006],
+  ['Los Angeles', 'Los Angeles County', 'California', 'US', 34.0522, -118.2437],
+  ['Chicago', 'Cook County', 'Illinois', 'US', 41.8781, -87.6298],
+  ['Houston', 'Harris County', 'Texas', 'US', 29.7604, -95.3698],
+  ['San Francisco', 'San Francisco', 'California', 'US', 37.7749, -122.4194],
+  ['Seattle', 'King County', 'Washington', 'US', 47.6062, -122.3321],
+  ['Miami', 'Miami-Dade County', 'Florida', 'US', 25.7617, -80.1918],
+  ['Toronto', 'Toronto', 'Ontario', 'CA', 43.6532, -79.3832],
+  ['Vancouver', 'Metro Vancouver', 'British Columbia', 'CA', 49.2827, -123.1207],
+  ['Montreal', 'Montreal', 'Quebec', 'CA', 45.5019, -73.5674],
+  ['Mexico City', 'Mexico City', 'Mexico City', 'MX', 19.4326, -99.1332],
+  ['São Paulo', 'São Paulo', 'São Paulo', 'BR', -23.5505, -46.6333],
+  ['Rio de Janeiro', 'Rio de Janeiro', 'Rio de Janeiro', 'BR', -22.9068, -43.1729],
+  ['Buenos Aires', 'Buenos Aires', 'Buenos Aires', 'AR', -34.6037, -58.3816],
+  ['Bogotá', 'Bogotá', 'Bogotá', 'CO', 4.711, -74.0721],
+  ['Lima', 'Lima', 'Lima', 'PE', -12.0464, -77.0428],
+  ['Santiago', 'Santiago', 'Santiago Metropolitan', 'CL', -33.4489, -70.6693],
+  ['London', 'Greater London', 'England', 'GB', 51.5072, -0.1276],
+  ['Manchester', 'Greater Manchester', 'England', 'GB', 53.4808, -2.2426],
+  ['Dublin', 'Dublin', 'Leinster', 'IE', 53.3498, -6.2603],
+  ['Paris', 'Paris', 'Île-de-France', 'FR', 48.8566, 2.3522],
+  ['Berlin', 'Berlin', 'Berlin', 'DE', 52.52, 13.405],
+  ['Munich', 'Munich', 'Bavaria', 'DE', 48.1351, 11.582],
+  ['Amsterdam', 'Amsterdam', 'North Holland', 'NL', 52.3676, 4.9041],
+  ['Brussels', 'Brussels', 'Brussels-Capital', 'BE', 50.8503, 4.3517],
+  ['Madrid', 'Madrid', 'Community of Madrid', 'ES', 40.4168, -3.7038],
+  ['Barcelona', 'Barcelona', 'Catalonia', 'ES', 41.3874, 2.1686],
+  ['Lisbon', 'Lisbon', 'Lisbon', 'PT', 38.7223, -9.1393],
+  ['Rome', 'Rome', 'Lazio', 'IT', 41.9028, 12.4964],
+  ['Milan', 'Milan', 'Lombardy', 'IT', 45.4642, 9.19],
+  ['Zurich', 'Zurich', 'Zurich', 'CH', 47.3769, 8.5417],
+  ['Vienna', 'Vienna', 'Vienna', 'AT', 48.2082, 16.3738],
+  ['Stockholm', 'Stockholm', 'Stockholm', 'SE', 59.3293, 18.0686],
+  ['Copenhagen', 'Copenhagen', 'Capital Region', 'DK', 55.6761, 12.5683],
+  ['Oslo', 'Oslo', 'Oslo', 'NO', 59.9139, 10.7522],
+  ['Helsinki', 'Helsinki', 'Uusimaa', 'FI', 60.1699, 24.9384],
+  ['Warsaw', 'Warsaw', 'Masovia', 'PL', 52.2297, 21.0122],
+  ['Prague', 'Prague', 'Prague', 'CZ', 50.0755, 14.4378],
+  ['Athens', 'Athens', 'Attica', 'GR', 37.9838, 23.7275],
+  ['Istanbul', 'Istanbul', 'Istanbul', 'TR', 41.0082, 28.9784],
+  ['Kyiv', 'Kyiv', 'Kyiv', 'UA', 50.4501, 30.5234],
+  ['Cairo', 'Cairo', 'Cairo', 'EG', 30.0444, 31.2357],
+  ['Lagos', 'Lagos', 'Lagos', 'NG', 6.5244, 3.3792],
+  ['Nairobi', 'Nairobi', 'Nairobi', 'KE', -1.2921, 36.8219],
+  ['Accra', 'Greater Accra', 'Greater Accra', 'GH', 5.6037, -0.187],
+  ['Addis Ababa', 'Addis Ababa', 'Addis Ababa', 'ET', 8.9806, 38.7578],
+  ['Johannesburg', 'Johannesburg', 'Gauteng', 'ZA', -26.2041, 28.0473],
+  ['Cape Town', 'Cape Town', 'Western Cape', 'ZA', -33.9249, 18.4241],
+  ['Casablanca', 'Casablanca', 'Casablanca-Settat', 'MA', 33.5731, -7.5898],
+  ['Dubai', 'Dubai', 'Dubai', 'AE', 25.2048, 55.2708],
+  ['Abu Dhabi', 'Abu Dhabi', 'Abu Dhabi', 'AE', 24.4539, 54.3773],
+  ['Doha', 'Doha', 'Doha', 'QA', 25.2854, 51.531],
+  ['Riyadh', 'Riyadh', 'Riyadh', 'SA', 24.7136, 46.6753],
+  ['Kuwait City', 'Al Asimah', 'Al Asimah', 'KW', 29.3759, 47.9774],
+  ['Tel Aviv', 'Tel Aviv', 'Tel Aviv', 'IL', 32.0853, 34.7818],
+  ['Delhi', 'New Delhi', 'Delhi', 'IN', 28.6139, 77.209],
+  ['Mumbai', 'Mumbai', 'Maharashtra', 'IN', 19.076, 72.8777],
+  ['Bengaluru', 'Bengaluru Urban', 'Karnataka', 'IN', 12.9716, 77.5946],
+  ['Kolkata', 'Kolkata', 'West Bengal', 'IN', 22.5726, 88.3639],
+  ['Chennai', 'Chennai', 'Tamil Nadu', 'IN', 13.0827, 80.2707],
+  ['Hyderabad', 'Hyderabad', 'Telangana', 'IN', 17.385, 78.4867],
+  ['Karachi', 'Karachi', 'Sindh', 'PK', 24.8607, 67.0011],
+  ['Lahore', 'Lahore', 'Punjab', 'PK', 31.5204, 74.3587],
+  ['Dhaka', 'Dhaka', 'Dhaka', 'BD', 23.8103, 90.4125],
+  ['Colombo', 'Colombo', 'Western', 'LK', 6.9271, 79.8612],
+  ['Thimphu', 'Thimphu', 'Thimphu', 'BT', 27.4728, 89.639],
+  ['Bangkok', 'Bangkok', 'Bangkok', 'TH', 13.7563, 100.5018],
+  ['Kuala Lumpur', 'Kuala Lumpur', 'Kuala Lumpur', 'MY', 3.139, 101.6869],
+  ['Singapore', 'Singapore', 'Singapore', 'SG', 1.3521, 103.8198],
+  ['Jakarta', 'Jakarta', 'Jakarta', 'ID', -6.2088, 106.8456],
+  ['Manila', 'Metro Manila', 'Metro Manila', 'PH', 14.5995, 120.9842],
+  ['Ho Chi Minh City', 'Ho Chi Minh City', 'Ho Chi Minh City', 'VN', 10.8231, 106.6297],
+  ['Hanoi', 'Hanoi', 'Hanoi', 'VN', 21.0278, 105.8342],
+  ['Hong Kong', 'Hong Kong', 'Hong Kong', 'HK', 22.3193, 114.1694],
+  ['Shanghai', 'Shanghai', 'Shanghai', 'CN', 31.2304, 121.4737],
+  ['Beijing', 'Beijing', 'Beijing', 'CN', 39.9042, 116.4074],
+  ['Taipei', 'Taipei', 'Taipei', 'TW', 25.033, 121.5654],
+  ['Seoul', 'Seoul', 'Seoul', 'KR', 37.5665, 126.978],
+  ['Tokyo', 'Tokyo', 'Tokyo', 'JP', 35.6762, 139.6503],
+  ['Osaka', 'Osaka', 'Osaka', 'JP', 34.6937, 135.5023],
+  ['Sydney', 'Sydney', 'New South Wales', 'AU', -33.8688, 151.2093],
+  ['Melbourne', 'Melbourne', 'Victoria', 'AU', -37.8136, 144.9631],
+  ['Auckland', 'Auckland', 'Auckland', 'NZ', -36.8485, 174.7633],
+];
+
 /** Creates missing categories and localities; never changes what an admin edited. */
 export async function seedDiscovery(prisma: PrismaClient): Promise<void> {
   const jobs = await prisma.sector.findUniqueOrThrow({ where: { slug: 'jobs' } });
@@ -99,11 +197,17 @@ export async function seedDiscovery(prisma: PrismaClient): Promise<void> {
       update: {},
     });
   }
-  for (const [index, [name, district, province, lat, lng]] of LOCALITIES.entries()) {
+  const places = [
+    ...LOCALITIES.map(
+      ([name, district, province, lat, lng]) => [name, district, province, 'NP', lat, lng] as const,
+    ),
+    ...WORLD_LOCALITIES,
+  ];
+  for (const [index, [name, district, province, countryCode, lat, lng]] of places.entries()) {
     await prisma.$executeRaw`
-      INSERT INTO geo.localities (name, district, province, point, sort_order)
-      VALUES (${name}, ${district}, ${province},
+      INSERT INTO geo.localities (name, district, province, country_code, point, sort_order)
+      VALUES (${name}, ${district}, ${province}, ${countryCode},
         ST_SetSRID(ST_MakePoint(${lng}, ${lat}), 4326)::geography, ${(index + 1) * 10})
-      ON CONFLICT (name, district) DO NOTHING`;
+      ON CONFLICT (name, district, country_code) DO NOTHING`;
   }
 }

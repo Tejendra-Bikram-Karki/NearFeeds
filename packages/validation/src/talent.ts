@@ -9,6 +9,7 @@ import {
   WORK_MODES,
 } from '@nearfeeds/constants';
 import { z } from 'zod';
+import { optionalCurrencySchema } from './common';
 import { locationInputSchema, optionalText } from './organizations';
 
 const isoDate = z.iso.date('Enter a valid date.');
@@ -34,6 +35,7 @@ export const candidateProfileSchema = z
     summary: optionalText(3000),
     expectedSalaryMin: optionalInt(0, 10_000_000),
     expectedSalaryMax: optionalInt(0, 10_000_000),
+    salaryCurrency: optionalCurrencySchema,
     availability: z.enum(AVAILABILITY).default('immediately'),
     employmentTypes: z.array(z.enum(EMPLOYMENT_TYPES)).max(6).default([]),
     workModes: z.array(z.enum(WORK_MODES)).max(3).default([]),

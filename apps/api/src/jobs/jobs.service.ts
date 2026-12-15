@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { AUDIT_ACTIONS } from '@nearfeeds/constants';
+import { AUDIT_ACTIONS, currencyForCountry } from '@nearfeeds/constants';
 import type { Prisma, PrismaClient } from '@nearfeeds/database';
 import type { jobSchema } from '@nearfeeds/validation';
 import type { z } from 'zod';
@@ -35,10 +35,12 @@ export const JOB_SELECT = {
       openings: true,
       salaryMin: true,
       salaryMax: true,
+      currency: true,
       salaryVisible: true,
       minExperienceYears: true,
       educationLevel: true,
       benefits: true,
+      remoteCountryCode: true,
       remoteDistrict: true,
       remoteProvince: true,
       screeningQuestions: true,
@@ -94,7 +96,8 @@ export class JobsService {
     return sector.id;
   }
 
-  private async checkRefs(orgId: string, sectorId: string, input: JobInput) {
+  /** Checks the category and branch; returns the currency the salary is in. */
+  private async checkRefs(orgId: string, sectorId: string, input: JobInput): Promise<string> {
     const category = await this.prisma.category.findFirst({
       where: { id: input.categoryId, sectorId, isActive: true },
     });
@@ -102,14 +105,18 @@ export class JobsService {
     if (input.workMode !== 'remote') {
       const branch = await this.prisma.branch.findFirst({
         where: { id: input.branchId!, organizationId: orgId, isActive: true },
+        select: { location: { select: { countryCode: true } } },
       });
       if (!branch) throw badRequest('Choose an active branch of this organization.');
+      return input.currency ?? currencyForCountry(branch.location?.countryCode);
     }
+    return input.currency ?? currencyForCountry(input.remoteCountryCode);
   }
 
-  private postingData(input: JobInput) {
+  private postingData(input: JobInput, currency: string) {
     const remote = input.workMode === 'remote';
     return {
+      currency,
       employmentType: input.employmentType,
       workMode: input.workMode,
       openings: input.openings,
@@ -119,6 +126,7 @@ export class JobsService {
       minExperienceYears: input.minExperienceYears ?? null,
       educationLevel: input.educationLevel ?? null,
       benefits: [...new Set(input.benefits)],
+      remoteCountryCode: remote ? (input.remoteCountryCode ?? null) : null,
       remoteDistrict: remote ? (input.remoteDistrict ?? null) : null,
       remoteProvince: remote ? (input.remoteProvince ?? null) : null,
       screeningQuestions: storeQuestions(
@@ -186,7 +194,7 @@ export class JobsService {
 
   async create(orgId: string, userId: string, input: JobInput, meta: RequestMeta) {
     const sectorId = await this.jobsSectorId();
-    await this.checkRefs(orgId, sectorId, input);
+    const currency = await this.checkRefs(orgId, sectorId, input);
     const id = await this.prisma.$transaction(async (tx) => {
       const listing = await tx.listing.create({
         data: {
@@ -198,7 +206,7 @@ export class JobsService {
           title: input.title,
           description: input.description,
           lifetimeDays: input.lifetimeDays,
-          job: { create: this.postingData(input) },
+          job: { create: this.postingData(input, currency) },
         },
         select: { id: true },
       });
@@ -223,7 +231,7 @@ export class JobsService {
     const current = await this.get(orgId, jobId);
     if (current.status === 'closed') throw conflict('A closed job cannot be edited.');
     const sectorId = await this.jobsSectorId();
-    await this.checkRefs(orgId, sectorId, input);
+    const currency = await this.checkRefs(orgId, sectorId, input);
     const org = await this.prisma.organization.findUniqueOrThrow({ where: { id: orgId } });
 
     // Unverified employers' live jobs go back to review when their text changes.
@@ -243,7 +251,7 @@ export class JobsService {
           description: input.description,
           lifetimeDays: input.lifetimeDays,
           ...(backToReview ? { status: 'pending_approval', moderationReason: null } : {}),
-          job: { update: this.postingData(input) },
+          job: { update: this.postingData(input, currency) },
         },
       });
       await this.writeSkills(tx, jobId, input);

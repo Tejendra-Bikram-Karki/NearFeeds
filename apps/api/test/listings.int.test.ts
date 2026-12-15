@@ -74,6 +74,7 @@ describe('business listings (places, offers, tours)', () => {
       openingHours: 'Every day 8am to 9pm',
       features: ['Family seating', 'Takeaway'],
       imageIds: [photo.id],
+      lifetimeDays: 365,
     };
 
     // Closed and job sectors take no business listings.
@@ -103,6 +104,7 @@ describe('business listings (places, offers, tours)', () => {
     expect(listing).toMatchObject({
       kind: 'place',
       status: 'draft',
+      lifetimeDays: 365,
       sector: { slug: 'restaurants' },
       priceMin: 150,
       discountPercent: null,

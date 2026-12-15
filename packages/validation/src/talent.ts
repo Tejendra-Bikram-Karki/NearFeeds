@@ -136,3 +136,9 @@ export const blockOrganizationSchema = z.object({ organizationId: z.uuid() });
 export const skillSearchSchema = z.object({
   q: z.string().trim().min(1).max(80),
 });
+
+/** Setting (or, with null, removing) my profile photo or cover image. */
+export const profilePhotoSchema = z.object({
+  kind: z.enum(['avatar', 'cover']),
+  documentId: z.uuid().nullable(),
+});

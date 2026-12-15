@@ -81,6 +81,20 @@ export class StorageService implements OnModuleInit {
     );
   }
 
+  /** A signed URL that shows an image in the browser (profile photos and covers). */
+  imageUrl(key: string, expiresIn = 15 * 60): Promise<string> {
+    return getSignedUrl(
+      this.client,
+      new GetObjectCommand({
+        Bucket: this.bucket,
+        Key: key,
+        ResponseContentDisposition: 'inline',
+        ResponseCacheControl: 'private, max-age=600',
+      }),
+      { expiresIn },
+    );
+  }
+
   /** Size and type of a stored object, or null when it is not there. */
   async head(key: string): Promise<{ sizeBytes: number; contentType: string | undefined } | null> {
     try {

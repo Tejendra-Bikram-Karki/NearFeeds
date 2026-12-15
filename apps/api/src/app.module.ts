@@ -8,6 +8,7 @@ import { NotificationsModule } from './notifications/notifications.module';
 import { AuditModule } from './audit/audit.module';
 import { FeedModule } from './feed/feed.module';
 import { MessagesModule } from './messages/messages.module';
+import { PeopleModule } from './people/people.module';
 import { HealthModule } from './health/health.module';
 import { IdentityModule } from './identity/identity.module';
 import { JobsModule } from './jobs/jobs.module';
@@ -59,6 +60,7 @@ import { RedisModule } from './infrastructure/redis.module';
     ApplicationsModule,
     FeedModule,
     MessagesModule,
+    PeopleModule,
   ],
 })
 export class AppModule {}

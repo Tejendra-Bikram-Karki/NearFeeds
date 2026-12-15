@@ -17,6 +17,7 @@ export const pairKey = (a: string, b: string) => [a, b].sort().join(':');
 const PERSON = {
   id: true,
   fullName: true,
+  avatarDocumentId: true,
   status: true,
   candidateProfile: { select: { headline: true } },
 } as const;
@@ -24,6 +25,7 @@ const PERSON = {
 type PersonRow = {
   id: string;
   fullName: string;
+  avatarDocumentId: string | null;
   status: string;
   candidateProfile: { headline: string | null } | null;
 };
@@ -31,6 +33,7 @@ const person = (u: PersonRow) => ({
   id: u.id,
   name: u.fullName,
   headline: u.candidateProfile?.headline ?? null,
+  avatarId: u.avatarDocumentId,
   active: u.status === 'active',
 });
 

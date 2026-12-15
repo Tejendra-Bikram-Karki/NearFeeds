@@ -49,20 +49,26 @@ export function FeedView() {
     [area, radius, kind],
   );
 
+  // Only the newest request may update the list, so switching area or filter
+  // quickly never shows posts from the previous choice.
+  const latest = useRef(0);
   const load = useCallback(
     async (before?: string) => {
+      const id = ++latest.current;
       setLoading(true);
       setError(null);
       try {
         const res = await api<{ data: FeedPost[]; meta: { nextCursor: string | null } }>(
           query(before),
         );
+        if (id !== latest.current) return;
         setPosts((prev) => (before ? [...prev, ...res.data] : res.data));
         setCursor(res.meta.nextCursor);
       } catch (e) {
+        if (id !== latest.current) return;
         setError(e instanceof ApiError ? e.message : 'Could not load the feed.');
       } finally {
-        setLoading(false);
+        if (id === latest.current) setLoading(false);
       }
     },
     [query],
@@ -126,9 +132,19 @@ export function FeedView() {
         </div>
 
         {error ? (
-          <p role="alert" className="rounded-xl bg-danger-soft px-4 py-3 text-sm text-danger">
-            {error}
-          </p>
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-danger-soft px-4 py-3 text-sm text-danger"
+          >
+            <span>{error}</span>
+            <button
+              type="button"
+              onClick={() => void load()}
+              className="rounded-md border border-current px-2.5 py-1 font-medium"
+            >
+              Try again
+            </button>
+          </div>
         ) : null}
 
         <div className="space-y-4" aria-busy={loading} aria-live="polite">
@@ -137,6 +153,10 @@ export function FeedView() {
               key={p.id}
               post={p}
               onDeleted={(id) => setPosts((prev) => prev.filter((x) => x.id !== id))}
+              onCreated={(p) => {
+                setPosts((prev) => [p, ...prev]);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
             />
           ))}
           {loading && !posts.length
@@ -207,9 +227,14 @@ export function FeedView() {
         {me.data ? (
           <section className="hidden rounded-2xl border border-border bg-surface p-4 shadow-sm lg:block">
             <div className="flex items-center gap-3">
-              <Avatar id={me.data.id} name={me.data.fullName} />
+              <Avatar id={me.data.id} name={me.data.fullName} photoId={me.data.avatarId} />
               <div className="min-w-0">
-                <p className="truncate font-semibold">{me.data.fullName}</p>
+                <Link
+                  href={`/people/${me.data.id}` as Route}
+                  className="block truncate font-semibold hover:underline"
+                >
+                  {me.data.fullName}
+                </Link>
                 <Link href="/profile" className="text-sm text-primary hover:underline">
                   Improve your profile
                 </Link>

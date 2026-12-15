@@ -29,23 +29,28 @@ enum UserStatus {
 
 /// A person. One account can be a job seeker and an organization member.
 model User {
-  id              String     @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  email           String?    @unique @db.Citext
-  emailVerifiedAt DateTime?  @map("email_verified_at") @db.Timestamptz(3)
-  phone           String?    @unique @db.VarChar(16)
-  phoneVerifiedAt DateTime?  @map("phone_verified_at") @db.Timestamptz(3)
-  fullName        String     @map("full_name") @db.VarChar(150)
-  status          UserStatus @default(pending_verification)
-  disabledAt      DateTime?  @map("disabled_at") @db.Timestamptz(3)
-  disabledReason  String?    @map("disabled_reason") @db.VarChar(500)
-  locale          String     @default("en") @db.VarChar(10)
-  timezone        String     @default("Asia/Kathmandu") @db.VarChar(64)
+  id               String     @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  email            String?    @unique @db.Citext
+  emailVerifiedAt  DateTime?  @map("email_verified_at") @db.Timestamptz(3)
+  phone            String?    @unique @db.VarChar(16)
+  phoneVerifiedAt  DateTime?  @map("phone_verified_at") @db.Timestamptz(3)
+  fullName         String     @map("full_name") @db.VarChar(150)
+  status           UserStatus @default(pending_verification)
+  disabledAt       DateTime?  @map("disabled_at") @db.Timestamptz(3)
+  disabledReason   String?    @map("disabled_reason") @db.VarChar(500)
+  locale           String     @default("en") @db.VarChar(10)
+  timezone         String     @default("Asia/Kathmandu") @db.VarChar(64)
   /// Shows the Employer area in the menu for people who hire but have no organization yet.
-  employerMode    Boolean    @default(false) @map("employer_mode")
-  lastLoginAt     DateTime?  @map("last_login_at") @db.Timestamptz(3)
-  createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt       DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  employerMode     Boolean    @default(false) @map("employer_mode")
+  /// Profile photo and cover image (documents of kind avatar and cover).
+  avatarDocumentId String?    @unique @map("avatar_document_id") @db.Uuid
+  coverDocumentId  String?    @unique @map("cover_document_id") @db.Uuid
+  lastLoginAt      DateTime?  @map("last_login_at") @db.Timestamptz(3)
+  createdAt        DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
+  avatar        Document?          @relation("UserAvatar", fields: [avatarDocumentId], references: [id], onDelete: SetNull)
+  cover         Document?          @relation("UserCover", fields: [coverDocumentId], references: [id], onDelete: SetNull)
   credential    UserCredential?
   sessions      UserSession[]
   verifications UserVerification[]
@@ -74,6 +79,7 @@ model User {
   blocksMade           UserBlock[]          @relation("Blocker")
   blocksReceived       UserBlock[]          @relation("Blocked")
 
+  @@index([fullName(ops: raw("gin_trgm_ops"))], type: Gin, map: "users_full_name_trgm_idx")
   @@map("users")
   @@schema("identity")
 }
@@ -400,6 +406,8 @@ model Branch {
   /// One headquarters per organization.
   @@unique([organizationId], where: raw("is_headquarters"), map: "branches_one_headquarters_key")
   @@index([organizationId])
+  /// Nearby search starts from locations in range, then finds their branches.
+  @@index([locationId], where: raw("is_active"), map: "branches_active_location_idx")
   @@map("branches")
   @@schema("org")
 }
@@ -632,6 +640,8 @@ model CandidateProfile {
   categories   CandidateCategory[]
   applications Application[]
 
+  /// Employers' nearby candidate search: discoverable profiles by place.
+  @@index([locationId], where: raw("visibility <> 'private' AND NOT is_paused"), map: "candidate_profiles_discoverable_location_idx")
   @@map("candidate_profiles")
   @@schema("talent")
 }
@@ -715,6 +725,9 @@ model EmployerBlock {
 enum DocumentKind {
   resume
   verification
+  avatar
+  cover
+  post_image
 
   @@schema("talent")
 }
@@ -746,6 +759,9 @@ model Document {
   owner                User                          @relation(fields: [ownerUserId], references: [id], onDelete: Cascade)
   organization         Organization?                 @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   resumeOf             CandidateProfile?             @relation("ProfileResume")
+  avatarOf             User?                         @relation("UserAvatar")
+  postImage            PostImage?
+  coverOf              User?                         @relation("UserCover")
   sentWithApplications Application[]                 @relation("ApplicationResume")
   verificationRequests VerificationRequestDocument[]
 
@@ -944,6 +960,8 @@ model Listing {
   @@unique([organizationId, id])
   @@index([organizationId, status])
   @@index([status, expiresAt])
+  /// Open jobs at a branch (nearby search).
+  @@index([branchId], where: raw("status = 'published'"), map: "listings_published_branch_idx")
   @@index([search], type: Gin, map: "listings_search_idx")
   @@index([title(ops: raw("gin_trgm_ops"))], type: Gin, map: "listings_title_trgm_idx")
   @@map("listings")
@@ -1226,19 +1244,40 @@ model Post {
   removedReason String?    @map("removed_reason") @db.VarChar(500)
   reactionCount Int        @default(0) @map("reaction_count")
   commentCount  Int        @default(0) @map("comment_count")
+  repostCount   Int        @default(0) @map("repost_count")
+  /// Set when this post shares someone else's post (with optional thoughts in body).
+  repostOfId    String?    @map("repost_of_id") @db.Uuid
   createdAt     DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt     DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   author    User           @relation(fields: [authorUserId], references: [id], onDelete: Cascade)
   locality  Locality       @relation(fields: [localityId], references: [id], onDelete: Restrict)
+  repostOf  Post?          @relation("Repost", fields: [repostOfId], references: [id], onDelete: SetNull)
+  reposts   Post[]         @relation("Repost")
   reactions PostReaction[]
   comments  PostComment[]
   reports   PostReport[]
+  images    PostImage[]
 
   @@index([id(sort: Desc)], where: raw("status = 'published'"), map: "posts_published_idx")
   @@index([authorUserId, id(sort: Desc)])
   @@index([localityId])
+  @@index([repostOfId])
   @@map("posts")
+  @@schema("social")
+}
+
+/// Up to POST_IMAGES_MAX photos on a post, in order.
+model PostImage {
+  postId     String @map("post_id") @db.Uuid
+  position   Int    @db.SmallInt
+  documentId String @unique @map("document_id") @db.Uuid
+
+  post     Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@id([postId, position])
+  @@map("post_images")
   @@schema("social")
 }
 

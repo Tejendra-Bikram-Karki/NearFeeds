@@ -18,6 +18,15 @@ export function MessagesShell({ children }: { children: ReactNode }) {
   const [box, setBox] = useState<Box>('inbox');
   const [list, setList] = useState<ConversationSummary[] | null>(null);
   const [requestCount, setRequestCount] = useState(0);
+  const [filter, setFilter] = useState('');
+  const needle = filter.trim().toLowerCase();
+  const shown = needle
+    ? list?.filter(
+        (c) =>
+          c.person.name.toLowerCase().includes(needle) ||
+          c.lastMessage?.body.toLowerCase().includes(needle),
+      )
+    : list;
 
   const load = useCallback(() => {
     api<{ data: ConversationSummary[] }>(`/me/conversations?box=${box}`).then(
@@ -50,7 +59,26 @@ export function MessagesShell({ children }: { children: ReactNode }) {
         )}
       >
         <div className="border-b border-border p-4">
-          <h1 className="text-lg font-semibold">Messages</h1>
+          <div className="flex items-center justify-between gap-2">
+            <h1 className="text-lg font-semibold">Messages</h1>
+            <Link
+              href={'/messages/new' as Route}
+              className="inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:bg-primary-hover"
+            >
+              <span aria-hidden>✏️</span> New message
+            </Link>
+          </div>
+          <label htmlFor="conversation-filter" className="sr-only">
+            Search conversations
+          </label>
+          <input
+            id="conversation-filter"
+            type="search"
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+            placeholder="Search conversations"
+            className="mt-3 h-9 w-full rounded-lg border border-border bg-muted/50 px-3 text-sm focus:border-primary focus:bg-surface focus:ring-2 focus:ring-primary/20 focus:outline-none"
+          />
           <div
             role="tablist"
             aria-label="Mailbox"
@@ -80,14 +108,19 @@ export function MessagesShell({ children }: { children: ReactNode }) {
         </div>
         <ul className="min-h-0 flex-1 overflow-y-auto">
           {list === null ? <li className="p-4 text-sm text-muted-foreground">Loading…</li> : null}
+          {needle && list?.length && shown?.length === 0 ? (
+            <li className="p-6 text-center text-sm text-muted-foreground">
+              No conversations match “{filter.trim()}”.
+            </li>
+          ) : null}
           {list?.length === 0 ? (
             <li className="p-6 text-center text-sm text-muted-foreground">
               {box === 'inbox'
-                ? 'No conversations yet. Message someone from the feed to start one.'
+                ? 'No conversations yet. Tap New message to write to someone.'
                 : 'No message requests. New messages from people you have not written to appear here.'}
             </li>
           ) : null}
-          {list?.map((c) => {
+          {shown?.map((c) => {
             const active = pathname === `/messages/${c.id}`;
             return (
               <li key={c.id}>
@@ -99,7 +132,7 @@ export function MessagesShell({ children }: { children: ReactNode }) {
                     active && 'bg-primary-soft/60',
                   )}
                 >
-                  <Avatar id={c.person.id} name={c.person.name} />
+                  <Avatar id={c.person.id} name={c.person.name} photoId={c.person.avatarId} />
                   <span className="min-w-0 flex-1">
                     <span className="flex items-baseline justify-between gap-2">
                       <span

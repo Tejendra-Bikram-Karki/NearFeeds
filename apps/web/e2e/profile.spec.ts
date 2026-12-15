@@ -14,7 +14,10 @@ test('a job seeker builds a profile and previews what employers see', async ({ p
   await session.dispose();
   await logIn(page, email, password);
 
-  await page.getByRole('link', { name: 'My profile' }).first().click();
+  await page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link', { name: 'My profile' })
+    .click();
   await expect(page.getByRole('heading', { name: 'My profile' })).toBeVisible();
   await expect(page.getByText('Profile 0% complete')).toBeVisible();
 

@@ -1,6 +1,7 @@
 import {
   COMMENT_BODY_MAX,
   POST_BODY_MAX,
+  POST_IMAGES_MAX,
   POST_KINDS,
   POST_REPORT_REASON_MAX,
   REACTION_TYPES,
@@ -15,11 +16,28 @@ const body = (max: number, what: string) =>
     .max(max, `Keep your ${what} under ${max} characters.`);
 
 /** A new feed post, pinned to a named place (never an exact location). */
-export const postCreateSchema = z.object({
-  kind: z.enum(POST_KINDS),
-  body: body(POST_BODY_MAX, 'post'),
-  localityId: z.uuid('Choose the area this post is about.'),
-});
+export const postCreateSchema = z
+  .object({
+    kind: z.enum(POST_KINDS),
+    body: z
+      .string()
+      .trim()
+      .max(POST_BODY_MAX, `Keep your post under ${POST_BODY_MAX} characters.`)
+      .default(''),
+    localityId: z.uuid('Choose the area this post is about.'),
+    /** Uploaded `post_image` documents, in display order. */
+    imageIds: z
+      .array(z.uuid())
+      .max(POST_IMAGES_MAX, `Add up to ${POST_IMAGES_MAX} photos.`)
+      .refine((ids) => new Set(ids).size === ids.length, 'Each photo can be added once.')
+      .default([]),
+    /** Sharing someone's post, with optional thoughts in body. */
+    repostOfId: z.uuid().optional(),
+  })
+  .refine((p) => p.body.length > 0 || p.imageIds.length > 0 || p.repostOfId, {
+    path: ['body'],
+    message: 'Write your post first.',
+  });
 export type PostCreateInput = z.output<typeof postCreateSchema>;
 
 const coord = (min: number, max: number) => z.coerce.number().min(min).max(max);
@@ -63,4 +81,9 @@ export type PostDecisionInput = z.output<typeof postDecisionSchema>;
 
 export const postReportsQuerySchema = z.object({
   status: z.enum(['open', 'resolved']).default('open'),
+});
+
+/** Finding people to @mention or message. */
+export const peopleSuggestSchema = z.object({
+  q: z.string().trim().max(100).default(''),
 });

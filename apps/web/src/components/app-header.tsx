@@ -8,6 +8,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 import { api, type CurrentUser } from '../lib/api-client';
 import { useApi } from '../lib/use-api';
+import { Avatar, PROFILE_CHANGED } from './avatar';
 import { Logo } from './logo';
 import { MessagesBadge } from './messages-badge';
 import { NotificationBell } from './notifications';
@@ -28,6 +29,12 @@ export function AppHeader() {
   const pathname = usePathname();
   const me = useApi<CurrentUser>('/me');
   const code = me.error?.code;
+  const reloadMe = me.reload;
+
+  useEffect(() => {
+    window.addEventListener(PROFILE_CHANGED, reloadMe);
+    return () => window.removeEventListener(PROFILE_CHANGED, reloadMe);
+  }, [reloadMe]);
 
   useEffect(() => {
     const next = encodeURIComponent(pathname);
@@ -54,9 +61,20 @@ export function AppHeader() {
           {me.data ? <MessagesBadge /> : null}
           {me.data ? <NotificationBell /> : null}
           {me.data ? (
-            <span className="hidden text-sm text-muted-foreground sm:inline">
-              {me.data.fullName}
-            </span>
+            <Link
+              href={`/people/${me.data.id}` as Route}
+              aria-label="View my profile"
+              title={me.data.fullName}
+              className="flex items-center gap-2 rounded-full p-0.5 pr-2 text-sm text-muted-foreground hover:bg-muted hover:text-foreground"
+            >
+              <Avatar
+                id={me.data.id}
+                name={me.data.fullName}
+                photoId={me.data.avatarId}
+                className="size-8 text-xs"
+              />
+              <span className="hidden max-w-36 truncate sm:inline">{me.data.fullName}</span>
+            </Link>
           ) : null}
           <Button variant="outline" size="sm" onClick={() => void logout()}>
             Log out

@@ -23,7 +23,19 @@ export const DOCUMENT_RULES = {
     maxBytes: 10 * 1024 * 1024,
     contentTypes: ['application/pdf', 'image/jpeg', 'image/png'],
   },
+  /** Profile photo. */
+  avatar: { maxBytes: 3 * 1024 * 1024, contentTypes: ['image/jpeg', 'image/png', 'image/webp'] },
+  /** Profile cover image. */
+  cover: { maxBytes: 6 * 1024 * 1024, contentTypes: ['image/jpeg', 'image/png', 'image/webp'] },
+  /** A photo attached to a feed post. */
+  post_image: {
+    maxBytes: 6 * 1024 * 1024,
+    contentTypes: ['image/jpeg', 'image/png', 'image/webp'],
+  },
 } as const;
+
+/** Document kinds shown as pictures to other members. */
+export const IMAGE_DOCUMENT_KINDS = ['avatar', 'cover', 'post_image'] as const;
 export type DocumentKind = keyof typeof DOCUMENT_RULES;
 
 /** Signed upload and download URLs live this long. */

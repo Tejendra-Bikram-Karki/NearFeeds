@@ -18,6 +18,7 @@ export const config = {
     '/dashboard/:path*',
     '/feed/:path*',
     '/messages/:path*',
+    '/people/:path*',
     '/profile/:path*',
     '/applications/:path*',
     '/notifications/:path*',

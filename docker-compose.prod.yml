@@ -73,6 +73,14 @@ services:
       redis: { condition: service_healthy }
       storage: { condition: service_healthy }
 
+  # Sends notification emails and runs housekeeping. Not reachable from outside.
+  worker:
+    <<: *app-env
+    build: { context: ., target: worker }
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
   web:
     <<: *app-env
     build:

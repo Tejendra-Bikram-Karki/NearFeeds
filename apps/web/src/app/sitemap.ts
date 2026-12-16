@@ -1,7 +1,8 @@
+import { serverData } from '@/lib/server-api';
 import type { MetadataRoute } from 'next';
 import { browseIndex } from '@/lib/browse';
 import { openSectors } from '@/lib/sectors';
-import { apiBase, siteUrl } from '@/lib/seo';
+import { siteUrl } from '@/lib/seo';
 
 /** Rebuilt at most once an hour. */
 export const revalidate = 3600;
@@ -12,30 +13,18 @@ interface Entries {
 }
 
 async function entries(): Promise<Entries> {
-  const res = await fetch(`${apiBase()}/sitemap`, {
-    headers: { accept: 'application/json' },
-    next: { revalidate },
-  }).catch(() => null);
-  if (!res?.ok) return { jobs: [], organizations: [] };
-  return ((await res.json()) as { data: Entries }).data;
+  return (await serverData<Entries>('/sitemap', { revalidate })) ?? { jobs: [], organizations: [] };
 }
 
 async function listings(): Promise<{ id: string; updatedAt: string; sector: { slug: string } }[]> {
-  const res = await fetch(`${apiBase()}/listings/sitemap`, {
-    headers: { accept: 'application/json' },
-    next: { revalidate },
-  }).catch(() => null);
-  if (!res?.ok) return [];
-  return ((await res.json()) as { data: Awaited<ReturnType<typeof listings>> }).data;
+  return (
+    (await serverData<Awaited<ReturnType<typeof listings>>>('/listings/sitemap', { revalidate })) ??
+    []
+  );
 }
 
 async function pages(): Promise<{ slug: string; updatedAt: string }[]> {
-  const res = await fetch(`${apiBase()}/pages`, {
-    headers: { accept: 'application/json' },
-    next: { revalidate },
-  }).catch(() => null);
-  if (!res?.ok) return [];
-  return ((await res.json()) as { data: { slug: string; updatedAt: string }[] }).data;
+  return (await serverData<{ slug: string; updatedAt: string }[]>('/pages', { revalidate })) ?? [];
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {

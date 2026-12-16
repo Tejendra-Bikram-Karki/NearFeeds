@@ -151,9 +151,9 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
-      - name: Build the api, web and migrate images
+      - name: Build the api, worker, web and migrate images
         run: |
-          for target in api web migrate; do
+          for target in api worker web migrate; do
             docker build --target "$target" --tag "nearfeeds-$target:ci" .
           done
       - name: Check the images start
@@ -161,4 +161,6 @@ jobs:
           # Without settings the API must stop and name what is missing.
           out=$(docker run --rm nearfeeds-api:ci 2>&1 || true)
           echo "$out" | grep -q "DATABASE_URL" || { echo "$out"; exit 1; }
+          out=$(docker run --rm nearfeeds-worker:ci 2>&1 || true)
+          echo "$out" | grep -q "REDIS_URL\|DATABASE_URL" || { echo "$out"; exit 1; }
           docker run --rm nearfeeds-web:ci node -e "require('fs').accessSync('apps/web/server.js')"

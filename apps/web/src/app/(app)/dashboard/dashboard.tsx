@@ -169,7 +169,7 @@ export function Dashboard() {
             href="/jobs"
             className={cn(
               buttonVariants(),
-              'border-0 bg-gradient-to-r from-primary to-accent shadow-lg shadow-primary/30',
+              'border-0 bg-surface text-primary shadow-lg shadow-black/10 hover:bg-primary-soft',
             )}
           >
             Find jobs nearby
@@ -189,7 +189,7 @@ export function Dashboard() {
       {spaces.length > 1 ? (
         <nav
           aria-label="What do you want to do?"
-          className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
+          className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[repeat(auto-fit,minmax(13rem,1fr))]"
         >
           {SPACE_CARDS.filter((c) => spaces.includes(c.key)).map((c) => (
             <Link

@@ -1,5 +1,5 @@
+import { missingOrOffline } from '@/components/missing-or-offline';
 import type { Metadata } from 'next';
-import { notFound } from 'next/navigation';
 import { BrowseView } from '../../../../../components/browse-view';
 import { browseCategory, browseIndex, pageParam } from '../../../../../lib/browse';
 
@@ -30,7 +30,7 @@ export default async function JobsInCategory({ params, searchParams }: Props) {
   const { slug } = await params;
   const page = pageParam((await searchParams).page);
   const [data, index] = await Promise.all([browseCategory(slug, page), browseIndex()]);
-  if (!data) notFound();
+  if (!data) return missingOrOffline();
   const name = data.category.name;
   const places = (index?.places ?? [])
     .filter((p) => p.jobs > 0)

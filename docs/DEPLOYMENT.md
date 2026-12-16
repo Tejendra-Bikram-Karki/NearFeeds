@@ -59,8 +59,10 @@ docker compose -f docker-compose.prod.yml --env-file deploy/.env.production ps
 curl https://nearfeeds.example.com/api/v1/health/ready
 ```
 
-`ready` reports `"status":"degraded"` with `worker: down` until the background
-worker ships; the site works fully without it.
+`ready` reports `"status":"ok"` once the API, database, Redis and the
+background worker are all up. The worker sends notification emails and closes
+unpaid orders and ended boosts; if it is down, `ready` reports `degraded` and
+the site keeps working.
 
 ## 4. Create the first admin
 

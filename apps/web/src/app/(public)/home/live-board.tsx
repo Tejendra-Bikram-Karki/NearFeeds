@@ -64,9 +64,9 @@ export function LiveBoard({
   return (
     <div className="relative mx-auto aspect-square w-full max-w-[30rem]">
       {/* Radar */}
-      <div aria-hidden className="absolute inset-[8%] rounded-full border border-white/10" />
-      <div aria-hidden className="absolute inset-[22%] rounded-full border border-white/10" />
-      <div aria-hidden className="absolute inset-[36%] rounded-full border border-white/15" />
+      <div aria-hidden className="absolute inset-[8%] rounded-full border border-primary/15" />
+      <div aria-hidden className="absolute inset-[22%] rounded-full border border-primary/15" />
+      <div aria-hidden className="absolute inset-[36%] rounded-full border border-primary/20" />
       <div
         aria-hidden
         className="animate-nf-sweep absolute inset-[8%] rounded-full bg-[conic-gradient(from_0deg,transparent_0deg,transparent_290deg,rgb(167_139_250/0.45)_360deg)]"
@@ -77,7 +77,7 @@ export function LiveBoard({
       />
       <div
         aria-hidden
-        className="absolute top-1/2 left-1/2 flex size-14 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-gradient-to-br from-primary to-[#a78bfa] text-xs font-bold text-white shadow-[0_0_40px_rgb(139_92_246/0.8)] ring-4 ring-white/20"
+        className="absolute top-1/2 left-1/2 flex size-14 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-gradient-to-br from-primary to-[#a78bfa] text-xs font-bold text-white shadow-[0_0_40px_rgb(139_92_246/0.8)] ring-4 ring-primary/15"
       >
         You
       </div>
@@ -100,7 +100,7 @@ export function LiveBoard({
         <Link
           href={`/jobs/${job.id}` as Route}
           style={{ ['--nf-tilt' as string]: '-2deg' }}
-          className="animate-nf-drift nf-glass-light absolute top-0 -left-2 w-60 rounded-2xl p-3 text-foreground shadow-2xl shadow-black/30 transition hover:scale-[1.03] sm:-left-6"
+          className="animate-nf-drift nf-glass-light absolute top-0 -left-2 w-60 rounded-2xl border-primary/10 p-3 text-foreground shadow-2xl shadow-primary/20 transition hover:scale-[1.03] sm:-left-6"
         >
           <p className="flex items-center justify-between text-[11px] font-semibold tracking-wide text-primary uppercase">
             <span>💼 Hiring nearby</span>
@@ -127,7 +127,7 @@ export function LiveBoard({
       {posts.length ? (
         <div
           style={{ animationDelay: '1.2s', ['--nf-tilt' as string]: '2deg' }}
-          className="animate-nf-drift nf-glass absolute top-[30%] -right-2 w-64 rounded-2xl p-3 text-white shadow-2xl shadow-black/40 sm:-right-8"
+          className="animate-nf-drift nf-hero absolute top-[30%] -right-2 w-64 rounded-2xl border border-white/20 p-3 text-white shadow-2xl shadow-primary/30 sm:-right-8"
         >
           <p className="flex items-center gap-2 text-[11px] font-semibold tracking-wide text-violet-200 uppercase">
             <span className="relative flex size-2">
@@ -159,7 +159,7 @@ export function LiveBoard({
         <Link
           href={`/explore/${place.sector.slug}/${place.id}` as Route}
           style={{ animationDelay: '2.4s', ['--nf-tilt' as string]: '-1deg' }}
-          className="animate-nf-drift nf-glass-light absolute bottom-2 left-2 flex w-64 items-center gap-3 rounded-2xl p-2.5 text-foreground shadow-2xl shadow-black/30 transition hover:scale-[1.03]"
+          className="animate-nf-drift nf-glass-light absolute bottom-2 left-2 flex w-64 items-center gap-3 rounded-2xl border-primary/10 p-2.5 text-foreground shadow-2xl shadow-primary/20 transition hover:scale-[1.03]"
         >
           <span className="relative size-14 shrink-0 overflow-hidden rounded-xl bg-primary-soft">
             {place.imageId ? (
@@ -197,10 +197,10 @@ export function LiveBoard({
         <Link
           href={`/jobs/${job2.id}` as Route}
           style={{ animationDelay: '3.2s' }}
-          className="animate-nf-drift nf-glass absolute -right-1 bottom-[6%] hidden w-48 rounded-xl px-3 py-2 text-white shadow-xl sm:block"
+          className="animate-nf-drift nf-glass-light absolute -right-1 bottom-[6%] hidden w-48 rounded-xl border-primary/10 px-3 py-2 text-foreground shadow-xl shadow-primary/15 sm:block"
         >
           <p className="truncate text-sm font-semibold">{job2.title}</p>
-          <p className="truncate text-[11px] text-white/65">
+          <p className="truncate text-[11px] text-muted-foreground">
             {job2.area ?? job2.organization.name}
           </p>
         </Link>

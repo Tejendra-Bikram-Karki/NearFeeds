@@ -83,8 +83,8 @@ export function SearchConsole({ places }: { places: { slug: string; name: string
               className={cn(
                 'inline-flex items-center gap-1.5 rounded-t-xl px-4 py-2 text-sm font-medium transition',
                 mode === t.key
-                  ? 'bg-white text-foreground'
-                  : 'text-white/75 hover:bg-white/10 hover:text-white',
+                  ? 'bg-surface text-primary shadow-[0_-4px_12px_-6px_rgb(102_41_250/0.25)]'
+                  : 'text-muted-foreground hover:bg-primary/5 hover:text-primary',
               )}
             >
               <span aria-hidden>{t.icon}</span>
@@ -101,7 +101,7 @@ export function SearchConsole({ places }: { places: { slug: string; name: string
           e.preventDefault();
           submit();
         }}
-        className="flex flex-col gap-2 rounded-2xl rounded-tl-none bg-white p-2 text-foreground shadow-2xl shadow-black/30 sm:flex-row sm:items-center"
+        className="flex flex-col gap-2 rounded-2xl rounded-tl-none bg-white p-2 text-foreground border border-primary/10 shadow-2xl shadow-primary/15 sm:flex-row sm:items-center"
       >
         {mode === 'people' ? (
           <p className="flex-1 px-3 py-3 text-sm text-muted-foreground">
@@ -181,13 +181,13 @@ export function SearchConsole({ places }: { places: { slug: string; name: string
           >
             <span aria-hidden>◎</span> {locating ? 'Finding you…' : 'Jobs near my location'}
           </button>
-          <span className="text-white/60">Popular:</span>
+          <span className="text-muted-foreground">Popular:</span>
           {POPULAR.map((t) => (
             <button
               key={t}
               type="button"
               onClick={() => jobs({ near: near.trim() }, t)}
-              className="rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-white/85 transition hover:border-white/40 hover:bg-white/15"
+              className="rounded-full border border-border bg-surface px-3 py-1.5 text-foreground transition hover:-translate-y-0.5 hover:border-primary/40 hover:text-primary"
             >
               {t}
             </button>
@@ -195,11 +195,11 @@ export function SearchConsole({ places }: { places: { slug: string; name: string
         </div>
       ) : null}
       {hint ? (
-        <p role="status" className="mt-2 text-sm text-amber-200">
+        <p role="status" className="mt-2 text-sm text-warning">
           {hint}
         </p>
       ) : (
-        <p className="mt-3 text-xs text-white/55">
+        <p className="mt-3 text-xs text-muted-foreground">
           Your location is used for one search only and never stored.
         </p>
       )}

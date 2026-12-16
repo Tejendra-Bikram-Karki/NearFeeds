@@ -1,4 +1,4 @@
-import { apiBase } from './seo';
+import { serverData } from '@/lib/server-api';
 import type { JobCard } from './types';
 
 export interface BrowsePlace {
@@ -21,13 +21,7 @@ export interface BrowseList {
 const REVALIDATE = 300;
 
 async function get<T>(path: string): Promise<T | null> {
-  const res = await fetch(`${apiBase()}${path}`, {
-    headers: { accept: 'application/json' },
-    next: { revalidate: REVALIDATE },
-    signal: AbortSignal.timeout(5000),
-  }).catch(() => null);
-  if (!res?.ok) return null;
-  return ((await res.json()) as { data: T }).data;
+  return serverData<T>(path, { revalidate: REVALIDATE, timeoutMs: 5000 });
 }
 
 export const browseIndex = () =>

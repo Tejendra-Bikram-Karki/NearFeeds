@@ -4,7 +4,7 @@ import { Button } from '@nearfeeds/ui';
 import Link from 'next/link';
 
 /** A calm, branded fallback for errors and outages, with a way to try again. */
-export function ErrorState({ onRetry }: { onRetry: () => void }) {
+export function ErrorState({ onRetry }: { onRetry?: () => void }) {
   return (
     <div
       role="alert"
@@ -17,7 +17,7 @@ export function ErrorState({ onRetry }: { onRetry: () => void }) {
         moment.
       </p>
       <div className="flex flex-wrap gap-3">
-        <Button onClick={onRetry}>Try again</Button>
+        <Button onClick={onRetry ?? (() => window.location.reload())}>Try again</Button>
         <Link
           href="/"
           className="inline-flex items-center px-2 font-medium text-primary underline-offset-4 hover:underline"

@@ -1,3 +1,4 @@
+import { serverData } from '@/lib/server-api';
 import { APP_NAME, APP_TAGLINE, POST_KIND_LABELS, SECTOR_EMOJI } from '@nearfeeds/constants';
 import { buttonVariants, cn } from '@nearfeeds/ui';
 import type { Route } from 'next';
@@ -11,7 +12,7 @@ import { SiteHeader } from '../../components/site-header';
 import { placeSlug } from '../../lib/browse';
 import { PLANNED_SECTORS, openSectors, sectorListings } from '../../lib/sectors';
 import type { JobCard, ListingCard } from '../../lib/types';
-import { apiBase, jsonLdString, siteUrl } from '@/lib/seo';
+import { jsonLdString, siteUrl } from '@/lib/seo';
 import { AudienceTabs } from './home/audience-tabs';
 import { CountUp } from './home/count-up';
 import { LiveBoard, type PulseItem } from './home/live-board';
@@ -48,14 +49,15 @@ async function latestPlaces(slugs: string[]): Promise<ListingCard[]> {
 }
 
 async function homeStats(): Promise<HomeStats | null> {
-  const res = await fetch(`${apiBase()}/stats/home`, {
-    headers: { accept: 'application/json' },
-    next: { revalidate: 60 },
-    signal: AbortSignal.timeout(3000),
-  }).catch(() => null);
-  if (!res?.ok) return null;
-  return ((await res.json()) as { data: HomeStats }).data;
+  return serverData<HomeStats>('/stats/home', { timeoutMs: 3000 });
 }
+
+const QUICK_ACTIONS: [string, string, string, string][] = [
+  ['/profile', '🧑‍💻', 'Build your profile', 'Get matched to jobs near you'],
+  ['/employer', '📣', 'Post a job', 'Reach people who live nearby'],
+  ['/employer', '🧑‍💼', 'Find candidates', 'Search job seekers around your branch'],
+  ['/employer', '🏪', 'List your business', 'Show up when people search nearby'],
+];
 
 const CATEGORY_ICONS: Record<string, string> = {
   'accounting-finance': '📊',
@@ -190,7 +192,7 @@ export default async function HomePage() {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <SiteHeader />
+      <SiteHeader blend />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: jsonLdString(jsonLd) }}
@@ -198,11 +200,11 @@ export default async function HomePage() {
 
       <main className="flex-1">
         {/* Hero */}
-        <section className="nf-hero relative overflow-hidden">
-          <div aria-hidden className="nf-hero-grid pointer-events-none absolute inset-0" />
+        <section className="nf-hero-soft relative overflow-hidden">
+          <div aria-hidden className="nf-hero-grid-soft pointer-events-none absolute inset-0" />
           <div className="relative mx-auto grid max-w-6xl gap-12 px-4 pt-14 pb-28 sm:px-6 sm:pt-20 lg:grid-cols-[1.2fr_1fr] lg:items-center">
             <div className="animate-nf-fade-up">
-              <p className="nf-glass inline-flex items-center gap-2 rounded-full px-3 py-1 text-sm font-medium text-white/90">
+              <p className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-surface/80 px-3 py-1 text-sm font-medium shadow-sm backdrop-blur">
                 <span className="relative flex size-2">
                   <span className="animate-nf-ping absolute inline-flex size-full rounded-full bg-emerald-400" />
                   <span className="relative inline-flex size-2 rounded-full bg-emerald-400" />
@@ -217,11 +219,11 @@ export default async function HomePage() {
                 )}
               </p>
               <h1 className="mt-6 text-4xl font-bold tracking-tight text-balance sm:text-5xl lg:text-6xl">
-                Find work <span className="nf-gradient-text animate-nf-shine">near you.</span>
+                Find work <span className="nf-brand-text">near you.</span>
                 <br />
                 Hire people <span className="text-accent">around you.</span>
               </h1>
-              <p className="mt-5 max-w-xl text-lg text-white/75">
+              <p className="mt-5 max-w-xl text-lg text-muted-foreground">
                 {APP_NAME} ranks every opening by how well it fits you and how far it is, and shows
                 the people, places and posts around you too.
               </p>
@@ -384,7 +386,62 @@ export default async function HomePage() {
                       Log in to read posts from people near you.
                     </p>
                   </div>
-                ) : null}
+                ) : (
+                  <Link
+                    href={'/feed' as Route}
+                    className="nf-hero group relative block overflow-hidden rounded-2xl p-5"
+                  >
+                    <p className="flex items-center gap-2 text-xs font-semibold tracking-wider text-white/80 uppercase">
+                      <span aria-hidden className="relative flex size-2">
+                        <span className="animate-nf-ping absolute inline-flex size-full rounded-full bg-emerald-300" />
+                        <span className="relative inline-flex size-2 rounded-full bg-emerald-300" />
+                      </span>
+                      Nearby feed
+                    </p>
+                    <p className="mt-2 text-lg font-bold">Start the conversation near you</p>
+                    <p className="mt-1 text-sm text-white/80">
+                      Share that you&apos;re hiring, looking for work, or ask your neighbours
+                      anything.
+                    </p>
+                    <span className="mt-4 inline-flex items-center gap-1 rounded-full bg-white px-3 py-1.5 text-sm font-semibold text-primary transition group-hover:gap-2">
+                      Open the feed <span aria-hidden>→</span>
+                    </span>
+                  </Link>
+                )}
+                <div className="nf-card p-4">
+                  <h3 className="font-semibold">⚡ Quick start</h3>
+                  <ul className="mt-3 grid gap-2">
+                    {QUICK_ACTIONS.map(([href, icon, title, text]) => (
+                      <li key={title}>
+                        <Link
+                          href={href as Route}
+                          className="group flex items-center gap-3 rounded-xl border border-transparent p-2 transition hover:border-primary/20 hover:bg-primary/5"
+                        >
+                          <span
+                            aria-hidden
+                            className="grid size-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-primary/15 to-accent/15 text-lg transition group-hover:scale-110"
+                          >
+                            {icon}
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block text-sm font-medium group-hover:text-primary">
+                              {title}
+                            </span>
+                            <span className="block truncate text-xs text-muted-foreground">
+                              {text}
+                            </span>
+                          </span>
+                          <span
+                            aria-hidden
+                            className="text-muted-foreground transition group-hover:translate-x-0.5 group-hover:text-primary"
+                          >
+                            →
+                          </span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               </div>
             </div>
           </section>

@@ -1,3 +1,4 @@
+import { serverData } from '@/lib/server-api';
 import {
   APP_NAME,
   PRODUCT_KIND_HINTS,
@@ -12,7 +13,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { SiteFooter } from '@/components/site-footer';
 import { SiteHeader } from '@/components/site-header';
-import { apiBase, jsonLdString, siteUrl } from '@/lib/seo';
+import { jsonLdString, siteUrl } from '@/lib/seo';
 
 interface Package {
   id: string;
@@ -46,12 +47,7 @@ export const metadata: Metadata = {
 export const revalidate = 300;
 
 async function get<T>(path: string): Promise<T | null> {
-  const res = await fetch(`${apiBase()}${path}`, {
-    headers: { accept: 'application/json' },
-    next: { revalidate: 300 },
-  }).catch(() => null);
-  if (!res?.ok) return null;
-  return ((await res.json()) as { data: T }).data;
+  return serverData<T>(path, { revalidate: 300 });
 }
 
 const ORDER: ProductKind[] = [

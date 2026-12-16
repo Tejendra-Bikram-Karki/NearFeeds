@@ -1,7 +1,8 @@
+import { missingOrOffline } from '@/components/missing-or-offline';
+import { serverData } from '@/lib/server-api';
 import { countryName, LABELS } from '@nearfeeds/constants';
 import { Badge } from '@nearfeeds/ui';
 import type { Metadata } from 'next';
-import { notFound } from 'next/navigation';
 import { cache } from 'react';
 import { CompanyMark, JobCardView } from '@/components/job-card';
 import { HeroStat, SectionHead } from '@/components/page-hero';
@@ -38,43 +39,25 @@ interface PublicOrganization {
 }
 
 const load = cache(async (slug: string): Promise<PublicOrganization | null> => {
-  const base = (process.env['API_INTERNAL_URL'] ?? 'http://localhost:4000/api/v1').replace(
-    /\/$/,
-    '',
-  );
-  const res = await fetch(`${base}/organizations/${encodeURIComponent(slug)}`, {
-    headers: { accept: 'application/json' },
-    cache: 'no-store',
-  }).catch(() => null);
-  if (!res?.ok) return null;
-  const body = (await res.json()) as { data: PublicOrganization };
-  return body.data;
+  return serverData<PublicOrganization>(`/organizations/${encodeURIComponent(slug)}`, {
+    revalidate: 0,
+  });
 });
 
 async function loadListings(slug: string): Promise<ListingCard[]> {
-  const base = (process.env['API_INTERNAL_URL'] ?? 'http://localhost:4000/api/v1').replace(
-    /\/$/,
-    '',
+  return (
+    (await serverData<ListingCard[]>(`/organizations/${encodeURIComponent(slug)}/listings`, {
+      revalidate: 0,
+    })) ?? []
   );
-  const res = await fetch(`${base}/organizations/${encodeURIComponent(slug)}/listings`, {
-    headers: { accept: 'application/json' },
-    cache: 'no-store',
-  }).catch(() => null);
-  if (!res?.ok) return [];
-  return ((await res.json()) as { data: ListingCard[] }).data;
 }
 
 async function loadJobs(slug: string): Promise<JobCard[]> {
-  const base = (process.env['API_INTERNAL_URL'] ?? 'http://localhost:4000/api/v1').replace(
-    /\/$/,
-    '',
+  return (
+    (await serverData<JobCard[]>(`/organizations/${encodeURIComponent(slug)}/jobs`, {
+      revalidate: 0,
+    })) ?? []
   );
-  const res = await fetch(`${base}/organizations/${encodeURIComponent(slug)}/jobs`, {
-    headers: { accept: 'application/json' },
-    cache: 'no-store',
-  }).catch(() => null);
-  if (!res?.ok) return [];
-  return ((await res.json()) as { data: JobCard[] }).data;
 }
 
 export async function generateMetadata({
@@ -100,7 +83,7 @@ export async function generateMetadata({
 export default async function CompanyPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const org = await load(slug);
-  if (!org) notFound();
+  if (!org) return missingOrOffline();
   const [jobs, listings] = await Promise.all([loadJobs(slug), loadListings(slug)]);
 
   const base = siteUrl();

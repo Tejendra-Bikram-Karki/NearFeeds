@@ -10,11 +10,25 @@ import { type Space, SpaceSwitcher, openSpaces } from './space-switcher';
  * Header for public pages: the spaces (jobs, nearby places, Walk Together)
  * that are open, and log in or go to the dashboard.
  */
-export async function SiteHeader({ space = null }: { space?: Space | null }) {
+export async function SiteHeader({
+  space = null,
+  blend = false,
+}: {
+  space?: Space | null;
+  /** No border or shadow, so the page's top colour flows into the header (the landing page). */
+  blend?: boolean;
+}) {
   const signedIn = (await cookies()).has(SESSION_COOKIE);
   const spaces = openSpaces((await openSectors()) ?? []);
   return (
-    <header className="sticky top-0 z-40 border-b border-border/70 bg-surface/80 shadow-[0_1px_12px_-6px_rgb(102_41_250/0.15)] backdrop-blur-xl">
+    <header
+      className={cn(
+        'sticky top-0 z-40 border-b backdrop-blur-xl transition-colors',
+        blend
+          ? 'border-transparent bg-surface/70'
+          : 'border-border/70 bg-surface/80 shadow-[0_1px_12px_-6px_rgb(102_41_250/0.15)]',
+      )}
+    >
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
         <Logo />
         <SpaceSwitcher active={space} open={spaces} className="hidden md:flex" />

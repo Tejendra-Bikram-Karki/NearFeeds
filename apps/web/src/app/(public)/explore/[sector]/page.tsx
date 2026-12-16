@@ -1,8 +1,9 @@
+import { missingOrOffline } from '@/components/missing-or-offline';
 import { isBusinessKind, SECTOR_EMOJI } from '@nearfeeds/constants';
 import { buttonVariants } from '@nearfeeds/ui';
 import type { Metadata, Route } from 'next';
 import Link from 'next/link';
-import { notFound, redirect } from 'next/navigation';
+import { redirect } from 'next/navigation';
 import { SiteFooter } from '../../../../components/site-footer';
 import { SiteHeader } from '../../../../components/site-header';
 import { jsonLdString, siteUrl } from '../../../../lib/seo';
@@ -42,7 +43,7 @@ export default async function SectorPage({ params, searchParams }: Props) {
   if (sector === 'walk') redirect('/walk');
   if (sector === 'earn') redirect('/earn');
   const s = await sectorWithCategories(sector);
-  if (!s) notFound();
+  if (!s) return missingOrOffline();
   const siblings = ((await openSectors()) ?? []).filter((x) => isBusinessKind(x.kind));
   const wanted = one((await searchParams).category);
   const category = s.categories.find((c) => c.slug === wanted);

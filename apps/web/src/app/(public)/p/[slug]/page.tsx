@@ -1,10 +1,11 @@
+import { missingOrOffline } from '@/components/missing-or-offline';
+import { serverData } from '@/lib/server-api';
 import type { Metadata } from 'next';
-import { notFound } from 'next/navigation';
 import { cache } from 'react';
 import { Markdown } from '@/components/markdown';
 import { SiteFooter } from '@/components/site-footer';
 import { SiteHeader } from '@/components/site-header';
-import { apiBase, siteUrl, summary } from '@/lib/seo';
+import { siteUrl, summary } from '@/lib/seo';
 
 interface CmsPage {
   slug: string;
@@ -16,12 +17,7 @@ interface CmsPage {
 
 const load = cache(async (slug: string): Promise<CmsPage | null> => {
   if (!/^[a-z0-9-]{1,80}$/.test(slug)) return null;
-  const res = await fetch(`${apiBase()}/pages/${slug}`, {
-    headers: { accept: 'application/json' },
-    next: { revalidate: 300 },
-  }).catch(() => null);
-  if (!res?.ok) return null;
-  return ((await res.json()) as { data: CmsPage }).data;
+  return serverData<CmsPage>(`/pages/${slug}`, { revalidate: 300 });
 });
 
 export async function generateMetadata({
@@ -41,7 +37,7 @@ export async function generateMetadata({
 /** A page an admin wrote: About, Terms, Privacy, Refunds and others. */
 export default async function CmsPageView({ params }: { params: Promise<{ slug: string }> }) {
   const page = await load((await params).slug);
-  if (!page) notFound();
+  if (!page) return missingOrOffline();
   return (
     <>
       <SiteHeader />

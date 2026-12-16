@@ -1,14 +1,8 @@
-import { apiBase } from './seo';
+import { serverData, serverGet } from '@/lib/server-api';
 import type { ListingPage, PublicListing, Sector } from './types';
 
 async function get<T>(path: string, revalidate = 60): Promise<T | null> {
-  const res = await fetch(`${apiBase()}${path}`, {
-    headers: { accept: 'application/json' },
-    next: { revalidate },
-    signal: AbortSignal.timeout(4000),
-  }).catch(() => null);
-  if (!res?.ok) return null;
-  return ((await res.json()) as { data: T }).data;
+  return serverData<T>(path, { revalidate });
 }
 
 /** Open sectors, for server components. */
@@ -36,16 +30,9 @@ export async function sectorListings(
   const params = new URLSearchParams();
   if (opts.category) params.set('category', opts.category);
   if (opts.page && opts.page > 1) params.set('page', String(opts.page));
-  const res = await fetch(
-    `${apiBase()}/explore/${encodeURIComponent(slug)}/listings${params.size ? `?${params}` : ''}`,
-    {
-      headers: { accept: 'application/json' },
-      next: { revalidate: 60 },
-      signal: AbortSignal.timeout(4000),
-    },
-  ).catch(() => null);
-  if (!res?.ok) return null;
-  return (await res.json()) as ListingPage;
+  return serverGet<ListingPage>(
+    `/explore/${encodeURIComponent(slug)}/listings${params.size ? `?${params}` : ''}`,
+  );
 }
 
 export const publicListing = (id: string) =>

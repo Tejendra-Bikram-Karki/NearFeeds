@@ -1,8 +1,8 @@
+import { missingOrOffline } from '@/components/missing-or-offline';
 import { LABELS } from '@nearfeeds/constants';
 import { buttonVariants } from '@nearfeeds/ui';
 import type { Metadata, Route } from 'next';
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
 import { CompanyMark } from '@/components/job-card';
 import { JobMapStatic } from '@/components/map/job-map-static';
 import { SiteHeader } from '@/components/site-header';
@@ -38,7 +38,7 @@ export async function generateMetadata({
 
 export default async function JobPage({ params }: { params: Promise<{ jobId: string }> }) {
   const job = await loadPublicJob((await params).jobId);
-  if (!job) notFound();
+  if (!job) return missingOrOffline();
   const salary = formatSalary(job.salaryMin, job.salaryMax, job.currency);
   const place =
     job.workMode === 'remote'

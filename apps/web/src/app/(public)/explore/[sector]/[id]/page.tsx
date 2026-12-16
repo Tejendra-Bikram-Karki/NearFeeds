@@ -1,8 +1,9 @@
+import { missingOrOffline } from '@/components/missing-or-offline';
 import { BUSINESS_KIND_LABELS } from '@nearfeeds/constants';
 import { buttonVariants, cn } from '@nearfeeds/ui';
 import type { Metadata, Route } from 'next';
 import Link from 'next/link';
-import { notFound, permanentRedirect } from 'next/navigation';
+import { permanentRedirect } from 'next/navigation';
 import { cache } from 'react';
 import { CompanyMark } from '@/components/job-card';
 import { JobMapStatic } from '@/components/map/job-map-static';
@@ -61,7 +62,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function ListingPage({ params }: Props) {
   const { sector, id } = await params;
   const l = await load(id);
-  if (!l) notFound();
+  if (!l) return missingOrOffline();
   if (l.sector.slug !== sector) permanentRedirect(`/explore/${l.sector.slug}/${l.id}`);
   const price = formatPrice(l.priceMin, l.priceMax, l.priceUnit, l.currency);
   // The listing's own pin when it has one, else its branch.

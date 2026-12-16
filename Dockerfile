@@ -1,9 +1,10 @@
 # syntax=docker/dockerfile:1
-# Production images for NearFeeds. One file, three targets:
+# Production images for NearFeeds. One file, four targets:
 #   docker build --target api     -t nearfeeds-api .
+#   docker build --target worker  -t nearfeeds-worker .
 #   docker build --target web     -t nearfeeds-web --build-arg API_INTERNAL_URL=http://api:4000/api/v1 .
 #   docker build --target migrate -t nearfeeds-migrate .
-# docker-compose.prod.yml builds and runs all three.
+# docker-compose.prod.yml builds and runs all four.
 
 ARG NODE_VERSION=26
 
@@ -17,6 +18,7 @@ FROM base AS deps
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
 COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
+COPY apps/worker/package.json apps/worker/
 COPY database/package.json database/
 COPY packages/config/package.json packages/config/
 COPY packages/constants/package.json packages/constants/
@@ -38,7 +40,8 @@ COPY . .
 RUN pnpm install --frozen-lockfile \
   && pnpm db:generate \
   && NODE_ENV=production pnpm build \
-  && pnpm --filter @nearfeeds/api deploy --prod --legacy /out/api
+  && pnpm --filter @nearfeeds/api deploy --prod --legacy /out/api \
+  && pnpm --filter @nearfeeds/worker deploy --prod --legacy /out/worker
 
 # Runs database migrations, then the idempotent seed (roles, sectors, categories).
 FROM build AS migrate
@@ -53,6 +56,14 @@ USER node
 EXPOSE 4000
 HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=5 \
   CMD node -e "fetch('http://127.0.0.1:'+(process.env.API_PORT||4000)+'/api/v1/health/live').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
+CMD ["node", "dist/main.js"]
+
+# Background jobs: notification emails, expiring unpaid orders and ended boosts.
+FROM node:${NODE_VERSION}-slim AS worker
+ENV NODE_ENV=production
+WORKDIR /app
+COPY --from=build --chown=node:node /out/worker ./
+USER node
 CMD ["node", "dist/main.js"]
 
 FROM node:${NODE_VERSION}-slim AS web

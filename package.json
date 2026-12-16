@@ -25,7 +25,9 @@
     "services:up": "docker compose up -d --wait",
     "services:down": "docker compose down",
     "prepare": "husky",
-    "admin:grant": "pnpm --filter @nearfeeds/database admin:grant"
+    "admin:grant": "pnpm --filter @nearfeeds/database admin:grant",
+    "demo:seed": "pnpm --filter @nearfeeds/api demo:seed",
+    "demo:code": "pnpm --filter @nearfeeds/api demo:code"
   },
   "devDependencies": {
     "@commitlint/cli": "21.3.0",

@@ -704,6 +704,8 @@ export interface ListingCard {
   /** Extra fields the sector shows on cards. */
   highlights?: FieldDetail[];
   distanceKm: number | null;
+  /** Where it is, for the map (absent on older API responses). */
+  pin?: { lat: number; lng: number } | null;
 }
 
 export interface ListingPage {

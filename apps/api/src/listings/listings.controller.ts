@@ -27,6 +27,7 @@ import {
   jobDecisionSchema,
   listingListQuerySchema,
   placeImportSchema,
+  placeRowsImportSchema,
 } from '@nearfeeds/validation';
 import type { Response } from 'express';
 import type { z } from 'zod';
@@ -137,6 +138,12 @@ export class ListingsController {
   }
 
   @Public()
+  @Get('organizations/:slug/listings')
+  async organizationListings(@Param('slug') slug: string) {
+    return { data: await this.listings.forOrganization(slug.toLowerCase()) };
+  }
+
+  @Public()
   @Get('listings/sitemap')
   async sitemap() {
     return { data: await this.listings.sitemapEntries() };
@@ -193,6 +200,25 @@ export class ListingsController {
   ) {
     return {
       data: await this.importer.import(slug.toLowerCase(), auth.user.id, body, requestMeta(req)),
+    };
+  }
+  /** Imports places from a spreadsheet into any sector that lists places. */
+  @Post('admin/sectors/:slug/import-rows')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions(P.SETTINGS_MANAGE)
+  async importRows(
+    @Auth() auth: AuthContext,
+    @Param('slug') slug: string,
+    @Body(new ZodPipe(placeRowsImportSchema)) body: z.output<typeof placeRowsImportSchema>,
+    @Req() req: AuthedRequest,
+  ) {
+    return {
+      data: await this.importer.importRows(
+        slug.toLowerCase(),
+        auth.user.id,
+        body.rows,
+        requestMeta(req),
+      ),
     };
   }
 }

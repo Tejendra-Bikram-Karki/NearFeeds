@@ -4,9 +4,11 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
 import { JobCardView } from '@/components/job-card';
+import { ListingCardView } from '@/components/listing-card';
+import { SiteFooter } from '@/components/site-footer';
 import { SiteHeader } from '@/components/site-header';
 import { jsonLdString, siteUrl, summary } from '@/lib/seo';
-import type { JobCard } from '@/lib/types';
+import type { JobCard, ListingCard } from '@/lib/types';
 import { VerificationBadge } from '@/components/verification-badge';
 
 interface PublicOrganization {
@@ -47,6 +49,19 @@ const load = cache(async (slug: string): Promise<PublicOrganization | null> => {
   return body.data;
 });
 
+async function loadListings(slug: string): Promise<ListingCard[]> {
+  const base = (process.env['API_INTERNAL_URL'] ?? 'http://localhost:4000/api/v1').replace(
+    /\/$/,
+    '',
+  );
+  const res = await fetch(`${base}/organizations/${encodeURIComponent(slug)}/listings`, {
+    headers: { accept: 'application/json' },
+    cache: 'no-store',
+  }).catch(() => null);
+  if (!res?.ok) return [];
+  return ((await res.json()) as { data: ListingCard[] }).data;
+}
+
 async function loadJobs(slug: string): Promise<JobCard[]> {
   const base = (process.env['API_INTERNAL_URL'] ?? 'http://localhost:4000/api/v1').replace(
     /\/$/,
@@ -84,7 +99,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ slug: 
   const { slug } = await params;
   const org = await load(slug);
   if (!org) notFound();
-  const jobs = await loadJobs(slug);
+  const [jobs, listings] = await Promise.all([loadJobs(slug), loadListings(slug)]);
 
   const base = siteUrl();
   const jsonLd = {
@@ -182,7 +197,20 @@ export default async function CompanyPage({ params }: { params: Promise<{ slug: 
             <p className="mt-2 text-sm text-muted-foreground">No open jobs right now.</p>
           )}
         </section>
+        {listings.length ? (
+          <section>
+            <h2 className="font-semibold">Places, offers and trips</h2>
+            <ul className="mt-3 grid gap-4 sm:grid-cols-2">
+              {listings.map((l) => (
+                <li key={l.id}>
+                  <ListingCardView listing={l} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
       </main>
+      <SiteFooter />
     </div>
   );
 }

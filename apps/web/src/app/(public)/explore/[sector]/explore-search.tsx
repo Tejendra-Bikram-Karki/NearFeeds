@@ -1,8 +1,9 @@
 'use client';
 
-import { Button, Input } from '@nearfeeds/ui';
-import { type FormEvent, useState } from 'react';
+import { Button, cn, Input } from '@nearfeeds/ui';
+import { type FormEvent, useMemo, useState } from 'react';
 import { ListingCardView } from '../../../../components/listing-card';
+import { JobMap, type MapPin } from '../../../../components/map/job-map';
 import { type Origin, PlacePicker } from '../../../../components/place-picker';
 import { api } from '../../../../lib/api-client';
 import type { ListingCard, ListingPage } from '../../../../lib/types';
@@ -33,6 +34,28 @@ export function ExploreSearch({
   const [searched, setSearched] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [view, setView] = useState<'list' | 'map'>('list');
+  const pins = useMemo<MapPin[]>(
+    () =>
+      items.flatMap((l) =>
+        l.pin
+          ? [
+              {
+                id: l.id,
+                lat: l.pin.lat,
+                lng: l.pin.lng,
+                title: l.title,
+                subtitle: [l.area, l.distanceKm !== null ? `${l.distanceKm} km` : null]
+                  .filter(Boolean)
+                  .join(' · '),
+                href: `/explore/${sector}/${l.id}`,
+              },
+            ]
+          : [],
+      ),
+    [items, sector],
+  );
+  const mapOrigin = origin?.kind === 'point' ? { lat: origin.lat, lng: origin.lng } : null;
 
   async function load(next: number, where: Origin | null = origin) {
     setBusy(true);
@@ -108,18 +131,61 @@ export function ExploreSearch({
         </div>
       </form>
 
-      <p className="text-sm text-muted-foreground" aria-live="polite">
-        {total === 0
-          ? searched
-            ? 'Nothing matches yet. Try a wider distance or another word.'
-            : ''
-          : `${total.toLocaleString('en-IN')} ${total === 1 ? 'result' : 'results'}${
-              origin?.kind === 'point' ? `, nearest to ${origin.label} first` : ', newest first'
-            }`}
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-muted-foreground" aria-live="polite">
+          {total === 0
+            ? searched
+              ? 'Nothing matches yet. Try a wider distance or another word.'
+              : ''
+            : `${total.toLocaleString('en-IN')} ${total === 1 ? 'result' : 'results'}${
+                origin?.kind === 'point' ? `, nearest to ${origin.label} first` : ', newest first'
+              }`}
+        </p>
+        {items.length ? (
+          <div role="group" aria-label="View" className="flex rounded-full bg-muted p-1 text-sm">
+            {(['list', 'map'] as const).map((v) => (
+              <button
+                key={v}
+                type="button"
+                aria-pressed={view === v}
+                onClick={() => setView(v)}
+                className={cn(
+                  'rounded-full px-4 py-1.5 font-medium transition',
+                  view === v
+                    ? 'bg-surface shadow-sm'
+                    : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                {v === 'list' ? 'List' : 'Map'}
+              </button>
+            ))}
+          </div>
+        ) : null}
+      </div>
       {error ? <p className="text-sm text-danger">{error}</p> : null}
 
-      {items.length ? (
+      {items.length && view === 'map' ? (
+        <div className="space-y-2">
+          <JobMap
+            pins={pins}
+            origin={mapOrigin}
+            radiusKm={mapOrigin ? radiusKm : undefined}
+            onPick={(p) => {
+              const o: Origin = { kind: 'point', ...p, label: 'the point you picked on the map' };
+              setOrigin(o);
+              void load(1, o);
+            }}
+            className="h-[32rem] rounded-2xl"
+            label={`Map of ${sectorName.toLowerCase()}`}
+            linkLabel="View details"
+            fitPins
+          />
+          <p className="text-xs text-muted-foreground">
+            Tap the map to search around that spot. Pins show the results loaded so far.
+          </p>
+        </div>
+      ) : null}
+      {items.length && view === 'list' ? (
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {items.map((l) => (
             <li key={l.id}>

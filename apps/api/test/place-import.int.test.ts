@@ -155,4 +155,58 @@ describe('importing places from OpenStreetMap', () => {
     expect(down.body).toMatchObject({ code: 'SERVICE_UNAVAILABLE' });
     expect(down.body.detail).toMatch(/busy/);
   });
+
+  it('imports places from a spreadsheet, shows them on the map and on the directory page', async () => {
+    const anon = new Client(h.app);
+    const admin = await platformAdmin(h, 'super_admin');
+    const rows = [
+      {
+        name: `Sheet Bakery ${base}`,
+        lat: 27.7161,
+        lng: 85.3131,
+        category: 'Cafe',
+        city: 'Thamel',
+        phone: '01-4412345',
+        features: 'Wi-Fi; Takeaway',
+      },
+      { name: `Sheet Diner ${base}`, lat: 27.7163, lng: 85.3133, category: 'Unknown' },
+    ];
+    expect((await admin.client.post('/admin/sectors/tours/import-rows', { rows })).status).toBe(
+      400,
+    );
+    expect(
+      (await admin.client.post('/admin/sectors/restaurants/import-rows', { rows: [] })).status,
+    ).toBe(422);
+
+    const first = await admin.client
+      .post('/admin/sectors/restaurants/import-rows', { rows })
+      .then(expectStatus(200));
+    expect(first.body.data).toEqual({ found: 2, created: 2, updated: 0, skipped: 0 });
+    const again = await admin.client
+      .post('/admin/sectors/restaurants/import-rows', { rows })
+      .then(expectStatus(200));
+    expect(again.body.data).toMatchObject({ created: 0, updated: 2 });
+
+    const near = await anon
+      .get(`/explore/restaurants/listings?lat=27.7162&lng=85.3132&radiusKm=1&q=Sheet`)
+      .then(expectStatus(200));
+    const bakery = near.body.data.find((l: { title: string }) => l.title === rows[0]!.name);
+    expect(bakery).toMatchObject({
+      category: { slug: 'cafe' },
+      pin: { lat: 27.7161, lng: 85.3131 },
+    });
+    const diner = near.body.data.find((l: { title: string }) => l.title === rows[1]!.name);
+    expect(diner.category.slug).toBe('other');
+    const page = await anon.get(`/listings/${bakery.id}`).then(expectStatus(200));
+    expect(page.body.data).toMatchObject({
+      source: 'csv',
+      phone: '014412345',
+      features: ['Wi-Fi', 'Takeaway'],
+    });
+
+    const directory = await anon
+      .get('/organizations/nearfeeds-directory/listings')
+      .then(expectStatus(200));
+    expect(directory.body.data.map((l: { id: string }) => l.id)).toContain(bakery.id);
+  });
 });

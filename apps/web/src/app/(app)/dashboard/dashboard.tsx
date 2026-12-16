@@ -10,7 +10,8 @@ import {
 import { Badge, Card, Progress, buttonVariants, cn } from '@nearfeeds/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
-import type { CurrentUser } from '../../../lib/api-client';
+import { useEffect, useState } from 'react';
+import { api, type CurrentUser } from '../../../lib/api-client';
 import { useApi } from '../../../lib/use-api';
 import {
   MISSING_LABEL,
@@ -21,7 +22,61 @@ import {
 } from '../../../lib/types';
 import { VerificationBadge } from '../../../components/verification-badge';
 import { openSpaces } from '../../../components/space-switcher';
-import type { Sector } from '../../../lib/types';
+import type { JobCard, Sector } from '../../../lib/types';
+
+/** The best-matching live jobs around the profile's location. */
+function PickedForYou() {
+  const [jobs, setJobs] = useState<JobCard[] | null>(null);
+  useEffect(() => {
+    api<{ data: JobCard[] }>('/discovery/jobs', {
+      body: { origin: 'profile', radiusKm: 25, sort: 'best', limit: 4 },
+    }).then(
+      (res) => setJobs(res.data),
+      () => setJobs([]),
+    );
+  }, []);
+  if (!jobs?.length) return null;
+  return (
+    <Card
+      title="Picked for you nearby"
+      description="Live jobs ranked by fit and distance from your area"
+    >
+      <ul className="grid gap-3 sm:grid-cols-2">
+        {jobs.map((j) => (
+          <li key={j.id}>
+            <Link
+              href={`/jobs/${j.id}` as Route}
+              className="group flex h-full items-start justify-between gap-3 rounded-xl border border-border p-3 transition hover:border-primary"
+            >
+              <span className="min-w-0">
+                <span className="block truncate font-medium group-hover:text-primary">
+                  {j.title}
+                </span>
+                <span className="block truncate text-xs text-muted-foreground">
+                  {[
+                    j.organization.name,
+                    j.area,
+                    j.distanceKm !== null ? `${j.distanceKm} km` : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </span>
+              </span>
+              {j.match ? (
+                <span className="shrink-0 rounded-full bg-success-soft px-2 py-0.5 text-xs font-semibold text-success">
+                  {Math.round(j.match.score)}% match
+                </span>
+              ) : null}
+            </Link>
+          </li>
+        ))}
+      </ul>
+      <Link href="/jobs" className={`${buttonVariants({ variant: 'outline', size: 'sm' })} mt-4`}>
+        See all jobs near you
+      </Link>
+    </Card>
+  );
+}
 
 const SPACE_CARDS = [
   {
@@ -247,6 +302,8 @@ export function Dashboard() {
           </Card>
         ) : null}
       </div>
+
+      {profile.data?.location ? <PickedForYou /> : null}
 
       {me.data && !me.data.mfa.enabled ? (
         <Card

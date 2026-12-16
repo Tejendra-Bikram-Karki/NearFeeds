@@ -168,6 +168,21 @@ export const SECTOR_CATEGORIES: Record<string, [string, string][]> = {
     ['services', 'Services'],
     ['other', 'Other offers'],
   ],
+  services: [
+    ['health', 'Clinics and health'],
+    ['beauty', 'Salons and beauty'],
+    ['finance', 'Banks and money'],
+    ['vehicles', 'Vehicles and fuel'],
+    ['repairs', 'Repairs, laundry and tailoring'],
+    ['other', 'Other services'],
+  ],
+  education: [
+    ['kindergartens', 'Kindergartens'],
+    ['schools', 'Schools'],
+    ['colleges', 'Colleges and universities'],
+    ['training', 'Training and language schools'],
+    ['other', 'Other learning'],
+  ],
   tours: [
     ['trekking', 'Trekking'],
     ['city-tours', 'City and heritage tours'],

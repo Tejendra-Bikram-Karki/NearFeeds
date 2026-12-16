@@ -74,6 +74,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
     { href: '/admin/organizations', label: 'Organizations', show: Boolean(o.organizations) },
     { href: '/admin/users', label: 'Users and profiles', show: Boolean(o.users) },
     { href: '/admin/sectors' as Route, label: 'Sectors', show: Boolean(o.sectors) },
+    { href: '/admin/import' as Route, label: 'Import places', show: Boolean(o.sectors) },
   ];
 
   return (

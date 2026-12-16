@@ -11,7 +11,9 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run --config vitest.config.mts",
-    "test:integration": "vitest run --config vitest.integration.config.mts"
+    "test:integration": "vitest run --config vitest.integration.config.mts",
+    "demo:seed": "tsx demo/seed-demo.ts",
+    "demo:code": "tsx demo/seed-demo.ts --code"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "3.1189.0",
@@ -48,6 +50,7 @@
     "eslint": "10.17.0",
     "pino-pretty": "13.2.0",
     "supertest": "7.3.2",
+    "tsx": "4.23.15",
     "typescript": "6.0.3",
     "unplugin-swc": "2.0.0",
     "vitest": "5.1.2"

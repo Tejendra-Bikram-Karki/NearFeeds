@@ -1,9 +1,10 @@
-import { SECTOR_EMOJI } from '@nearfeeds/constants';
+import { isBusinessKind, SECTOR_EMOJI } from '@nearfeeds/constants';
 import type { Metadata, Route } from 'next';
 import Link from 'next/link';
+import { ListingCardView } from '../../../components/listing-card';
 import { SiteFooter } from '../../../components/site-footer';
 import { SiteHeader } from '../../../components/site-header';
-import { PLANNED_SECTORS, openSectors } from '../../../lib/sectors';
+import { PLANNED_SECTORS, openSectors, sectorListings } from '../../../lib/sectors';
 
 export const revalidate = 60;
 
@@ -18,6 +19,17 @@ export default async function ExplorePage() {
   const open = (await openSectors()) ?? [];
   const openSlugs = new Set(open.map((s) => s.slug));
   const soon = PLANNED_SECTORS.filter((s) => !openSlugs.has(s.slug));
+  // How much is live in each business sector, and the newest listings across them.
+  const pages = await Promise.all(
+    open
+      .filter((s) => isBusinessKind(s.kind))
+      .map(async (s) => [s, await sectorListings(s.slug)] as const),
+  );
+  const counts = new Map(pages.map(([s, page]) => [s.slug, page?.total ?? 0]));
+  const fresh = pages
+    .flatMap(([, page]) => page?.data.slice(0, 4) ?? [])
+    .sort((a, b) => (b.publishedAt ?? '').localeCompare(a.publishedAt ?? ''))
+    .slice(0, 6);
   return (
     <div className="flex min-h-dvh flex-col">
       <SiteHeader space="explore" />
@@ -46,13 +58,37 @@ export default async function ExplorePage() {
                   {SECTOR_EMOJI[s.icon ?? ''] ?? '📍'}
                 </span>
                 <span>
-                  <span className="block font-semibold">{s.name}</span>
+                  <span className="flex items-center gap-2 font-semibold">
+                    {s.name}
+                    {counts.get(s.slug) ? (
+                      <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
+                        {counts.get(s.slug)!.toLocaleString('en-IN')} live
+                      </span>
+                    ) : null}
+                  </span>
                   <span className="mt-1 block text-sm text-muted-foreground">{s.description}</span>
                 </span>
               </Link>
             </li>
           ))}
         </ul>
+        {fresh.length ? (
+          <section aria-labelledby="fresh" className="mt-12">
+            <h2 id="fresh" className="text-lg font-semibold">
+              Just added
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              New places, offers and trips. Open a sector to search near you or see them on a map.
+            </p>
+            <ul className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {fresh.map((l) => (
+                <li key={l.id}>
+                  <ListingCardView listing={l} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
         {soon.length ? (
           <section aria-labelledby="soon" className="mt-12">
             <h2 id="soon" className="text-lg font-semibold">

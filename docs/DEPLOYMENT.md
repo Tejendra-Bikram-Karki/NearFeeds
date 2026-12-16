@@ -81,6 +81,15 @@ the site keeps working.
 
 ## 5. Updates
 
+**Push to deploy (recommended).** `.github/workflows/deploy.yml` builds the
+images on GitHub after CI passes on `main`, pushes them to ghcr.io, and runs
+`deploy/deploy.sh` on the server over SSH. That script backs up the database,
+pulls the new images, restarts and waits until the API is ready. It is off
+until the repository variable `DEPLOY_ENABLED` is `true`. Step-by-step setup,
+including the secrets it needs, is in [GO-LIVE.md](GO-LIVE.md).
+
+**By hand**, building on the server:
+
 ```bash
 git pull
 docker compose -f docker-compose.prod.yml --env-file deploy/.env.production up -d --build
@@ -97,6 +106,9 @@ Back up the database daily and before every update:
 docker compose -f docker-compose.prod.yml --env-file deploy/.env.production \
   exec -T postgres pg_dump -U nearfeeds -Fc nearfeeds > nearfeeds-$(date +%F).dump
 ```
+
+`deploy/backup.sh --files` does both and keeps 14 days; run it from cron as
+shown in [GO-LIVE.md](GO-LIVE.md#11-backups).
 
 Also back up the `storage-data` volume (uploaded photos, CVs and videos), or use
 a managed S3 service with versioning. Copy backups off the server.

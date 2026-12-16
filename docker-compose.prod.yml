@@ -1,5 +1,7 @@
 # Runs NearFeeds on one server with HTTPS. See docs/DEPLOYMENT.md.
-#   docker compose -f docker-compose.prod.yml --env-file deploy/.env.production up -d --build
+#   Build on the server:  docker compose -f docker-compose.prod.yml --env-file deploy/.env.production up -d --build
+#   Or pull the images GitHub Actions built (deploy/deploy.sh does this): set
+#   IMAGE_REGISTRY=ghcr.io/<owner>/<repo> and IMAGE_TAG=<commit sha>, then pull and up -d --no-build.
 name: nearfeeds-prod
 
 x-app-env: &app-env
@@ -60,6 +62,7 @@ services:
   # Applies database migrations and the idempotent seed, then exits.
   migrate:
     <<: *app-env
+    image: ${IMAGE_REGISTRY:-nearfeeds}/migrate:${IMAGE_TAG:-latest}
     build: { context: ., target: migrate }
     restart: 'no'
     depends_on:
@@ -67,6 +70,7 @@ services:
 
   api:
     <<: *app-env
+    image: ${IMAGE_REGISTRY:-nearfeeds}/api:${IMAGE_TAG:-latest}
     build: { context: ., target: api }
     depends_on:
       migrate: { condition: service_completed_successfully }
@@ -76,6 +80,7 @@ services:
   # Sends notification emails and runs housekeeping. Not reachable from outside.
   worker:
     <<: *app-env
+    image: ${IMAGE_REGISTRY:-nearfeeds}/worker:${IMAGE_TAG:-latest}
     build: { context: ., target: worker }
     depends_on:
       migrate: { condition: service_completed_successfully }
@@ -83,6 +88,7 @@ services:
 
   web:
     <<: *app-env
+    image: ${IMAGE_REGISTRY:-nearfeeds}/web:${IMAGE_TAG:-latest}
     build:
       context: .
       target: web

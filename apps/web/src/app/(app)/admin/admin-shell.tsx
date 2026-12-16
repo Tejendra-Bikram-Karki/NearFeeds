@@ -155,8 +155,8 @@ export function AdminShell({ children }: { children: ReactNode }) {
           <p className="text-sm font-medium text-primary">NearFeeds administration</p>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight">Admin</h1>
         </div>
-        <div className="grid gap-6 lg:grid-cols-[13rem_minmax(0,1fr)]">
-          <nav aria-label="Admin sections" className="lg:sticky lg:top-20 lg:self-start">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[13rem_minmax(0,1fr)]">
+          <nav aria-label="Admin sections" className="min-w-0 lg:sticky lg:top-20 lg:self-start">
             <ul className="flex gap-1 overflow-x-auto pb-2 lg:block lg:space-y-1 lg:overflow-visible lg:pb-0">
               {link({ href: '/admin', label: 'Overview', show: true })}
               {groups.map((g) => {

@@ -52,14 +52,17 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
       <SiteHeader space="jobs" />
       <script
         type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: jsonLdString(jobPostingJsonLd(job)) }}
+      />
+      <script
+        type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: jsonLdString([
-            jobPostingJsonLd(job),
+          __html: jsonLdString(
             breadcrumbJsonLd([
               ['Jobs', '/jobs'],
               [job.title, `/jobs/${job.id}`],
             ]),
-          ]),
+          ),
         }}
       />
       <main className="mx-auto grid w-full max-w-6xl flex-1 gap-8 px-4 py-8 sm:px-6 lg:grid-cols-[1fr_22rem]">

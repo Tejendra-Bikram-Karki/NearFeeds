@@ -103,6 +103,22 @@ const ACTION_LABELS: Record<string, string> = {
   unpromote: 'End boost',
 };
 
+/** What happened, in words, after each action. */
+const DONE_TEXT: Record<string, (title: string, notified: boolean) => string> = {
+  approve: (t) => `"${t}" is approved and now live.`,
+  decline: (t, n) => `"${t}" was declined.${n ? ' The owner sees your reason.' : ''}`,
+  take_down: (t, n) => `"${t}" was taken down.${n ? ' The owner sees your reason.' : ''}`,
+  republish: (t) => `"${t}" is live again.`,
+  pause: (t) => `"${t}" is paused.`,
+  resume: (t) => `"${t}" is live again.`,
+  close: (t) => `"${t}" is closed.`,
+  remove: (t, n) => `"${t}" was removed.${n ? ' The owner sees your reason.' : ''}`,
+  restore: (t) => `"${t}" was restored.`,
+  extend: (t) => `"${t}" now runs longer.`,
+  promote: (t) => `"${t}" is boosted.`,
+  unpromote: (t) => `The boost on "${t}" has ended.`,
+};
+
 /** Actions that need a reason the owner will read. */
 const NEEDS_REASON = new Set(['decline', 'take_down', 'remove']);
 const NEEDS_DAYS = new Set(['extend', 'promote']);
@@ -357,7 +373,9 @@ function ContentDetailPanel({
       setAction(null);
       setReason('');
       detail.reload();
-      onDone(`${ACTION_LABELS[name]}: done for "${d.title}".`);
+      onDone(
+        DONE_TEXT[name]?.(d.title, notify) ?? `${ACTION_LABELS[name]}: done for "${d.title}".`,
+      );
     } catch (e) {
       onError(e instanceof ApiError ? e.message : 'Could not do that.');
     } finally {

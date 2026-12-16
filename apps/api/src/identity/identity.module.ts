@@ -32,6 +32,6 @@ import { VerificationService } from './verification.service';
     { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_GUARD, useClass: PermissionsGuard },
   ],
-  exports: [AccessService, SessionService, AuthService],
+  exports: [AccessService, SessionService, AuthService, MfaService, RateLimitService],
 })
 export class IdentityModule {}

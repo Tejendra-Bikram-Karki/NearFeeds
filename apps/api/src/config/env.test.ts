@@ -12,8 +12,8 @@ describe('parseApiEnv', () => {
     const env = parseApiEnv({ ...base, GEOCODER_URL: '', S3_ENDPOINT: ' ', OVERPASS_URL: '' });
     expect(env.GEOCODER_URL).toBeUndefined();
     expect(env.S3_ENDPOINT).toBeUndefined();
-    expect(env.OVERPASS_URL[0]).toBe('https://overpass-api.de/api/interpreter');
-    expect(env.OVERPASS_URL.length).toBeGreaterThan(1);
+    // Blank means "only the built-in public servers" (see PlaceImportService).
+    expect(env.OVERPASS_URL).toEqual([]);
     expect(env.API_PORT).toBe(4000);
   });
 

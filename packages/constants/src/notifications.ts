@@ -16,6 +16,12 @@ export const NOTIFICATION_TYPES = {
   WALK_ACCEPTED: 'walk.accepted',
   REEL_COMMENT: 'reel.comment',
   AD_REVIEWED: 'reel.ad_reviewed',
+  LISTING_MODERATED: 'listing.moderated',
+  REPORT_DECIDED: 'report.decided',
+  PAYMENT_RECEIVED: 'billing.payment_received',
+  PAYMENT_REJECTED: 'billing.payment_rejected',
+  PAYMENT_REFUNDED: 'billing.payment_refunded',
+  PREMIUM_JOB_NEARBY: 'job.premium_nearby',
 } as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[keyof typeof NOTIFICATION_TYPES];
 

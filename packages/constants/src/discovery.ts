@@ -33,6 +33,8 @@ export const LISTING_STATUSES = [
   'paused',
   'closed',
   'rejected',
+  'awaiting_payment',
+  'removed',
 ] as const;
 export type ListingStatus = (typeof LISTING_STATUSES)[number];
 
@@ -45,6 +47,8 @@ export const JOB_STATUS_LABELS = {
   closed: 'Closed',
   rejected: 'Not approved',
   expired: 'Expired',
+  awaiting_payment: 'Waiting for payment',
+  removed: 'Removed by NearFeeds',
 } as const;
 
 /**

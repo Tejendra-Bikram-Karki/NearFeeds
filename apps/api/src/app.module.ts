@@ -11,6 +11,9 @@ import { WalkModule } from './walk/walk.module';
 import { EarnModule } from './earn/earn.module';
 import { MessagesModule } from './messages/messages.module';
 import { PeopleModule } from './people/people.module';
+import { BillingModule } from './billing/billing.module';
+import { PlatformModule } from './platform/platform.module';
+import { ModerationModule } from './moderation/moderation.module';
 import { HealthModule } from './health/health.module';
 import { IdentityModule } from './identity/identity.module';
 import { JobsModule } from './jobs/jobs.module';
@@ -57,6 +60,8 @@ import { RedisModule } from './infrastructure/redis.module';
     MessagingModule,
     AuditModule,
     NotificationsModule,
+    PlatformModule,
+    BillingModule,
     HealthModule,
     IdentityModule,
     OrganizationsModule,
@@ -69,6 +74,7 @@ import { RedisModule } from './infrastructure/redis.module';
     EarnModule,
     MessagesModule,
     PeopleModule,
+    ModerationModule,
   ],
 })
 export class AppModule {}

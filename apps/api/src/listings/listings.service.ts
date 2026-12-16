@@ -20,6 +20,7 @@ import {
 import type { z } from 'zod';
 import { AccessService } from '../access/access.service';
 import { AuditService } from '../audit/audit.service';
+import { BillingService } from '../billing/billing.service';
 import { badRequest, conflict, invalid, notFound } from '../common/errors';
 import type { RequestMeta } from '../common/request-context';
 import { LOCATION_SUMMARY_SELECT, LocationService } from '../geo/location.service';
@@ -73,6 +74,8 @@ export const LISTING_SELECT = {
   closedAt: true,
   createdAt: true,
   updatedAt: true,
+  promotionTier: true,
+  promotedUntil: true,
   sector: { select: { slug: true, name: true, icon: true, config: true } },
   category: { select: { id: true, slug: true, name: true } },
   branch: { select: { id: true, name: true, location: { select: LOCATION_SUMMARY_SELECT } } },
@@ -183,6 +186,7 @@ export class ListingsService {
     private readonly orgAccess: OrgAccessService,
     private readonly access: AccessService,
     private readonly locations: LocationService,
+    private readonly billing: BillingService,
   ) {}
 
   /** An open sector that businesses list in, with its kind. */
@@ -352,6 +356,9 @@ export class ListingsService {
   ) {
     const current = await this.get(orgId, listingId);
     if (current.status === 'closed') throw conflict('A closed listing cannot be edited.');
+    if (current.status === 'removed') {
+      throw conflict('NearFeeds removed this listing, so it cannot be edited. Contact support.');
+    }
     if (input.sector !== current.sector.slug) {
       throw badRequest('A listing stays in its sector. Create a new one instead.');
     }
@@ -431,7 +438,7 @@ export class ListingsService {
 
     switch (action) {
       case 'publish': {
-        if (!['draft', 'rejected', 'expired'].includes(shown)) {
+        if (!['draft', 'rejected', 'expired', 'awaiting_payment'].includes(shown)) {
           throw conflict('Only drafts, declined or expired listings can be published.');
         }
         await this.sector(listing.sector.slug);
@@ -462,7 +469,11 @@ export class ListingsService {
         data = { status: 'published' };
         break;
       case 'close':
-        if (!['published', 'paused', 'pending_approval', 'expired'].includes(shown)) {
+        if (
+          !['published', 'paused', 'pending_approval', 'expired', 'awaiting_payment'].includes(
+            shown,
+          )
+        ) {
           throw conflict('This listing is not open.');
         }
         data = { status: 'closed', closedAt: now };
@@ -470,6 +481,15 @@ export class ListingsService {
     }
 
     await this.prisma.$transaction(async (tx) => {
+      if (action === 'publish') {
+        const paid = await tx.listing.findUniqueOrThrow({
+          where: { id: listingId },
+          select: { id: true, paidAt: true, publishedAt: true },
+        });
+        const gate = await this.billing.publishGate(tx, orgId, paid, 'listing_post');
+        if (gate === 'payment_required')
+          data = { status: 'awaiting_payment', moderationReason: null };
+      }
       await tx.listing.update({ where: { id: listingId }, data });
       await this.audit.record(
         {
@@ -629,7 +649,8 @@ export class ListingsService {
         JOIN near ON near.id = COALESCE(bl.location_id, b.location_id)
         JOIN org.organizations o ON o.id = l.organization_id
         WHERE ${where}
-        ORDER BY near.m, l.id
+        ORDER BY (l.promoted_until IS NOT NULL AND l.promoted_until > now()) DESC,
+                 near.m, l.id
         LIMIT ${size} OFFSET ${offset}`;
       const cards = await this.prisma.listing.findMany({
         where: { id: { in: rows.map((r) => r.id) } },
@@ -659,7 +680,12 @@ export class ListingsService {
       this.prisma.listing.findMany({
         where,
         select: CARD_SELECT,
-        orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }],
+        // Boosted first: a past promotedUntil still sorts above, which expireStale clears.
+        orderBy: [
+          { promotedUntil: { sort: 'desc', nulls: 'last' } },
+          { publishedAt: 'desc' },
+          { id: 'desc' },
+        ],
         skip: offset,
         take: size,
       }),

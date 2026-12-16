@@ -9,6 +9,7 @@ import {
 } from '@nearfeeds/constants';
 import { Prisma, type PrismaClient } from '@nearfeeds/database';
 import type {
+  AdminAdActionInput,
   adCreateSchema,
   adminAdDecisionSchema,
   adminPointsAdjustSchema,
@@ -29,6 +30,7 @@ import type { AuthUser } from '../identity/auth.types';
 import { PRISMA } from '../infrastructure/database.module';
 import { StorageService } from '../infrastructure/storage.service';
 import { MessagesService } from '../messages/messages.service';
+import { BillingService } from '../billing/billing.service';
 import { NotificationsService } from '../notifications/notifications.service';
 
 type ReelInput = z.output<typeof reelCreateSchema>;
@@ -92,6 +94,7 @@ export class EarnService {
     private readonly rateLimits: RateLimitService,
     private readonly access: AccessService,
     private readonly audit: AuditService,
+    private readonly billing: BillingService,
   ) {}
 
   async requireOpen(): Promise<void> {
@@ -800,24 +803,29 @@ export class EarnService {
     this.requireActive(user);
     await this.rateLimits.consume('reel', user.id, REELS_PER_DAY);
     await this.claimVideo(user.id, input.videoDocumentId);
-    const ad = await this.prisma.adCampaign.create({
-      data: {
-        organization: { connect: { id: orgId } },
-        createdById: user.id,
-        linkUrl: input.linkUrl ?? null,
-        linkLabel: input.linkLabel ?? null,
-        rewardPoints: input.rewardPoints,
-        maxViews: input.maxViews,
-        reel: {
-          create: {
-            authorUserId: user.id,
-            organizationId: orgId,
-            videoDocumentId: input.videoDocumentId,
-            caption: input.caption ?? null,
+    const ad = await this.prisma.$transaction(async (tx) => {
+      // When sponsored ads must be paid for, one credit is used and caps the views.
+      const credit = await this.billing.requireCredit(tx, orgId, 'sponsored_ad');
+      const maxViews = credit?.adViews ? Math.min(input.maxViews, credit.adViews) : input.maxViews;
+      return tx.adCampaign.create({
+        data: {
+          organization: { connect: { id: orgId } },
+          createdById: user.id,
+          linkUrl: input.linkUrl ?? null,
+          linkLabel: input.linkLabel ?? null,
+          rewardPoints: input.rewardPoints,
+          maxViews,
+          reel: {
+            create: {
+              authorUserId: user.id,
+              organizationId: orgId,
+              videoDocumentId: input.videoDocumentId,
+              caption: input.caption ?? null,
+            },
           },
         },
-      },
-      select: this.AD_SELECT,
+        select: this.AD_SELECT,
+      });
     });
     return this.adView(ad);
   }
@@ -855,12 +863,128 @@ export class EarnService {
 
   async adminAds(status: string) {
     const ads = await this.prisma.adCampaign.findMany({
-      where: { status: status as never, reel: { status: { not: 'removed' } } },
+      where: {
+        ...(status === 'all' ? {} : { status: status as never }),
+        ...(status === 'removed' ? {} : { reel: { status: { not: 'removed' } } }),
+      },
       orderBy: { createdAt: status === 'pending' ? 'asc' : 'desc' },
       take: 100,
       select: this.AD_SELECT,
     });
     return ads.map((a) => this.adView(a));
+  }
+
+  /** How many ads are in each state, for the admin tabs. */
+  async adminAdCounts() {
+    const rows = await this.prisma.adCampaign.groupBy({ by: ['status'], _count: { _all: true } });
+    return Object.fromEntries(rows.map((r) => [r.status, r._count._all]));
+  }
+
+  /**
+   * Everything staff can do to a sponsored ad: approve, reject, pause, resume,
+   * end, remove the reel, or change its reward and budget.
+   */
+  async adminAdAction(actorId: string, adId: string, input: AdminAdActionInput, meta: RequestMeta) {
+    const ad = await this.prisma.adCampaign.findUnique({
+      where: { id: adId },
+      select: {
+        id: true,
+        status: true,
+        paidViews: true,
+        maxViews: true,
+        rewardPoints: true,
+        createdById: true,
+        organizationId: true,
+        reelId: true,
+      },
+    });
+    if (!ad) throw notFound('This ad was not found.');
+    const allowed: Record<AdminAdActionInput['action'], string[]> = {
+      approve: ['pending', 'rejected'],
+      reject: ['pending', 'active', 'paused'],
+      pause: ['active'],
+      resume: ['paused'],
+      end: ['pending', 'active', 'paused'],
+      remove: ['pending', 'active', 'paused', 'rejected', 'ended'],
+      update: ['pending', 'active', 'paused', 'ended'],
+    };
+    if (!allowed[input.action].includes(ad.status)) {
+      throw conflict(`An ad that is ${ad.status} cannot be changed that way.`);
+    }
+    const maxViews = input.maxViews ?? ad.maxViews;
+    if (maxViews < ad.paidViews) throw badRequest(`It already paid ${ad.paidViews} views.`);
+    const budgetLeft = maxViews > ad.paidViews;
+    if ((input.action === 'resume' || input.action === 'approve') && !budgetLeft) {
+      throw badRequest('This ad has used its whole budget. Raise the views first.');
+    }
+    const status =
+      input.action === 'approve' || input.action === 'resume'
+        ? 'active'
+        : input.action === 'reject'
+          ? 'rejected'
+          : input.action === 'pause'
+            ? 'paused'
+            : input.action === 'end' || input.action === 'remove'
+              ? 'ended'
+              : // A finished ad with a bigger budget can run again.
+                ad.status === 'ended' && input.maxViews && budgetLeft
+                ? 'paused'
+                : ad.status;
+    const updated = await this.prisma.$transaction(async (tx) => {
+      if (input.action === 'remove') {
+        await tx.reel.update({ where: { id: ad.reelId }, data: { status: 'removed' } });
+      }
+      const row = await tx.adCampaign.update({
+        where: { id: ad.id },
+        data: {
+          status,
+          ...(input.rewardPoints ? { rewardPoints: input.rewardPoints } : {}),
+          ...(input.maxViews ? { maxViews: input.maxViews } : {}),
+          ...(input.note !== undefined ? { reviewNote: input.note } : {}),
+          ...(['approve', 'reject'].includes(input.action)
+            ? { reviewedById: actorId, reviewedAt: new Date() }
+            : {}),
+        },
+        select: this.AD_SELECT,
+      });
+      await this.audit.record(
+        {
+          action: AUDIT_ACTIONS.ADMIN_AD_ACTION,
+          actorUserId: actorId,
+          organizationId: ad.organizationId,
+          targetType: 'ad_campaign',
+          targetId: ad.id,
+          metadata: {
+            action: input.action,
+            from: ad.status,
+            to: status,
+            note: input.note ?? null,
+            ...(input.rewardPoints ? { rewardPoints: input.rewardPoints } : {}),
+            ...(input.maxViews ? { maxViews: input.maxViews } : {}),
+          },
+        },
+        meta,
+        tx,
+      );
+      return row;
+    });
+    if (input.action !== 'update') {
+      const titles: Record<string, string> = {
+        approve: 'Your sponsored reel is live',
+        reject: 'Your sponsored reel was not approved',
+        pause: 'NearFeeds paused your sponsored reel',
+        resume: 'Your sponsored reel is running again',
+        end: 'NearFeeds ended your sponsored reel',
+        remove: 'NearFeeds removed your sponsored reel',
+      };
+      await this.notifications.notify([ad.createdById], {
+        type: N.AD_REVIEWED,
+        title: titles[input.action]!,
+        body: input.note ?? 'Open your ads to see the details.',
+        link: `/employer/${ad.organizationId}/ads`,
+      });
+    }
+    return this.adView(updated);
   }
 
   async decideAd(

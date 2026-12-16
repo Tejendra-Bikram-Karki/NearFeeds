@@ -347,7 +347,10 @@ export class PlaceImportService {
     const admin = Array.isArray(fromAdmin)
       ? fromAdmin.filter((u): u is string => typeof u === 'string' && isPublicHttpsUrl(u))
       : [];
-    return [...new Set([...admin, ...this.config.OVERPASS_URL, ...PUBLIC_OVERPASS_URLS])];
+    // Servers set in OVERPASS_URL replace the public ones: an operator who names
+    // servers (often a keyed provider) wants only those, and tests stay offline.
+    const base = this.config.OVERPASS_URL.length ? this.config.OVERPASS_URL : PUBLIC_OVERPASS_URLS;
+    return [...new Set([...admin, ...base])];
   }
 
   /**

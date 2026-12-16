@@ -61,8 +61,8 @@ export const apiEnvSchema = z
     GEMINI_MODEL: z.string().min(1).default('gemini-flash-lite-latest'),
     GEMINI_API_BASE: z.url().default('https://generativelanguage.googleapis.com/v1beta'),
     /**
-     * Extra OpenStreetMap Overpass endpoints for importing places, comma-separated,
-     * tried before the built-in public servers. Admins can also set them in
+     * OpenStreetMap Overpass endpoints for importing places, comma-separated. When
+     * set they replace the built-in public servers. Admins can add more in
      * Admin > Settings (import.overpass_urls). Data is ODbL: listings credit
      * "OpenStreetMap contributors".
      */

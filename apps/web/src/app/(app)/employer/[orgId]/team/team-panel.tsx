@@ -3,13 +3,13 @@
 import { Alert, Badge, Button, Card, Field, Input, Select } from '@nearfeeds/ui';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { ApiError, api } from '../../../../../lib/api-client';
+import { api, ApiError, friendlyError } from '../../../../../lib/api-client';
 import type { Invitation, Member, Role } from '../../../../../lib/types';
 import { useApi } from '../../../../../lib/use-api';
 import { useOrg } from '../org-shell';
 
 type Message = { tone: 'success' | 'danger'; text: string } | null;
-const errorText = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong.');
+const errorText = (e: unknown) => friendlyError(e, 'Something went wrong.');
 
 export function TeamPanel() {
   const { org, readOnly, reload: reloadOrg } = useOrg();

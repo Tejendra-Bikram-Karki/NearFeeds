@@ -87,10 +87,29 @@ export function JobMap({
   const onPickRef = useRef(onPick);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
+  /** Map tiles stopped loading: usually no internet, sometimes the tile server. */
+  const [tilesDown, setTilesDown] = useState<'offline' | 'unavailable' | null>(null);
 
   useEffect(() => {
     onPickRef.current = onPick;
   }, [onPick]);
+
+  // Coming back online: draw the missing tiles again.
+  useEffect(() => {
+    const online = () => {
+      setTilesDown(null);
+      map.current?.triggerRepaint();
+      const source = map.current?.getSource('base') as { reload?: () => void } | undefined;
+      source?.reload?.();
+    };
+    const offline = () => setTilesDown('offline');
+    window.addEventListener('online', online);
+    window.addEventListener('offline', offline);
+    return () => {
+      window.removeEventListener('online', online);
+      window.removeEventListener('offline', offline);
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -108,6 +127,12 @@ export function JobMap({
           attributionControl: { compact: true },
         });
         m.addControl(new NavigationControl({ showCompass: false }), 'top-right');
+        // Without a listener MapLibre logs every failed tile as a console error (which the
+        // dev overlay shows as a crash). Show a calm note on the map instead.
+        m.on('error', () => setTilesDown(navigator.onLine === false ? 'offline' : 'unavailable'));
+        m.on('data', (e) => {
+          if (e.dataType === 'source' && 'tile' in e && e.tile) setTilesDown(null);
+        });
         m.on('click', (e) => onPickRef.current?.({ lat: e.lngLat.lat, lng: e.lngLat.lng }));
         m.on('load', () => {
           m.addSource('radius', {
@@ -206,16 +231,25 @@ export function JobMap({
       <div
         className={`flex items-center justify-center rounded-lg border border-border bg-muted text-sm ${className}`}
       >
-        The map could not load. The list still works.
+        {navigator.onLine === false
+          ? 'No internet connection, so the map cannot load. The list still works.'
+          : 'The map could not load. The list still works.'}
       </div>
     );
   }
   return (
-    <div
-      ref={container}
-      role="region"
-      aria-label={label}
-      className={`overflow-hidden rounded-lg border border-border ${className}`}
-    />
+    <div className={`relative overflow-hidden rounded-lg border border-border ${className}`}>
+      <div ref={container} role="region" aria-label={label} className="size-full" />
+      {tilesDown ? (
+        <p
+          role="status"
+          className="pointer-events-none absolute inset-x-3 bottom-3 rounded-md bg-surface/95 px-3 py-2 text-center text-xs text-muted-foreground shadow-sm"
+        >
+          {tilesDown === 'offline'
+            ? 'No internet connection. The map will fill in when you are back online.'
+            : 'Some map tiles could not load. Pins and results still work.'}
+        </p>
+      ) : null}
+    </div>
   );
 }

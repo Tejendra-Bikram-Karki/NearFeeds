@@ -79,6 +79,32 @@ export const API_UNREACHABLE_EVENT = 'nearfeeds:api-unreachable';
 export const UNAVAILABLE_MESSAGE =
   'NearFeeds is temporarily unavailable. Please try again in a moment.';
 
+export const OFFLINE_MESSAGE =
+  'No internet connection. Check your Wi-Fi or mobile data and try again.';
+
+/** Whether the browser says it has no network at all. */
+export function isOffline(): boolean {
+  return typeof navigator !== 'undefined' && navigator.onLine === false;
+}
+
+/** What to tell people when a request could not be sent: offline, or NearFeeds unreachable. */
+export function networkMessage(): string {
+  return isOffline() ? OFFLINE_MESSAGE : 'Could not reach NearFeeds. Check your connection.';
+}
+
+/**
+ * A message that is safe to show people for any error. Browser network errors
+ * ("Failed to fetch", "NetworkError…", "Load failed") become plain words.
+ */
+export function friendlyError(e: unknown, fallback = 'Something went wrong. Please try again.') {
+  if (e instanceof ApiError) return e.message;
+  if (isOffline()) return OFFLINE_MESSAGE;
+  if (e instanceof Error && /^(failed to fetch|load failed|networkerror)/i.test(e.message)) {
+    return 'Could not reach NearFeeds. Check your connection.';
+  }
+  return e instanceof Error && e.message ? e.message : fallback;
+}
+
 /** Fired on window when the API says the session is gone; signed-in pages send people to log in. */
 export const SESSION_ENDED_EVENT = 'nearfeeds:session-ended';
 
@@ -124,6 +150,6 @@ async function send(path: string, method: string, body: unknown): Promise<Respon
     });
   } catch {
     reportUnreachable();
-    throw new ApiError(0, 'NETWORK_ERROR', 'Could not reach NearFeeds. Check your connection.');
+    throw new ApiError(0, 'NETWORK_ERROR', networkMessage());
   }
 }

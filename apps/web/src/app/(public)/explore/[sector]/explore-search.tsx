@@ -5,10 +5,11 @@ import { type FormEvent, useMemo, useState } from 'react';
 import { ListingCardView } from '../../../../components/listing-card';
 import { JobMap, type MapPin } from '../../../../components/map/job-map';
 import { type Origin, PlacePicker } from '../../../../components/place-picker';
-import { api } from '../../../../lib/api-client';
+import { api, friendlyError } from '../../../../lib/api-client';
+import { usePlatformConfig } from '../../../../lib/platform';
 import type { ListingCard, ListingPage } from '../../../../lib/types';
 
-const RADII = [2, 5, 10, 25, 50];
+const RADII = [2, 5, 10, 25, 50, 100, 250, 500, 1000];
 
 /**
  * Nearby search in one sector. The server renders the newest listings; once
@@ -28,6 +29,7 @@ export function ExploreSearch({
   const [origin, setOrigin] = useState<Origin | null>(null);
   const [q, setQ] = useState('');
   const [radiusKm, setRadiusKm] = useState(10);
+  const { maxSearchRadiusKm } = usePlatformConfig();
   const [items, setItems] = useState<ListingCard[]>(initial.data);
   const [total, setTotal] = useState(initial.total);
   const [page, setPage] = useState(1);
@@ -74,7 +76,7 @@ export function ExploreSearch({
       setPage(next);
       setSearched(true);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Search failed. Try again.');
+      setError(friendlyError(e, 'Search failed. Try again.'));
     } finally {
       setBusy(false);
     }
@@ -119,7 +121,7 @@ export function ExploreSearch({
             onChange={(e) => setRadiusKm(Number(e.target.value))}
             className="h-10 rounded-md border border-input bg-background px-3 text-sm"
           >
-            {RADII.map((r) => (
+            {RADII.filter((r) => r <= maxSearchRadiusKm || r === radiusKm).map((r) => (
               <option key={r} value={r}>
                 Within {r} km
               </option>

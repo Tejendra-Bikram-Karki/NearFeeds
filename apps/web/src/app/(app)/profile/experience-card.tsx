@@ -7,7 +7,7 @@ import { experienceSchema } from '@nearfeeds/validation';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import type { z } from 'zod';
-import { api } from '../../../lib/api-client';
+import { api, friendlyError } from '../../../lib/api-client';
 import { applyApiError } from '../../../lib/forms';
 import type { CandidateProfile } from '../../../lib/types';
 import type { OnProfile } from './profile-editor';
@@ -43,7 +43,7 @@ export function ExperienceCard({
       });
       onSaved(res.data);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not remove.');
+      setError(friendlyError(e, 'Could not remove.'));
     }
   };
 

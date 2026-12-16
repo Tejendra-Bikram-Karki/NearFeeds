@@ -4,7 +4,7 @@ import { Alert, Button, Card } from '@nearfeeds/ui';
 import type { LocationInput } from '@nearfeeds/validation';
 import { useState } from 'react';
 import { LocationPicker } from '../../../components/location-picker';
-import { api } from '../../../lib/api-client';
+import { api, friendlyError } from '../../../lib/api-client';
 import { areaName, type CandidateProfile } from '../../../lib/types';
 import type { OnProfile } from './profile-editor';
 
@@ -30,7 +30,7 @@ export function LocationCard({
       onSaved(res.data);
       setEditing(false);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not save the location.');
+      setError(friendlyError(e, 'Could not save the location.'));
     } finally {
       setPending(false);
     }

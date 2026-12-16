@@ -3,7 +3,7 @@
 import { LABELS, LANGUAGE_PROFICIENCY } from '@nearfeeds/constants';
 import { Alert, Button, Card, Select } from '@nearfeeds/ui';
 import { useState } from 'react';
-import { api } from '../../../lib/api-client';
+import { api, friendlyError } from '../../../lib/api-client';
 import type { CandidateProfile } from '../../../lib/types';
 import { useApi } from '../../../lib/use-api';
 import type { OnProfile } from './profile-editor';
@@ -37,7 +37,7 @@ export function LanguagesCard({
       onSaved(res.data);
       setMessage({ tone: 'success', text: 'Languages saved.' });
     } catch (e) {
-      setMessage({ tone: 'danger', text: e instanceof Error ? e.message : 'Could not save.' });
+      setMessage({ tone: 'danger', text: friendlyError(e, 'Could not save.') });
     }
   };
 

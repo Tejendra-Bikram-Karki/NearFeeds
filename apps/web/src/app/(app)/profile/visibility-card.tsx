@@ -3,7 +3,7 @@
 import { LABELS, PROFILE_VISIBILITY } from '@nearfeeds/constants';
 import { Alert, Button, Card } from '@nearfeeds/ui';
 import { useState } from 'react';
-import { api } from '../../../lib/api-client';
+import { api, friendlyError } from '../../../lib/api-client';
 import type { CandidateProfile } from '../../../lib/types';
 import type { OnProfile } from './profile-editor';
 
@@ -37,7 +37,7 @@ export function VisibilityCard({
       onSaved(res.data);
       setMessage({ tone: 'success', text: 'Saved.' });
     } catch (e) {
-      setMessage({ tone: 'danger', text: e instanceof Error ? e.message : 'Could not save.' });
+      setMessage({ tone: 'danger', text: friendlyError(e, 'Could not save.') });
     }
   };
 

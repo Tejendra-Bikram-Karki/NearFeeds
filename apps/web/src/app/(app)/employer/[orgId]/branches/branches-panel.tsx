@@ -5,7 +5,7 @@ import { Alert, Badge, Button, Card, Field, Input } from '@nearfeeds/ui';
 import type { LocationInput } from '@nearfeeds/validation';
 import { useState } from 'react';
 import { LocationPicker } from '../../../../../components/location-picker';
-import { api } from '../../../../../lib/api-client';
+import { api, friendlyError } from '../../../../../lib/api-client';
 import { areaName, type Branch } from '../../../../../lib/types';
 import { useApi } from '../../../../../lib/use-api';
 import { useOrg } from '../org-shell';
@@ -37,7 +37,7 @@ export function BranchesPanel() {
     } catch (e) {
       setMessage({
         tone: 'danger',
-        text: e instanceof Error ? e.message : 'Something went wrong.',
+        text: friendlyError(e, 'Something went wrong.'),
       });
       return false;
     } finally {

@@ -1,13 +1,23 @@
 'use client';
 
 import {
+  ANNOUNCEMENT_MAX,
   BILLING_SETTINGS,
   CHARGING_SWITCHES,
+  MODULE_INFO,
+  PLATFORM_MODULES,
   PLATFORM_PERMISSIONS as P,
+  PLATFORM_SETTINGS as PS,
+  moduleFlagKey,
 } from '@nearfeeds/constants';
 import { Alert, Badge, Button, Card, Field, Input, Textarea } from '@nearfeeds/ui';
+import type { Route } from 'next';
+import Link from 'next/link';
 import { useState } from 'react';
-import { ApiError, api } from '../../../../lib/api-client';
+import { Switch } from '../../../../components/switch';
+import { ApiError, api, friendlyError } from '../../../../lib/api-client';
+import { platformConfigChanged } from '../../../../lib/platform';
+import type { Sector } from '../../../../lib/types';
 import { useApi } from '../../../../lib/use-api';
 import { useCan } from '../admin-shell';
 import { dateTime } from '../admin-ui';
@@ -39,9 +49,32 @@ const NAMES: Record<string, string> = {
   [BILLING_SETTINGS.REQUIRE_SPONSORED_AD]: 'Organizations pay before running a sponsored ad',
   'listings.auto_pause_reports': 'Reports that pause a job or listing automatically',
   'import.overpass_urls': 'OpenStreetMap (Overpass) servers to try first, one per line',
+  [PS.MAX_SEARCH_RADIUS_KM]: 'Longest custom search distance (km)',
+  [PS.EARN_DAILY_POINTS_CAP]: 'Most points a member earns a day',
+  [PS.EARN_AD_EVERY]: 'Sponsored reel after every … reels',
+  [PS.EARN_AUTO_HIDE_REPORTS]: 'Reports that hide a reel automatically',
+  [PS.WALK_AUTO_SUSPEND_REPORTS]: 'Reports that pause a walker automatically',
+  [PS.WALK_INVITE_TTL_DAYS]: 'Days before a walk invite expires',
+  [PS.ANNOUNCEMENT]: 'Announcement across the top of every page',
 };
 
 const GROUPS = [
+  {
+    title: 'Site and search',
+    description:
+      'The announcement shows to everyone until they close it. The search limit applies to the Custom distance in Find jobs, Explore and Find candidates.',
+    match: (k: string) => k.startsWith('site.') || k.startsWith('discovery.'),
+  },
+  {
+    title: 'Earn: reels and sponsored ads',
+    description: 'Points have no cash value. Changes apply to the next reel a member watches.',
+    match: (k: string) => k.startsWith('earn.'),
+  },
+  {
+    title: 'Walk Together safety',
+    description: null,
+    match: (k: string) => k.startsWith('walk.'),
+  },
   {
     title: 'Charging and payments',
     description:
@@ -67,9 +100,13 @@ export function SettingsAdmin() {
     return <Alert tone="info">Your role cannot change platform settings.</Alert>;
   }
 
+  const otherFlags = (flags.data ?? []).filter((f) => !f.key.startsWith('modules.'));
   const seen = new Set<string>();
   const grouped = GROUPS.map((g) => {
-    const rows = (settings.data ?? []).filter((s) => !seen.has(s.key) && g.match(s.key));
+    const rows = (settings.data ?? []).filter(
+      // sectors.active is a legacy copy: sectors open and close on the Sectors page.
+      (s) => s.key !== 'sectors.active' && !seen.has(s.key) && g.match(s.key),
+    );
     rows.forEach((s) => seen.add(s.key));
     return { ...g, rows };
   }).filter((g) => g.rows.length);
@@ -78,6 +115,14 @@ export function SettingsAdmin() {
     <div className="space-y-6">
       {message ? <Alert tone={message.tone}>{message.text}</Alert> : null}
       {settings.error ? <Alert tone="danger">{settings.error.message}</Alert> : null}
+      <ModulesCard
+        flags={flags.data ?? []}
+        onChanged={() => {
+          flags.reload();
+          platformConfigChanged();
+        }}
+        onError={(text) => setMessage({ tone: 'danger', text })}
+      />
       {grouped.map((g) => (
         <Card key={g.title} title={g.title} description={g.description}>
           <ul className="divide-y divide-border">
@@ -89,6 +134,7 @@ export function SettingsAdmin() {
                 onSaved={(text) => {
                   setMessage({ tone: 'success', text });
                   settings.reload();
+                  platformConfigChanged();
                 }}
                 onError={(text) => setMessage({ tone: 'danger', text })}
               />
@@ -97,11 +143,11 @@ export function SettingsAdmin() {
         </Card>
       ))}
       <Card
-        title="Feature flags"
-        description="Turn parts of NearFeeds on or off without a release."
+        title="Other feature flags"
+        description="Developer switches for features that are still being set up."
       >
         <ul className="divide-y divide-border">
-          {flags.data?.map((f) => (
+          {otherFlags.map((f) => (
             <li
               key={f.key}
               className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm"
@@ -132,7 +178,7 @@ export function SettingsAdmin() {
               </Button>
             </li>
           ))}
-          {flags.data?.length === 0 ? (
+          {flags.data && otherFlags.length === 0 ? (
             <li className="py-3 text-sm text-muted-foreground">No flags yet.</li>
           ) : null}
         </ul>
@@ -196,6 +242,45 @@ function SettingRow({
       >
         {on ? 'On' : 'Off'}
       </Button>
+    );
+  } else if (s.key === PS.ANNOUNCEMENT) {
+    control = (
+      <div className="w-full space-y-2 sm:w-96">
+        <Textarea
+          aria-label={name}
+          rows={2}
+          maxLength={ANNOUNCEMENT_MAX}
+          placeholder="For example: Dashain holiday: job approvals may take a little longer."
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+        />
+        <div className="flex items-center gap-2">
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={pending}
+            onClick={() => void save(draft.trim())}
+          >
+            {draft.trim() ? 'Show announcement' : 'Save'}
+          </Button>
+          {String(s.value ?? '') ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={pending}
+              onClick={() => {
+                setDraft('');
+                void save('');
+              }}
+            >
+              Hide it
+            </Button>
+          ) : null}
+          <span className="ml-auto text-xs text-muted-foreground">
+            {draft.length}/{ANNOUNCEMENT_MAX}
+          </span>
+        </div>
+      </div>
     );
   } else if (Array.isArray(s.value)) {
     control = (
@@ -298,5 +383,125 @@ function SettingRow({
         </div>
       ) : null}
     </li>
+  );
+}
+
+/** Sectors that are whole features rather than places to explore. */
+const FEATURE_SECTORS: { slug: string; label: string; description: string }[] = [
+  {
+    slug: 'walk',
+    label: 'Walk Together',
+    description: 'Adults find people nearby to walk with, with invites, blocks and reports.',
+  },
+  {
+    slug: 'earn',
+    label: 'Earn: reels and sponsored ads',
+    description: 'Short videos, sponsored reels organizations run, and points for watching.',
+  },
+];
+
+/** One place to switch whole parts of NearFeeds on or off. */
+function ModulesCard({
+  flags,
+  onChanged,
+  onError,
+}: {
+  flags: Flag[];
+  onChanged: () => void;
+  onError: (text: string) => void;
+}) {
+  const sectors = useApi<Sector[]>('/admin/sectors');
+  const [busy, setBusy] = useState<string | null>(null);
+
+  const run = async (key: string, fn: () => Promise<unknown>) => {
+    setBusy(key);
+    try {
+      await fn();
+      onChanged();
+    } catch (e) {
+      onError(friendlyError(e, 'Could not save.'));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const rows: {
+    key: string;
+    label: string;
+    description: string;
+    on: boolean;
+    toggle: () => Promise<unknown>;
+  }[] = [
+    ...PLATFORM_MODULES.map((m) => {
+      const on = flags.find((f) => f.key === moduleFlagKey(m))?.enabled ?? true;
+      return {
+        key: m,
+        label: MODULE_INFO[m].label,
+        description: MODULE_INFO[m].description,
+        on,
+        toggle: () =>
+          api(`/admin/feature-flags/${moduleFlagKey(m)}`, {
+            method: 'PATCH',
+            body: { enabled: !on },
+          }),
+      };
+    }),
+    ...FEATURE_SECTORS.flatMap((f) => {
+      const sector = sectors.data?.find((x) => x.slug === f.slug);
+      if (!sector) return [];
+      return [
+        {
+          key: f.slug,
+          label: f.label,
+          description: f.description,
+          on: sector.isActive,
+          toggle: async () => {
+            await api(`/admin/sectors/${f.slug}`, {
+              method: 'PATCH',
+              body: { isActive: !sector.isActive },
+            });
+            sectors.reload();
+          },
+        },
+      ];
+    }),
+  ];
+
+  return (
+    <Card
+      title="Parts of NearFeeds"
+      description="Switch whole features on or off for everyone. Nothing is deleted: switching back on brings everything back. Admin tools stay available so you can still moderate."
+    >
+      <ul className="divide-y divide-border">
+        {rows.map((r) => (
+          <li key={r.key} className="flex items-center justify-between gap-4 py-3 text-sm">
+            <div className="min-w-0">
+              <p className="font-medium">{r.label}</p>
+              <p className="text-muted-foreground">{r.description}</p>
+            </div>
+            <Switch
+              checked={r.on}
+              disabled={busy === r.key}
+              aria-label={r.label}
+              onChange={() => void run(r.key, r.toggle)}
+            />
+          </li>
+        ))}
+        <li className="flex items-center justify-between gap-4 py-3 text-sm">
+          <div className="min-w-0">
+            <p className="font-medium">Explore nearby places</p>
+            <p className="text-muted-foreground">
+              Restaurants, stays, shops, offers, tours and more open one sector at a time.
+            </p>
+          </div>
+          <Link
+            href={'/admin/sectors' as Route}
+            className="shrink-0 text-sm font-medium text-primary hover:underline"
+          >
+            Open sectors
+          </Link>
+        </li>
+      </ul>
+    </Card>
   );
 }

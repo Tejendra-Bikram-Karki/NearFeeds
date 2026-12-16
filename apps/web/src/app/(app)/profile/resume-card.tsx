@@ -3,7 +3,7 @@
 import { DOCUMENT_RULES } from '@nearfeeds/constants';
 import { Alert, Button, Card } from '@nearfeeds/ui';
 import { useRef, useState } from 'react';
-import { api } from '../../../lib/api-client';
+import { api, friendlyError } from '../../../lib/api-client';
 import type { CandidateProfile } from '../../../lib/types';
 import { openDocument, uploadDocument } from '../../../lib/upload';
 import type { OnProfile } from './profile-editor';
@@ -46,7 +46,7 @@ export function ResumeCard({
       await setResume(doc.id);
       setMessage({ tone: 'success', text: 'Resume uploaded.' });
     } catch (e) {
-      setMessage({ tone: 'danger', text: e instanceof Error ? e.message : 'The upload failed.' });
+      setMessage({ tone: 'danger', text: friendlyError(e, 'The upload failed.') });
     } finally {
       setBusy(false);
       if (input.current) input.current.value = '';
@@ -59,7 +59,7 @@ export function ResumeCard({
     try {
       await setResume(null);
     } catch (e) {
-      setMessage({ tone: 'danger', text: e instanceof Error ? e.message : 'Could not remove.' });
+      setMessage({ tone: 'danger', text: friendlyError(e, 'Could not remove.') });
     } finally {
       setBusy(false);
     }

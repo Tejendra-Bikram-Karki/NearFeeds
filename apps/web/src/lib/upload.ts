@@ -1,4 +1,4 @@
-import { api } from './api-client';
+import { api, isOffline, OFFLINE_MESSAGE } from './api-client';
 
 export interface UploadedDocument {
   id: string;
@@ -32,6 +32,12 @@ export async function uploadDocument(
     method: 'PUT',
     headers: created.data.upload.headers,
     body: file,
+  }).catch(() => {
+    throw new Error(
+      isOffline()
+        ? OFFLINE_MESSAGE
+        : 'The upload could not reach storage. Check your connection and try again.',
+    );
   });
   if (!put.ok) throw new Error('The upload failed. Please try again.');
   const done = await api<{ data: UploadedDocument }>(

@@ -18,6 +18,7 @@ import { CountUp } from './home/count-up';
 import { LiveBoard, type PulseItem } from './home/live-board';
 import { SearchConsole } from './home/search-console';
 import { PlatformStatus } from './platform-status';
+import { hasSessionCookie } from '../../lib/session';
 
 // The footer shows live API status, so this page renders per request.
 export const dynamic = 'force-dynamic';
@@ -148,7 +149,11 @@ const FAQ = [
 
 export default async function HomePage() {
   const base = siteUrl();
-  const [stats, sectors] = await Promise.all([homeStats(), openSectors()]);
+  const [stats, sectors, signedIn] = await Promise.all([
+    homeStats(),
+    openSectors(),
+    hasSessionCookie(),
+  ]);
   const openMore = (sectors ?? []).filter((x) => x.slug !== 'jobs');
   const openSlugs = new Set(openMore.map((x) => x.slug));
   const soon = PLANNED_SECTORS.filter((x) => !openSlugs.has(x.slug));
@@ -254,7 +259,8 @@ export default async function HomePage() {
                     stats.community?.members ?? 0,
                     '🧑‍🤝‍🧑',
                     'from-emerald-500 to-teal-500',
-                    '/register',
+                    // Members see who is posting nearby; visitors are invited to join.
+                    signedIn ? '/feed' : '/register?next=/feed',
                   ],
                   [
                     'Posts this week',
@@ -499,7 +505,7 @@ export default async function HomePage() {
           <h2 id="how-title" className="mt-1 mb-6 text-2xl font-bold tracking-tight sm:text-3xl">
             Built for both sides of the counter
           </h2>
-          <AudienceTabs />
+          <AudienceTabs signedIn={signedIn} />
         </section>
 
         {/* Features */}
@@ -636,17 +642,19 @@ export default async function HomePage() {
               Your next opportunity is around the corner
             </h2>
             <p className="relative mx-auto mt-3 max-w-xl opacity-90">
-              Join free in a minute. Find work nearby, or post your first job today.
+              {signedIn
+                ? 'Pick up where you left off: new matches, messages and posts are waiting.'
+                : 'Join free in a minute. Find work nearby, or post your first job today.'}
             </p>
             <div className="relative mt-8 flex flex-wrap justify-center gap-3">
               <Link
-                href="/register"
+                href={signedIn ? '/dashboard' : '/register'}
                 className={cn(
                   buttonVariants({ size: 'lg' }),
                   'bg-surface text-primary hover:bg-primary-soft',
                 )}
               >
-                Get started free
+                {signedIn ? 'Go to your dashboard' : 'Get started free'}
               </Link>
               <Link
                 href="/employer"

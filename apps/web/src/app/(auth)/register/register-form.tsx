@@ -11,13 +11,13 @@ import { useForm } from 'react-hook-form';
 import type { z } from 'zod';
 import { SubmitButton } from '../../../components/submit-button';
 import { api } from '../../../lib/api-client';
-import { applyApiError } from '../../../lib/forms';
+import { applyApiError, safeNext } from '../../../lib/forms';
 import { browserCountry, browserTimeZone } from '../../../lib/geo';
 
 type FormIn = z.input<typeof registerSchema>;
 type FormOut = z.output<typeof registerSchema>;
 
-export function RegisterForm() {
+export function RegisterForm({ next }: { next?: string | undefined }) {
   const router = useRouter();
   const [formError, setFormError] = useState<string | null>(null);
   const [phoneCountry, setPhoneCountry] = useState('');
@@ -57,7 +57,8 @@ export function RegisterForm() {
     try {
       await api('/auth/register', { body: values });
       const identifier = values.email ?? values.phone ?? '';
-      router.push(`/verify?identifier=${encodeURIComponent(identifier)}` as Route);
+      const then = next ? `&next=${encodeURIComponent(safeNext(next))}` : '';
+      router.push(`/verify?identifier=${encodeURIComponent(identifier)}${then}` as Route);
     } catch (error) {
       setFormError(applyApiError(error, setError, ['fullName', 'email', 'phone', 'password']));
     }

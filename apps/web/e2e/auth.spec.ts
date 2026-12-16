@@ -59,6 +59,33 @@ test('signed-out visitors are sent to log in, then back', async ({ page }) => {
   await expect(page).toHaveURL(/\/account\/security$/);
 });
 
+test('signed-in members skip log in and sign up, and links lead to the right place', async ({
+  page,
+}) => {
+  const { email, password, session } = await apiSignUp('signedin');
+  await session.dispose();
+  await page.goto('/');
+  // Hidden on small phones, so read the link itself rather than by role.
+  await expect(page.locator('header a', { hasText: 'For organizations' })).toHaveAttribute(
+    'href',
+    '/pricing',
+  );
+  await page.goto('/login?next=%2Ffeed');
+  await page.getByLabel('Email or mobile number').fill(email);
+  await page.getByLabel('Password').fill(password);
+  await page.getByRole('button', { name: 'Log in' }).click();
+  await expect(page).toHaveURL(/\/feed$/);
+
+  await page.goto('/register');
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.goto('/login?next=%2F%2Fevil.example');
+  await expect(page).toHaveURL(/localhost:\d+\/dashboard$/);
+
+  await page.goto('/');
+  await expect(page.getByRole('link', { name: 'Go to your dashboard' })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Members nearby/ })).toHaveAttribute('href', '/feed');
+});
+
 test('AT-17: disabling an account signs the user out at once and blocks login', async ({
   page,
 }) => {

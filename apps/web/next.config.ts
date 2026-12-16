@@ -65,6 +65,10 @@ const nextConfig: NextConfig = {
           ...(isProd
             ? [{ key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains' }]
             : []),
+          // A test copy (SEARCH_INDEXING=off) is never indexed.
+          ...(process.env['SEARCH_INDEXING'] === 'off'
+            ? [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }]
+            : []),
         ],
       },
       {

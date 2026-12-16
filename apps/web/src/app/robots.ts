@@ -44,6 +44,10 @@ const AI_CRAWLERS = [
 /** Public pages are open to search engines; signed-in areas and the API are not. */
 export default function robots(): MetadataRoute.Robots {
   const base = siteUrl();
+  // A test copy (SEARCH_INDEXING=off) stays out of search engines and AI answers.
+  if (process.env['SEARCH_INDEXING'] === 'off') {
+    return { rules: [{ userAgent: '*', disallow: '/' }] };
+  }
   return {
     rules: [
       { userAgent: AI_CRAWLERS, allow: ['/', '/llms.txt'], disallow: PRIVATE },

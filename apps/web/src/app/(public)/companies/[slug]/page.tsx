@@ -3,7 +3,8 @@ import { Badge } from '@nearfeeds/ui';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
-import { JobCardView } from '@/components/job-card';
+import { CompanyMark, JobCardView } from '@/components/job-card';
+import { HeroStat, SectionHead } from '@/components/page-hero';
 import { ListingCardView } from '@/components/listing-card';
 import { SiteFooter } from '@/components/site-footer';
 import { SiteHeader } from '@/components/site-header';
@@ -128,6 +129,8 @@ export default async function CompanyPage({ params }: { params: Promise<{ slug: 
     org.size ? LABELS.companySize[org.size] : null,
     org.foundedYear ? `Founded ${org.foundedYear}` : null,
   ].filter(Boolean);
+  const head = org.branches.find((b) => b.isHeadquarters) ?? org.branches[0];
+  const hq = head ? place(head.location) : '';
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -136,89 +139,188 @@ export default async function CompanyPage({ params }: { params: Promise<{ slug: 
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: jsonLdString(jsonLd) }}
       />
-      <main className="mx-auto w-full max-w-5xl flex-1 space-y-8 px-4 py-10 sm:px-6">
-        <div>
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-3xl font-semibold tracking-tight">{org.name}</h1>
-            {org.verification === 'verified' ? <VerificationBadge status="verified" /> : null}
+      <main className="mx-auto w-full max-w-6xl flex-1 space-y-10 px-4 py-8 sm:px-6">
+        <section className="nf-hero relative overflow-hidden rounded-3xl px-6 py-8 shadow-xl shadow-primary/10 sm:px-10 sm:py-10">
+          <div aria-hidden className="nf-hero-grid pointer-events-none absolute inset-0" />
+          <div className="relative grid gap-8 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
+            <div className="flex min-w-0 flex-col gap-5 sm:flex-row sm:items-center">
+              <CompanyMark
+                name={org.name}
+                className="size-20 shrink-0 rounded-2xl text-2xl ring-4 ring-white/15"
+              />
+              <div className="min-w-0">
+                <p className="text-xs font-semibold tracking-[0.18em] text-violet-200 uppercase">
+                  {LABELS.organizationType[org.type]}
+                  {org.industry ? ` · ${org.industry}` : ''}
+                </p>
+                <div className="mt-1 flex flex-wrap items-center gap-3">
+                  <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{org.name}</h1>
+                  {org.verification === 'verified' ? <VerificationBadge status="verified" /> : null}
+                </div>
+                <div className="mt-3 flex flex-wrap gap-2 text-xs">
+                  {[
+                    org.size ? LABELS.companySize[org.size] : null,
+                    org.foundedYear ? `Founded ${org.foundedYear}` : null,
+                  ]
+                    .filter(Boolean)
+                    .map((f) => (
+                      <span key={String(f)} className="nf-glass rounded-full px-3 py-1">
+                        {f}
+                      </span>
+                    ))}
+                  {hq ? (
+                    <span className="nf-glass rounded-full px-3 py-1">
+                      <span aria-hidden>📍 </span>
+                      {hq}
+                    </span>
+                  ) : null}
+                  {org.website ? (
+                    <a
+                      href={org.website}
+                      rel="nofollow noopener"
+                      target="_blank"
+                      className="nf-glass rounded-full px-3 py-1 hover:bg-white/15"
+                    >
+                      <span aria-hidden>🔗 </span>
+                      {org.website.replace(/^https?:\/\//, '').replace(/\/$/, '')}
+                    </a>
+                  ) : null}
+                </div>
+              </div>
+            </div>
+            <div className="grid grid-cols-3 gap-3">
+              <HeroStat icon="💼" label="Open jobs" value={jobs.length} />
+              <HeroStat icon="📍" label="Locations" value={org.branches.length} />
+              <HeroStat icon="🛍️" label="Listings" value={listings.length} />
+            </div>
           </div>
-          <p className="mt-2 text-muted-foreground">{facts.join(' · ')}</p>
-          {org.website ? (
-            <a
-              href={org.website}
-              rel="nofollow noopener"
-              target="_blank"
-              className="mt-2 inline-block text-sm underline"
-            >
-              {org.website.replace(/^https?:\/\//, '')}
-            </a>
-          ) : null}
-          <div className="mt-3">
-            <ReportButton
-              targetType="organization"
-              targetId={org.id}
-              label="Report this organization"
-            />
-          </div>
-        </div>
-        {org.description ? (
-          <section>
-            <h2 className="font-semibold">About</h2>
-            <p className="mt-2 whitespace-pre-line">{org.description}</p>
-          </section>
-        ) : null}
-        {org.branches.length ? (
-          <section>
-            <h2 className="font-semibold">Locations</h2>
-            <ul className="mt-3 grid gap-3 sm:grid-cols-2">
-              {org.branches.map((b) => (
-                <li key={b.id} className="rounded-lg border border-border bg-surface p-4 text-sm">
-                  <p className="flex items-center gap-2 font-medium">
-                    {b.name}
-                    {b.isHeadquarters ? <Badge tone="success">Head office</Badge> : null}
-                  </p>
-                  <p className="text-muted-foreground">
-                    {[
-                      b.location.municipality,
-                      b.location.district,
-                      b.location.countryCode ? countryName(b.location.countryCode) : null,
-                    ]
-                      .filter(Boolean)
-                      .join(', ') || 'Location not given'}
-                  </p>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ) : null}
-        <section>
-          <h2 className="font-semibold">Open jobs</h2>
-          {jobs.length ? (
-            <ul className="mt-3 space-y-3">
-              {jobs.map((job) => (
-                <li key={job.id}>
-                  <JobCardView job={job} />
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="mt-2 text-sm text-muted-foreground">No open jobs right now.</p>
-          )}
         </section>
-        {listings.length ? (
-          <section>
-            <h2 className="font-semibold">Places, offers and trips</h2>
-            <ul className="mt-3 grid gap-4 sm:grid-cols-2">
-              {listings.map((l) => (
-                <li key={l.id}>
-                  <ListingCardView listing={l} />
-                </li>
-              ))}
-            </ul>
-          </section>
-        ) : null}
+
+        <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
+          <div className="min-w-0 space-y-10">
+            <section aria-labelledby="jobs-head" className="space-y-4">
+              <SectionHead
+                eyebrow="Hiring now"
+                title="Open jobs"
+                id="jobs-head"
+                description={
+                  jobs.length
+                    ? `${jobs.length} ${jobs.length === 1 ? 'role' : 'roles'} you can apply for today.`
+                    : undefined
+                }
+              />
+              {jobs.length ? (
+                <ul className="space-y-3">
+                  {jobs.map((job) => (
+                    <li key={job.id}>
+                      <JobCardView job={job} />
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <div className="nf-card p-8 text-center">
+                  <p className="text-3xl" aria-hidden>
+                    🌱
+                  </p>
+                  <p className="mt-2 font-medium">No open jobs right now.</p>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Check back soon, or browse other jobs near you.
+                  </p>
+                </div>
+              )}
+            </section>
+            {listings.length ? (
+              <section aria-labelledby="listings-head" className="space-y-4">
+                <SectionHead
+                  eyebrow="Visit them"
+                  title="Places, offers and trips"
+                  id="listings-head"
+                />
+                <ul className="grid gap-4 sm:grid-cols-2">
+                  {listings.map((l) => (
+                    <li key={l.id}>
+                      <ListingCardView listing={l} />
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
+          </div>
+
+          <aside className="space-y-4 lg:sticky lg:top-20 lg:self-start">
+            {org.description ? (
+              <section className="nf-card p-6">
+                <h2 className="font-semibold">About</h2>
+                <p className="mt-2 text-sm leading-relaxed whitespace-pre-line text-muted-foreground">
+                  {org.description}
+                </p>
+              </section>
+            ) : null}
+            {facts.length ? (
+              <section className="nf-card p-6">
+                <h2 className="font-semibold">At a glance</h2>
+                <dl className="mt-3 space-y-2 text-sm">
+                  <Fact label="Type" value={LABELS.organizationType[org.type]} />
+                  {org.industry ? <Fact label="Industry" value={org.industry} /> : null}
+                  {org.size ? <Fact label="Size" value={LABELS.companySize[org.size]} /> : null}
+                  {org.foundedYear ? (
+                    <Fact label="Founded" value={String(org.foundedYear)} />
+                  ) : null}
+                </dl>
+              </section>
+            ) : null}
+            {org.branches.length ? (
+              <section className="nf-card p-6">
+                <h2 className="font-semibold">Locations</h2>
+                <ul className="mt-3 space-y-3">
+                  {org.branches.map((b) => (
+                    <li key={b.id} className="flex gap-3 text-sm">
+                      <span
+                        aria-hidden
+                        className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary/10"
+                      >
+                        {b.isHeadquarters ? '🏢' : '📍'}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="flex flex-wrap items-center gap-2 font-medium">
+                          {b.name}
+                          {b.isHeadquarters ? <Badge tone="success">Head office</Badge> : null}
+                        </p>
+                        <p className="text-muted-foreground">
+                          {place(b.location) || 'Location not given'}
+                        </p>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
+            <div className="px-1">
+              <ReportButton
+                targetType="organization"
+                targetId={org.id}
+                label="Report this organization"
+              />
+            </div>
+          </aside>
+        </div>
       </main>
       <SiteFooter />
+    </div>
+  );
+}
+
+function place(l: PublicOrganization['branches'][number]['location']): string {
+  return [l.municipality, l.district, l.countryCode ? countryName(l.countryCode) : null]
+    .filter(Boolean)
+    .join(', ');
+}
+
+function Fact({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex justify-between gap-3 border-b border-border/60 pb-2 last:border-0 last:pb-0">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="text-right font-medium">{value}</dd>
     </div>
   );
 }

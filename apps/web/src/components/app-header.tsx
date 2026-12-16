@@ -123,7 +123,7 @@ export function AppHeader() {
     <>
       <header
         ref={headerRef}
-        className="sticky top-0 z-40 border-b border-border bg-surface/90 backdrop-blur"
+        className="sticky top-0 z-40 border-b border-border/70 bg-surface/80 shadow-[0_1px_12px_-6px_rgb(102_41_250/0.15)] backdrop-blur-xl"
       >
         <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-3 px-4 sm:px-6">
           <div className="flex min-w-0 items-center gap-4">
@@ -196,7 +196,7 @@ export function AppHeader() {
           aria-label="Main"
           className="mx-auto hidden max-w-5xl overflow-x-auto px-2 sm:px-4 md:block"
         >
-          <ul className="flex gap-1">
+          <ul className="flex gap-1 pb-2">
             {links.map((item) => {
               const active = isActive(pathname, item.href);
               return (
@@ -205,10 +205,10 @@ export function AppHeader() {
                     href={item.href}
                     aria-current={active ? 'page' : undefined}
                     className={cn(
-                      'inline-block border-b-2 px-3 py-2.5 text-sm font-medium whitespace-nowrap',
+                      'inline-block rounded-full px-3.5 py-1.5 text-sm font-medium whitespace-nowrap transition-all',
                       active
-                        ? 'border-primary text-primary'
-                        : 'border-transparent text-muted-foreground hover:text-foreground',
+                        ? 'bg-gradient-to-r from-primary to-[#9b6bff] text-white shadow-md shadow-primary/30'
+                        : 'text-muted-foreground hover:bg-primary/5 hover:text-primary',
                     )}
                   >
                     {item.label}

@@ -15,7 +15,8 @@ export const metadata: Metadata = { robots: { index: false, follow: false } };
 export default function AuthLayout({ children }: { children: ReactNode }) {
   return (
     <div className="grid min-h-dvh lg:grid-cols-[1fr_1.1fr]">
-      <aside className="relative hidden overflow-hidden bg-gradient-to-br from-primary to-primary-hover p-12 text-primary-foreground lg:flex lg:flex-col lg:justify-between">
+      <aside className="nf-hero relative hidden overflow-hidden p-12 lg:flex lg:flex-col lg:justify-between">
+        <div aria-hidden className="nf-hero-grid pointer-events-none absolute inset-0" />
         <div
           aria-hidden
           className="pointer-events-none absolute -right-24 -bottom-24 size-96 rounded-full bg-accent/30 blur-3xl"
@@ -23,14 +24,14 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
         <p className="relative text-xl font-semibold tracking-tight">NearFeeds</p>
         <div className="relative">
           <h2 className="max-w-md text-4xl leading-tight font-bold tracking-tight">
-            Opportunities around you.
+            Opportunities <span className="nf-gradient-text">around you.</span>
           </h2>
           <ul className="mt-8 max-w-md space-y-4">
             {POINTS.map(([icon, text]) => (
               <li key={text} className="flex items-start gap-3 text-base opacity-95">
                 <span
                   aria-hidden
-                  className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-white/15"
+                  className="nf-glass flex size-9 shrink-0 items-center justify-center rounded-xl"
                 >
                   {icon}
                 </span>

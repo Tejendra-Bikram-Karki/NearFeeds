@@ -11,7 +11,10 @@ export interface CardProps extends Omit<HTMLAttributes<HTMLElement>, 'title'> {
 export function Card({ title, description, actions, className, children, ...props }: CardProps) {
   return (
     <section
-      className={cn('rounded-lg border border-border bg-surface p-5 sm:p-6', className)}
+      className={cn(
+        'rounded-2xl border border-border bg-surface p-5 shadow-[0_1px_2px_rgb(23_21_31/0.04),0_8px_24px_-16px_rgb(102_41_250/0.18)] transition-shadow sm:p-6',
+        className,
+      )}
       {...props}
     >
       {title || actions ? (

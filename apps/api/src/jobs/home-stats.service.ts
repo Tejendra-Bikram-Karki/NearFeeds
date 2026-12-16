@@ -31,31 +31,35 @@ export class HomeStatsService {
       organization: { status: 'active' as const },
       job: { isNot: null },
     };
-    const [liveJobs, companies, categories, latest, areas] = await Promise.all([
-      this.prisma.listing.count({ where: live }),
-      this.prisma.organization.count({
-        where: {
-          status: 'active',
-          listings: { some: { status: 'published', expiresAt: { gt: now }, job: { isNot: null } } },
-        },
-      }),
-      this.prisma.category.findMany({
-        where: { isActive: true, sector: { slug: 'jobs' } },
-        select: {
-          id: true,
-          slug: true,
-          name: true,
-          _count: { select: { listings: { where: live } } },
-        },
-        orderBy: { sortOrder: 'asc' },
-      }),
-      this.prisma.listing.findMany({
-        where: live,
-        select: JOB_CARD_SELECT,
-        orderBy: { publishedAt: 'desc' },
-        take: 6,
-      }),
-      this.prisma.$queryRaw<{ district: string; jobs: bigint }[]>`
+    const weekAgo = new Date(now.getTime() - 7 * 86_400_000);
+    const [liveJobs, companies, categories, latest, areas, postsThisWeek, recentPosts, members] =
+      await Promise.all([
+        this.prisma.listing.count({ where: live }),
+        this.prisma.organization.count({
+          where: {
+            status: 'active',
+            listings: {
+              some: { status: 'published', expiresAt: { gt: now }, job: { isNot: null } },
+            },
+          },
+        }),
+        this.prisma.category.findMany({
+          where: { isActive: true, sector: { slug: 'jobs' } },
+          select: {
+            id: true,
+            slug: true,
+            name: true,
+            _count: { select: { listings: { where: live } } },
+          },
+          orderBy: { sortOrder: 'asc' },
+        }),
+        this.prisma.listing.findMany({
+          where: live,
+          select: JOB_CARD_SELECT,
+          orderBy: { publishedAt: 'desc' },
+          take: 6,
+        }),
+        this.prisma.$queryRaw<{ district: string; jobs: bigint }[]>`
         SELECT l.district, count(*) AS jobs
         FROM market.listings li
         JOIN org.branches b ON b.id = li.branch_id
@@ -67,13 +71,41 @@ export class HomeStatsService {
         GROUP BY l.district
         ORDER BY jobs DESC, l.district
         LIMIT 12`,
-    ]);
+        this.prisma.post.count({ where: { status: 'published', createdAt: { gte: weekAgo } } }),
+        // Only the kind, area and time: the feed itself stays behind sign-in.
+        this.prisma.post.findMany({
+          where: { status: 'published', repostOfId: null },
+          orderBy: { id: 'desc' },
+          take: 6,
+          select: {
+            id: true,
+            kind: true,
+            createdAt: true,
+            reactionCount: true,
+            commentCount: true,
+            locality: { select: { name: true } },
+          },
+        }),
+        this.prisma.user.count({ where: { status: 'active' } }),
+      ]);
     return {
       liveJobs,
       companies,
       categories: categories.map(({ _count, ...c }) => ({ ...c, jobs: _count.listings })),
       latest: latest.map((row) => jobCard(row, null, null)),
       areas: areas.map((a) => ({ district: a.district, jobs: Number(a.jobs) })),
+      community: {
+        members,
+        postsThisWeek,
+        recent: recentPosts.map((p) => ({
+          id: p.id,
+          kind: p.kind,
+          area: p.locality.name,
+          at: p.createdAt,
+          reactions: p.reactionCount,
+          comments: p.commentCount,
+        })),
+      },
     };
   }
 }

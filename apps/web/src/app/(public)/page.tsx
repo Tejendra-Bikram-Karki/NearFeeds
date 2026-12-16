@@ -1,19 +1,21 @@
-import { APP_NAME, APP_TAGLINE, SECTOR_EMOJI } from '@nearfeeds/constants';
+import { APP_NAME, APP_TAGLINE, POST_KIND_LABELS, SECTOR_EMOJI } from '@nearfeeds/constants';
 import { buttonVariants, cn } from '@nearfeeds/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { Suspense } from 'react';
 import { JobCardView } from '../../components/job-card';
+import { ListingCardView } from '../../components/listing-card';
+import { SectionHead } from '../../components/page-hero';
 import { SiteFooter } from '../../components/site-footer';
 import { SiteHeader } from '../../components/site-header';
 import { placeSlug } from '../../lib/browse';
-import { PLANNED_SECTORS, openSectors } from '../../lib/sectors';
-import type { JobCard } from '../../lib/types';
+import { PLANNED_SECTORS, openSectors, sectorListings } from '../../lib/sectors';
+import type { JobCard, ListingCard } from '../../lib/types';
 import { apiBase, jsonLdString, siteUrl } from '@/lib/seo';
 import { AudienceTabs } from './home/audience-tabs';
 import { CountUp } from './home/count-up';
-import { HeroSearch } from './home/hero-search';
-import { Radar } from './home/radar';
+import { LiveBoard, type PulseItem } from './home/live-board';
+import { SearchConsole } from './home/search-console';
 import { PlatformStatus } from './platform-status';
 
 // The footer shows live API status, so this page renders per request.
@@ -25,6 +27,24 @@ interface HomeStats {
   categories: { id: string; slug: string; name: string; jobs: number }[];
   latest: JobCard[];
   areas: { district: string; jobs: number }[];
+  /** Absent on older API responses. */
+  community?: { members: number; postsThisWeek: number; recent: PulseItem[] };
+}
+
+const POST_ICON: Record<PulseItem['kind'], string> = {
+  update: '📣',
+  hiring: '💼',
+  seeking: '🙋',
+  question: '❓',
+};
+
+/** The newest places, offers and tours across the open sectors, newest first. */
+async function latestPlaces(slugs: string[]): Promise<ListingCard[]> {
+  const pages = await Promise.all(slugs.slice(0, 6).map((slug) => sectorListings(slug)));
+  return pages
+    .flatMap((p) => p?.data.slice(0, 3) ?? [])
+    .sort((a, b) => (b.publishedAt ?? '').localeCompare(a.publishedAt ?? ''))
+    .slice(0, 6);
 }
 
 async function homeStats(): Promise<HomeStats | null> {
@@ -130,6 +150,9 @@ export default async function HomePage() {
   const openMore = (sectors ?? []).filter((x) => x.slug !== 'jobs');
   const openSlugs = new Set(openMore.map((x) => x.slug));
   const soon = PLANNED_SECTORS.filter((x) => !openSlugs.has(x.slug));
+  const businessSectors = openMore.filter((x) => !['walk', 'earn'].includes(x.slug));
+  const places = await latestPlaces(businessSectors.map((x) => x.slug));
+  const pulse = stats?.community?.recent ?? [];
   const categories = (stats?.categories ?? [])
     .slice()
     .sort((a, b) => b.jobs - a.jobs)
@@ -175,66 +198,195 @@ export default async function HomePage() {
 
       <main className="flex-1">
         {/* Hero */}
-        <section className="relative overflow-hidden border-b border-border bg-surface">
-          <div
-            aria-hidden
-            className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_1px_1px,var(--color-border)_1px,transparent_0)] [background-size:24px_24px] [mask-image:linear-gradient(to_bottom,black,transparent)]"
-          />
-          <div
-            aria-hidden
-            className="pointer-events-none absolute -top-40 -right-32 size-[36rem] rounded-full bg-primary/10 blur-3xl"
-          />
-          <div className="relative mx-auto grid max-w-6xl gap-10 px-4 pt-14 pb-16 sm:px-6 sm:pt-20 lg:grid-cols-[1.25fr_1fr] lg:items-center">
+        <section className="nf-hero relative overflow-hidden">
+          <div aria-hidden className="nf-hero-grid pointer-events-none absolute inset-0" />
+          <div className="relative mx-auto grid max-w-6xl gap-12 px-4 pt-14 pb-28 sm:px-6 sm:pt-20 lg:grid-cols-[1.2fr_1fr] lg:items-center">
             <div className="animate-nf-fade-up">
-              <p className="inline-flex items-center gap-2 rounded-full border border-border bg-background px-3 py-1 text-sm font-medium">
+              <p className="nf-glass inline-flex items-center gap-2 rounded-full px-3 py-1 text-sm font-medium text-white/90">
                 <span className="relative flex size-2">
-                  <span className="animate-nf-ping absolute inline-flex size-full rounded-full bg-success" />
-                  <span className="relative inline-flex size-2 rounded-full bg-success" />
+                  <span className="animate-nf-ping absolute inline-flex size-full rounded-full bg-emerald-400" />
+                  <span className="relative inline-flex size-2 rounded-full bg-emerald-400" />
                 </span>
                 {stats ? (
                   <span>
-                    <CountUp value={stats.liveJobs} /> jobs live near you
+                    <CountUp value={stats.liveJobs} /> jobs live · {stats.companies} companies
+                    hiring
                   </span>
                 ) : (
                   'Live worldwide'
                 )}
               </p>
-              <h1 className="mt-5 text-4xl font-bold tracking-tight text-balance sm:text-5xl lg:text-6xl">
-                Find work <span className="text-primary">near you.</span>
+              <h1 className="mt-6 text-4xl font-bold tracking-tight text-balance sm:text-5xl lg:text-6xl">
+                Find work <span className="nf-gradient-text animate-nf-shine">near you.</span>
                 <br />
-                Hire people <span className="text-accent-hover">around you.</span>
+                Hire people <span className="text-accent">around you.</span>
               </h1>
-              <p className="mt-4 max-w-xl text-lg text-muted-foreground">
-                {APP_NAME} is the location-first job platform: every opening ranked by how well it
-                fits and how far it is, with a hiring pipeline employers actually enjoy.
+              <p className="mt-5 max-w-xl text-lg text-white/75">
+                {APP_NAME} ranks every opening by how well it fits you and how far it is, and shows
+                the people, places and posts around you too.
               </p>
-              <HeroSearch />
+              <SearchConsole
+                places={businessSectors.map((x) => ({ slug: x.slug, name: x.name }))}
+              />
             </div>
-            <Radar pins={(stats?.latest ?? []).map((j) => ({ title: j.title, area: j.area }))} />
+            <LiveBoard jobs={stats?.latest ?? []} places={places} pulse={pulse} />
           </div>
         </section>
 
         {/* Live numbers */}
         {stats ? (
-          <section
-            aria-label="NearFeeds in numbers"
-            className="border-b border-border bg-background"
-          >
-            <dl className="mx-auto grid max-w-6xl grid-cols-2 gap-6 px-4 py-8 sm:px-6 md:grid-cols-4">
-              {[
-                ['Live jobs', stats.liveJobs],
-                ['Hiring companies', stats.companies],
-                ['Districts hiring', stats.areas.length],
-                ['Job categories', stats.categories.length],
-              ].map(([label, value]) => (
-                <div key={label as string}>
-                  <dt className="text-sm text-muted-foreground">{label}</dt>
-                  <dd className="mt-1 text-3xl font-bold tracking-tight">
-                    <CountUp value={value as number} />
-                  </dd>
-                </div>
+          <section aria-label="NearFeeds in numbers" className="relative z-10 -mt-16 px-4 sm:px-6">
+            <dl className="mx-auto grid max-w-6xl grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+              {(
+                [
+                  ['Live jobs', stats.liveJobs, '💼', 'from-violet-500 to-primary', '/jobs'],
+                  [
+                    'Hiring companies',
+                    stats.companies,
+                    '🏢',
+                    'from-sky-500 to-indigo-500',
+                    '/jobs',
+                  ],
+                  [
+                    'Members nearby',
+                    stats.community?.members ?? 0,
+                    '🧑‍🤝‍🧑',
+                    'from-emerald-500 to-teal-500',
+                    '/register',
+                  ],
+                  [
+                    'Posts this week',
+                    stats.community?.postsThisWeek ?? 0,
+                    '📣',
+                    'from-amber-500 to-accent',
+                    '/feed',
+                  ],
+                ] as const
+              ).map(([label, value, icon, tone, href]) => (
+                <Link
+                  key={label}
+                  href={href as Route}
+                  className="nf-card nf-card-hover group relative overflow-hidden p-5"
+                >
+                  <span
+                    aria-hidden
+                    className={cn('absolute inset-x-0 top-0 h-1 bg-gradient-to-r opacity-80', tone)}
+                  />
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <dt className="text-sm text-muted-foreground">{label}</dt>
+                      <dd className="mt-1 text-3xl font-bold tracking-tight sm:text-4xl">
+                        <CountUp value={value} />
+                      </dd>
+                    </div>
+                    <span
+                      aria-hidden
+                      className={cn(
+                        'flex size-11 items-center justify-center rounded-xl bg-gradient-to-br text-xl shadow-lg transition group-hover:scale-110',
+                        tone,
+                      )}
+                    >
+                      {icon}
+                    </span>
+                  </div>
+                </Link>
               ))}
             </dl>
+          </section>
+        ) : null}
+
+        {/* Around you right now */}
+        {stats?.latest.length || places.length || pulse.length ? (
+          <section aria-labelledby="nearby" className="mx-auto max-w-6xl px-4 pt-16 sm:px-6">
+            <SectionHead
+              eyebrow="Around you right now"
+              title="Jobs, places and people nearby"
+              id="nearby"
+              action={
+                <Link href="/jobs" className="text-sm font-medium text-primary hover:underline">
+                  Open the job map →
+                </Link>
+              }
+            />
+            <div className="mt-6 grid gap-4 lg:grid-cols-3">
+              <div className="space-y-4 lg:col-span-2">
+                <div className="nf-card p-4">
+                  <div className="mb-3 flex items-center justify-between">
+                    <h3 className="font-semibold">💼 Just posted</h3>
+                    <Link href="/jobs" className="text-xs font-medium text-primary hover:underline">
+                      All jobs
+                    </Link>
+                  </div>
+                  <div className="grid gap-3 md:grid-cols-2">
+                    {(stats?.latest ?? []).slice(0, 4).map((j) => (
+                      <JobCardView key={j.id} job={j} />
+                    ))}
+                  </div>
+                </div>
+                {places.length ? (
+                  <div className="nf-card p-4">
+                    <div className="mb-3 flex items-center justify-between">
+                      <h3 className="font-semibold">📍 Places and offers nearby</h3>
+                      <Link
+                        href={'/explore' as Route}
+                        className="text-xs font-medium text-primary hover:underline"
+                      >
+                        Explore
+                      </Link>
+                    </div>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      {places.slice(0, 2).map((pl) => (
+                        <ListingCardView key={pl.id} listing={pl} />
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+              <div className="space-y-4">
+                {pulse.length ? (
+                  <div className="nf-hero relative overflow-hidden rounded-2xl p-4">
+                    <div className="flex items-center justify-between">
+                      <h3 className="flex items-center gap-2 font-semibold">
+                        <span className="relative flex size-2">
+                          <span className="animate-nf-ping absolute inline-flex size-full rounded-full bg-emerald-400" />
+                          <span className="relative inline-flex size-2 rounded-full bg-emerald-400" />
+                        </span>
+                        Live in the feed
+                      </h3>
+                      <Link
+                        href={'/feed' as Route}
+                        className="text-xs font-medium text-violet-200 hover:underline"
+                      >
+                        Join in
+                      </Link>
+                    </div>
+                    <ul className="mt-3 space-y-2">
+                      {pulse.slice(0, 5).map((p) => (
+                        <li
+                          key={p.id}
+                          className="nf-glass flex items-center gap-3 rounded-xl px-3 py-2 text-sm"
+                        >
+                          <span aria-hidden className="text-lg">
+                            {POST_ICON[p.kind]}
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate font-medium">
+                              {POST_KIND_LABELS[p.kind]}
+                            </span>
+                            <span className="block truncate text-xs text-white/60">
+                              {p.area} · {p.reactions} reactions · {p.comments} comments
+                            </span>
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                    <p className="mt-3 text-xs text-white/55">
+                      Log in to read posts from people near you.
+                    </p>
+                  </div>
+                ) : null}
+              </div>
+            </div>
           </section>
         ) : null}
 
@@ -259,7 +411,7 @@ export default async function HomePage() {
                 <li key={c.id}>
                   <Link
                     href={`/jobs/category/${c.slug}` as Route}
-                    className="group flex h-full items-center gap-3 rounded-2xl border border-border bg-surface p-4 transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-lg hover:shadow-primary/5"
+                    className="nf-card nf-card-hover group flex h-full items-center gap-3 p-4"
                   >
                     <span
                       aria-hidden
@@ -277,20 +429,6 @@ export default async function HomePage() {
                 </li>
               ))}
             </ul>
-          </section>
-        ) : null}
-
-        {/* Latest jobs */}
-        {stats?.latest.length ? (
-          <section aria-labelledby="latest" className="mx-auto max-w-6xl px-4 pt-16 sm:px-6">
-            <h2 id="latest" className="text-2xl font-bold tracking-tight sm:text-3xl">
-              Just posted
-            </h2>
-            <div className="mt-6 grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-              {stats.latest.map((j) => (
-                <JobCardView key={j.id} job={j} />
-              ))}
-            </div>
           </section>
         ) : null}
 
@@ -317,11 +455,18 @@ export default async function HomePage() {
               <li
                 key={f.title}
                 className={cn(
-                  'rounded-2xl border border-border bg-surface p-6 transition hover:border-primary/40',
+                  'nf-card nf-card-hover group relative overflow-hidden p-6',
                   'wide' in f && f.wide && 'md:col-span-2',
                 )}
               >
-                <span aria-hidden className="text-2xl">
+                <span
+                  aria-hidden
+                  className="pointer-events-none absolute -top-10 -right-10 size-32 rounded-full bg-primary/5 transition group-hover:bg-primary/10"
+                />
+                <span
+                  aria-hidden
+                  className="flex size-11 items-center justify-center rounded-xl bg-gradient-to-br from-primary-soft to-white text-2xl ring-1 ring-primary/10"
+                >
                   {f.icon}
                 </span>
                 <h3 className="mt-3 font-semibold">{f.title}</h3>
@@ -358,18 +503,22 @@ export default async function HomePage() {
 
         {/* More than jobs */}
         <section aria-labelledby="more" className="mx-auto max-w-6xl px-4 pt-20 sm:px-6">
-          <div className="overflow-hidden rounded-3xl bg-foreground p-8 text-background sm:p-12">
-            <p className="text-sm font-semibold tracking-wide text-accent uppercase">
+          <div className="nf-hero relative overflow-hidden rounded-3xl p-8 sm:p-12">
+            <div aria-hidden className="nf-hero-grid pointer-events-none absolute inset-0" />
+            <p className="relative text-sm font-semibold tracking-wide text-accent uppercase">
               {openMore.length ? 'Now open' : 'Coming soon'}
             </p>
-            <h2 id="more" className="mt-2 max-w-2xl text-2xl font-bold tracking-tight sm:text-3xl">
+            <h2
+              id="more"
+              className="relative mt-2 max-w-2xl text-2xl font-bold tracking-tight sm:text-3xl"
+            >
               Everything near you, not just jobs
             </h2>
-            <p className="mt-3 max-w-2xl text-sm leading-6 opacity-80">
+            <p className="relative mt-3 max-w-2xl text-sm leading-6 text-white/75">
               The same nearby search for local shops, restaurants, places to stay, offers and trips,
               so one app shows what is around you.
             </p>
-            <ul className="mt-6 flex flex-wrap gap-2">
+            <ul className="relative mt-6 flex flex-wrap gap-2">
               {openMore.map((x) => (
                 <li key={x.slug}>
                   <Link
@@ -384,7 +533,7 @@ export default async function HomePage() {
               {soon.map((x) => (
                 <li
                   key={x.slug}
-                  className="inline-flex items-center gap-2 rounded-full bg-background/10 px-4 py-2 text-sm"
+                  className="nf-glass relative inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm"
                 >
                   <span aria-hidden>{SECTOR_EMOJI[x.icon]}</span>
                   {x.name}
@@ -420,7 +569,8 @@ export default async function HomePage() {
 
         {/* CTA */}
         <section className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
-          <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary to-primary-hover px-6 py-12 text-center text-primary-foreground sm:px-12">
+          <div className="nf-hero relative overflow-hidden rounded-3xl px-6 py-14 text-center sm:px-12">
+            <div aria-hidden className="nf-hero-grid pointer-events-none absolute inset-0" />
             <div
               aria-hidden
               className="pointer-events-none absolute -top-20 -right-20 size-72 rounded-full bg-accent/30 blur-3xl"

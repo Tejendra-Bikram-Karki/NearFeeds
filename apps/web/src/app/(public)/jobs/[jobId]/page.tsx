@@ -1,5 +1,5 @@
 import { LABELS } from '@nearfeeds/constants';
-import { Badge, buttonVariants } from '@nearfeeds/ui';
+import { buttonVariants } from '@nearfeeds/ui';
 import type { Metadata, Route } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -70,15 +70,22 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
           <Link href="/jobs" className="text-sm text-muted-foreground hover:text-primary">
             ← Jobs near you
           </Link>
-          <header className="rounded-2xl border border-border bg-surface p-6">
-            <div className="flex items-start gap-4">
-              <CompanyMark name={job.organization.name} className="size-14 text-lg" />
+          <header className="nf-hero relative overflow-hidden rounded-3xl p-6 shadow-xl shadow-primary/15 sm:p-8">
+            <div aria-hidden className="nf-hero-grid pointer-events-none absolute inset-0" />
+            <div className="relative flex items-start gap-4">
+              <CompanyMark
+                name={job.organization.name}
+                className="size-16 text-lg ring-4 ring-white/15"
+              />
               <div className="min-w-0">
-                <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{job.title}</h1>
-                <p className="mt-1 flex flex-wrap items-center gap-2">
+                <p className="text-xs font-semibold tracking-[0.18em] text-violet-200 uppercase">
+                  {job.category?.name ?? 'Job'}
+                </p>
+                <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-4xl">{job.title}</h1>
+                <p className="mt-2 flex flex-wrap items-center gap-2">
                   <Link
                     href={`/companies/${job.organization.slug}` as Route}
-                    className="font-medium hover:text-primary hover:underline"
+                    className="font-medium text-white hover:underline"
                   >
                     {job.organization.name}
                   </Link>
@@ -87,13 +94,13 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
                   ) : null}
                 </p>
                 {place ? (
-                  <p className="mt-1 text-sm text-muted-foreground">
+                  <p className="mt-1 text-sm text-white/75">
                     <span aria-hidden>📍</span> {place}
                   </p>
                 ) : null}
               </div>
             </div>
-            <dl className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <dl className="relative mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
               {[
                 ['Salary', salary ?? 'Not shown'],
                 [
@@ -103,19 +110,14 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
                 ['Work mode', LABELS.workMode[job.workMode as keyof typeof LABELS.workMode]],
                 ['Openings', String(job.openings)],
               ].map(([k, v]) => (
-                <div key={k} className="rounded-xl bg-muted/70 px-3 py-2.5">
-                  <dt className="text-xs text-muted-foreground">{k}</dt>
+                <div key={k} className="nf-glass rounded-xl px-3 py-2.5">
+                  <dt className="text-xs text-white/65">{k}</dt>
                   <dd className="mt-0.5 text-sm font-semibold">{v}</dd>
                 </div>
               ))}
             </dl>
-            {job.category ? (
-              <div className="mt-4 flex flex-wrap gap-2">
-                <Badge tone="info">{job.category.name}</Badge>
-              </div>
-            ) : null}
           </header>
-          <section className="rounded-2xl border border-border bg-surface p-6">
+          <section className="nf-card p-6">
             <h2 className="font-semibold">About the job</h2>
             <p className="mt-3 leading-7 whitespace-pre-line">{job.description}</p>
           </section>
@@ -123,7 +125,7 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
           job.preferredSkills.length ||
           job.minExperienceYears ||
           job.educationLevel ? (
-            <section className="rounded-2xl border border-border bg-surface p-6">
+            <section className="nf-card p-6">
               <h2 className="font-semibold">What they are looking for</h2>
               {job.requiredSkills.length ? (
                 <div className="mt-3">
@@ -173,7 +175,7 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
             </section>
           ) : null}
           {job.benefits.length ? (
-            <section className="rounded-2xl border border-border bg-surface p-6">
+            <section className="nf-card p-6">
               <h2 className="font-semibold">Benefits</h2>
               <ul className="mt-3 grid gap-2 sm:grid-cols-2">
                 {job.benefits.map((b) => (
@@ -188,7 +190,7 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
             </section>
           ) : null}
           {job.details?.length ? (
-            <section className="rounded-2xl border border-border bg-surface p-6">
+            <section className="nf-card p-6">
               <h2 className="font-semibold">More details</h2>
               <dl className="mt-3 grid gap-x-6 gap-y-3 sm:grid-cols-2">
                 {job.details.map((d) => (

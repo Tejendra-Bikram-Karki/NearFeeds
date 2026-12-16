@@ -120,7 +120,8 @@ export function AdminHome() {
   return (
     <div className="space-y-6">
       {/* Hero */}
-      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#4c1dc9] via-primary to-[#9b6bff] p-6 text-primary-foreground shadow-lg shadow-primary/20 sm:p-8">
+      <section className="nf-hero relative overflow-hidden rounded-3xl p-6 shadow-xl shadow-primary/15 sm:p-8">
+        <div aria-hidden className="nf-hero-grid pointer-events-none absolute inset-0" />
         <div
           aria-hidden
           className="pointer-events-none absolute -top-16 -right-10 size-64 rounded-full bg-white/10 blur-2xl"
@@ -138,9 +139,13 @@ export function AdminHome() {
                 month: 'long',
               })}
             </p>
-            <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+            <h1 className="text-2xl font-bold tracking-tight sm:text-4xl">
               {greeting()}
-              {firstName ? `, ${firstName}` : ''}
+              {firstName ? (
+                <>
+                  , <span className="nf-gradient-text">{firstName}</span>
+                </>
+              ) : null}
             </h1>
             <p className="max-w-xl text-sm text-white/85">
               {total
@@ -448,10 +453,26 @@ function Panel({
 }
 
 const TONES = {
-  violet: 'bg-primary-soft text-primary',
-  amber: 'bg-warning-soft text-warning',
-  emerald: 'bg-success-soft text-success',
-  sky: 'bg-sky-100 text-sky-700',
+  violet: {
+    tile: 'from-primary to-[#9b6bff] shadow-primary/30',
+    bar: 'bg-primary',
+    line: 'from-primary to-[#9b6bff]',
+  },
+  amber: {
+    tile: 'from-accent to-[#ffb547] shadow-accent/30',
+    bar: 'bg-accent',
+    line: 'from-accent to-[#ffb547]',
+  },
+  emerald: {
+    tile: 'from-emerald-500 to-teal-400 shadow-emerald-500/30',
+    bar: 'bg-emerald-500',
+    line: 'from-emerald-500 to-teal-400',
+  },
+  sky: {
+    tile: 'from-sky-500 to-cyan-400 shadow-sky-500/30',
+    bar: 'bg-sky-500',
+    line: 'from-sky-500 to-cyan-400',
+  },
 } as const;
 
 function Kpi({
@@ -471,29 +492,40 @@ function Kpi({
   series?: number[] | undefined;
   href?: Route;
 }) {
+  const t = TONES[tone];
   const body = (
     <div
       className={cn(
-        'flex h-full flex-col gap-3 rounded-2xl border border-border bg-surface p-4 shadow-sm transition sm:p-5',
-        href && 'hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md',
+        'nf-card group relative flex h-full flex-col gap-4 overflow-hidden p-4 sm:p-5',
+        href && 'nf-card-hover',
       )}
     >
-      <div className="flex items-center justify-between">
-        <span className={cn('flex size-10 items-center justify-center rounded-xl', TONES[tone])}>
+      <div aria-hidden className={cn('absolute inset-x-0 top-0 h-1 bg-gradient-to-r', t.line)} />
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="truncate text-[11px] font-semibold tracking-wider text-muted-foreground uppercase sm:text-xs">
+            {label}
+          </p>
+          <p className="mt-1 text-3xl font-bold tracking-tight tabular-nums sm:text-4xl">
+            {n(value)}
+          </p>
+        </div>
+        <span
+          className={cn(
+            'flex size-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br text-white shadow-lg transition group-hover:scale-110 group-hover:rotate-3 sm:size-11 sm:rounded-2xl [&_svg]:size-4 sm:[&_svg]:size-5',
+            t.tile,
+          )}
+        >
           <AdminIcon name={icon} />
         </span>
-        {series ? (
-          <span className="hidden sm:block">
-            <Sparkline values={series} label={`${label}, last 14 days`} />
-          </span>
-        ) : null}
       </div>
-      <div>
-        <p className="text-sm text-muted-foreground">{label}</p>
-        <p className="mt-0.5 text-2xl font-semibold sm:text-3xl tracking-tight tabular-nums">
-          {n(value)}
+      <div className="mt-auto space-y-3">
+        {series ? (
+          <Sparkline values={series} label={`${label}, last 14 days`} barClass={t.bar} />
+        ) : null}
+        <p className="truncate rounded-lg bg-muted/70 px-2.5 py-1 text-xs font-medium text-muted-foreground">
+          {delta}
         </p>
-        <p className="mt-1 text-xs text-muted-foreground">{delta}</p>
       </div>
     </div>
   );
@@ -506,31 +538,35 @@ function Kpi({
   );
 }
 
-/** A tiny line of the last 14 days, for shape only (the chart below has the numbers). */
-function Sparkline({ values, label }: { values: number[]; label: string }) {
-  const w = 88;
-  const h = 32;
+/** Small daily bars for the last 14 days, for shape only (the chart below has the numbers). */
+function Sparkline({
+  values,
+  label,
+  barClass,
+}: {
+  values: number[];
+  label: string;
+  barClass: string;
+}) {
   const max = Math.max(1, ...values);
-  const step = values.length > 1 ? w / (values.length - 1) : w;
-  const points = values.map(
-    (v, i) => `${(i * step).toFixed(1)},${(h - 2 - (v / max) * (h - 4)).toFixed(1)}`,
-  );
   return (
-    <svg
+    <div
       role="img"
       aria-label={`${label}: ${values.reduce((a, b) => a + b, 0)} in total`}
-      viewBox={`0 0 ${w} ${h}`}
-      className="h-8 w-[88px] text-primary"
+      className="flex h-9 items-end gap-[3px]"
     >
-      <polyline
-        points={points.join(' ')}
-        fill="none"
-        stroke="currentColor"
-        strokeWidth={2}
-        strokeLinejoin="round"
-        strokeLinecap="round"
-      />
-    </svg>
+      {values.map((v, i) => (
+        <span
+          key={i}
+          className={cn(
+            'flex-1 rounded-t-[3px] transition-all',
+            v ? barClass : 'bg-border/70',
+            v && i < values.length - 1 && 'opacity-60',
+          )}
+          style={{ height: `${Math.max(8, (v / max) * 100)}%` }}
+        />
+      ))}
+    </div>
   );
 }
 

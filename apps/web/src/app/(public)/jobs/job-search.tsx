@@ -200,16 +200,33 @@ export function JobSearch({
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Jobs near you</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Pick a place and how far you can travel. Your location is used for this search only.
-        </p>
+      <div className="nf-hero relative overflow-hidden rounded-3xl px-6 pt-8 pb-20 shadow-xl shadow-primary/10 sm:px-10">
+        <div aria-hidden className="nf-hero-grid pointer-events-none absolute inset-0" />
+        <div className="relative flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="text-xs font-semibold tracking-[0.18em] text-violet-200 uppercase">
+              Job search
+            </p>
+            <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">
+              Jobs <span className="nf-gradient-text">near you</span>
+            </h1>
+            <p className="mt-2 max-w-xl text-sm text-white/75 sm:text-base">
+              Pick a place and how far you can travel. Your location is used for this search only.
+            </p>
+          </div>
+          <div className="nf-glass flex items-center gap-2 rounded-full px-4 py-2 text-sm">
+            <span aria-hidden className="relative flex size-2">
+              <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+              <span className="relative inline-flex size-2 rounded-full bg-emerald-400" />
+            </span>
+            Ranked by fit and distance
+          </div>
+        </div>
       </div>
 
       <section
         aria-label="Search"
-        className="space-y-4 rounded-lg border border-border bg-surface p-4"
+        className="nf-card relative z-10 mx-2 -mt-20 space-y-4 p-4 shadow-xl shadow-primary/10 sm:mx-6 sm:p-5"
       >
         <PlacePicker
           value={origin}
@@ -228,10 +245,10 @@ export function JobSearch({
                   update({ radiusKm: km });
                 }}
                 className={cn(
-                  'rounded-full border px-3 py-1 text-sm',
+                  'rounded-full border px-3.5 py-1.5 text-sm font-medium transition',
                   radiusKm === km && !customOpen
-                    ? 'border-primary bg-primary text-primary-foreground'
-                    : 'border-border hover:bg-muted',
+                    ? 'border-transparent bg-gradient-to-r from-primary to-[#9b6bff] text-white shadow-md shadow-primary/30'
+                    : 'border-border hover:border-primary/40 hover:bg-primary/5',
                 )}
               >
                 {km} km
@@ -246,10 +263,10 @@ export function JobSearch({
                 setCustomOpen((v) => !v);
               }}
               className={cn(
-                'rounded-full border px-3 py-1 text-sm',
+                'rounded-full border px-3.5 py-1.5 text-sm font-medium transition',
                 customOpen || !isStop
-                  ? 'border-primary bg-primary text-primary-foreground'
-                  : 'border-dashed border-border hover:bg-muted',
+                  ? 'border-transparent bg-gradient-to-r from-primary to-[#9b6bff] text-white shadow-md shadow-primary/30'
+                  : 'border-dashed border-border hover:border-primary/40 hover:bg-primary/5',
               )}
             >
               {!isStop && !customOpen ? `Custom: ${radiusKm} km` : 'Custom…'}
@@ -257,7 +274,7 @@ export function JobSearch({
           </div>
           {customOpen ? (
             <form
-              className="flex flex-wrap items-end gap-3 rounded-lg bg-muted/60 p-3"
+              className="flex flex-wrap items-end gap-3 rounded-xl bg-primary/5 p-3"
               onSubmit={(e) => {
                 e.preventDefault();
                 const km = Math.round(Number(customKm));
@@ -379,7 +396,7 @@ export function JobSearch({
       ) : null}
 
       <div className="flex items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground" aria-live="polite">
+        <p className="text-sm font-medium text-muted-foreground" aria-live="polite">
           {loading && !jobs.length
             ? 'Searching...'
             : meta
@@ -406,7 +423,7 @@ export function JobSearch({
             <JobCardView key={job.id} job={job} />
           ))}
           {meta && !loading && jobs.length === 0 ? (
-            <p className="rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+            <p className="nf-card border-dashed p-8 text-center text-sm text-muted-foreground">
               No jobs within {meta.radiusKm} km yet.
               {meta.radiusKm < maxSearchRadiusKm ? (
                 <>
@@ -471,7 +488,7 @@ export function JobSearch({
           ) : null}
         </div>
         <div className={cn(view === 'list' && 'hidden lg:block')}>
-          <div className="lg:sticky lg:top-4">
+          <div className="overflow-hidden rounded-2xl border border-border shadow-lg shadow-primary/5 lg:sticky lg:top-20">
             <JobMap
               pins={pins}
               origin={mapOrigin}

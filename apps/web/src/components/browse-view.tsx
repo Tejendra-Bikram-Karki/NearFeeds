@@ -3,6 +3,7 @@ import type { Route } from 'next';
 import Link from 'next/link';
 import type { BrowseList } from '../lib/browse';
 import { jsonLdString, siteUrl } from '../lib/seo';
+import { hasSessionCookie } from '../lib/session';
 import { JobCardView } from './job-card';
 import { SiteFooter } from './site-footer';
 import { SiteHeader } from './site-header';
@@ -11,7 +12,7 @@ import { SiteHeader } from './site-header';
  * A server-rendered job list for search engines and people: breadcrumbs,
  * a heading, the jobs, plain page links and related searches.
  */
-export function BrowseView({
+export async function BrowseView({
   path,
   crumbs,
   heading,
@@ -30,6 +31,7 @@ export function BrowseView({
   searchHref: string;
   related: { title: string; links: { label: string; href: string; count?: number }[] }[];
 }) {
+  const signedIn = await hasSessionCookie();
   const base = siteUrl();
   const jsonLd = [
     {
@@ -109,10 +111,15 @@ export function BrowseView({
           <div className="mt-3 rounded-2xl border border-dashed border-border bg-surface p-8 text-center">
             <p className="font-medium">New jobs are posted every day.</p>
             <p className="mt-1 text-sm text-muted-foreground">
-              Create a free profile and employers nearby can find you.
+              {signedIn
+                ? 'Keep your profile up to date so employers nearby can find you.'
+                : 'Create a free profile and employers nearby can find you.'}
             </p>
-            <Link href="/register" className={cn(buttonVariants({ size: 'sm' }), 'mt-4')}>
-              Create a profile
+            <Link
+              href={signedIn ? '/profile' : '/register'}
+              className={cn(buttonVariants({ size: 'sm' }), 'mt-4')}
+            >
+              {signedIn ? 'Update your profile' : 'Create a profile'}
             </Link>
           </div>
         )}

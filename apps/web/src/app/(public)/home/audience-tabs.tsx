@@ -50,7 +50,7 @@ const TABS = {
 type Key = keyof typeof TABS;
 
 /** Seekers and employers side by side, switchable with tabs (arrow keys work). */
-export function AudienceTabs() {
+export function AudienceTabs({ signedIn = false }: { signedIn?: boolean }) {
   const [tab, setTab] = useState<Key>('seekers');
   const id = useId();
   const t = TABS[tab];
@@ -120,8 +120,11 @@ export function AudienceTabs() {
               </li>
             ))}
           </ol>
-          <Link href={t.cta.href} className={cn(buttonVariants({ size: 'lg' }), 'mt-6')}>
-            {t.cta.label}
+          <Link
+            href={signedIn && tab === 'seekers' ? '/profile' : t.cta.href}
+            className={cn(buttonVariants({ size: 'lg' }), 'mt-6')}
+          >
+            {signedIn && tab === 'seekers' ? 'Update your profile' : t.cta.label}
           </Link>
         </div>
         <div

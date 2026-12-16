@@ -10,12 +10,18 @@ import { useForm } from 'react-hook-form';
 import type { z } from 'zod';
 import { SubmitButton } from '../../../components/submit-button';
 import { ApiError, api } from '../../../lib/api-client';
-import { applyApiError } from '../../../lib/forms';
+import { applyApiError, safeNext } from '../../../lib/forms';
 
 type FormIn = z.input<typeof verifyCodeSchema>;
 type FormOut = z.output<typeof verifyCodeSchema>;
 
-export function VerifyForm({ initialIdentifier }: { initialIdentifier: string }) {
+export function VerifyForm({
+  initialIdentifier,
+  next,
+}: {
+  initialIdentifier: string;
+  next?: string | undefined;
+}) {
   const router = useRouter();
   const [formError, setFormError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -37,7 +43,9 @@ export function VerifyForm({ initialIdentifier }: { initialIdentifier: string })
         body: { identifier: values.identifier.value, code: values.code },
       });
       router.push(
-        `/login?verified=1&identifier=${encodeURIComponent(values.identifier.value)}` as Route,
+        `/login?verified=1&identifier=${encodeURIComponent(values.identifier.value)}${
+          next ? `&next=${encodeURIComponent(safeNext(next))}` : ''
+        }` as Route,
       );
     } catch (error) {
       setFormError(applyApiError(error, setError, ['identifier', 'code']));

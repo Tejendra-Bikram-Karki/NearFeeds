@@ -39,7 +39,8 @@ export async function SiteHeader({
             </Link>
           )}
           <Link
-            href="/employer"
+            // Visitors see plans and how hiring works; members go straight to their organizations.
+            href={signedIn ? '/employer' : '/pricing'}
             className={cn(
               buttonVariants({ variant: 'ghost', size: 'sm' }),
               'hidden sm:inline-flex',

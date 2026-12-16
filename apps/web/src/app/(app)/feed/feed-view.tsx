@@ -1,5 +1,6 @@
 'use client';
 
+import { NEWEST_OLDEST, SortToggle } from '@/components/sort-toggle';
 import {
   FEED_DEFAULT_RADIUS_KM,
   FEED_RADIUS_KM,
@@ -29,6 +30,7 @@ export function FeedView() {
   const [area, setArea] = useFeedArea();
   const [radius, setRadius] = useState<Radius>(FEED_DEFAULT_RADIUS_KM);
   const [kind, setKind] = useState<PostKind | null>(null);
+  const [order, setOrder] = useState<'newest' | 'oldest'>('newest');
   const [posts, setPosts] = useState<FeedPost[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -45,9 +47,10 @@ export function FeedView() {
       }
       if (kind) p.set('kind', kind);
       if (before) p.set('before', before);
+      if (order !== 'newest') p.set('order', order);
       return `/feed?${p.toString()}`;
     },
-    [area, radius, kind],
+    [area, radius, kind, order],
   );
 
   // Only the newest request may update the list, so switching area or filter
@@ -158,6 +161,12 @@ export function FeedView() {
           </div>
         ) : null}
 
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-sm font-medium text-muted-foreground">
+            {order === 'newest' ? 'Latest posts first' : 'Oldest posts first'}
+          </p>
+          <SortToggle value={order} options={NEWEST_OLDEST} onChange={setOrder} label="Order" />
+        </div>
         <div className="space-y-4" aria-busy={loading} aria-live="polite">
           {posts.map((p) => (
             <PostCard

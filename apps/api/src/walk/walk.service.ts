@@ -228,7 +228,7 @@ export class WalkService {
           SELECT 1 FROM social.walk_reports r
           WHERE r.reporter_user_id = ${userId}::uuid AND r.reported_user_id = w.user_id)
         ${extra}
-      ORDER BY m, w.updated_at DESC
+      ORDER BY ${q.sort === 'nearest' ? Prisma.sql`m, w.updated_at DESC` : Prisma.sql`w.updated_at DESC, m`}
       LIMIT ${W.pageSize}`;
     const ids = rows.map((r) => r.user_id);
     const invites = ids.length

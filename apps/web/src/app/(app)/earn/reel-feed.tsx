@@ -1,5 +1,6 @@
 'use client';
 
+import { NEWEST_OLDEST, SortToggle } from '@/components/sort-toggle';
 import { Alert, Button } from '@nearfeeds/ui';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError, api } from '@/lib/api-client';
@@ -38,30 +39,42 @@ export function ReelFeed({ initial, single }: { initial?: Reel[]; single?: boole
   const [error, setError] = useState<string | null>(null);
   const [active, setActive] = useState(0);
   const [muted, setMuted] = useState(true);
+  const [order, setOrder] = useState<'newest' | 'oldest'>('newest');
   const frame = useRef<HTMLDivElement>(null);
   const { toast, node } = useToast();
 
-  const loadMore = useCallback(async (after?: string) => {
-    setLoading(true);
-    try {
-      const res = await api<{ data: Reel[]; meta: { nextCursor: string | null } }>(
-        `/earn/reels${after ? `?cursor=${after}` : ''}`,
-      );
-      setReels((prev) => {
-        const seen = new Set(prev.map((r) => r.id));
-        return [...prev, ...res.data.filter((r) => !seen.has(r.id))];
-      });
-      setCursor(res.meta.nextCursor);
-      setError(null);
-    } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Could not load reels.');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const loadMore = useCallback(
+    async (after?: string, reset = false) => {
+      setLoading(true);
+      try {
+        const p = new URLSearchParams();
+        if (after) p.set('cursor', after);
+        if (order !== 'newest') p.set('order', order);
+        const res = await api<{ data: Reel[]; meta: { nextCursor: string | null } }>(
+          `/earn/reels${p.size ? `?${p}` : ''}`,
+        );
+        if (reset) {
+          setReels(res.data);
+          setActive(0);
+          frame.current?.scrollTo({ top: 0 });
+        } else
+          setReels((prev) => {
+            const seen = new Set(prev.map((r) => r.id));
+            return [...prev, ...res.data.filter((r) => !seen.has(r.id))];
+          });
+        setCursor(res.meta.nextCursor);
+        setError(null);
+      } catch (e) {
+        setError(e instanceof ApiError ? e.message : 'Could not load reels.');
+      } finally {
+        setLoading(false);
+      }
+    },
+    [order],
+  );
 
   useEffect(() => {
-    if (!single) queueMicrotask(() => void loadMore());
+    if (!single) queueMicrotask(() => void loadMore(undefined, true));
   }, [single, loadMore]);
 
   // Track which reel fills the frame.
@@ -114,6 +127,11 @@ export function ReelFeed({ initial, single }: { initial?: Reel[]; single?: boole
 
   return (
     <div className="relative mx-auto w-full max-w-[440px]">
+      {single ? null : (
+        <div className="mb-3 flex justify-end">
+          <SortToggle value={order} options={NEWEST_OLDEST} onChange={setOrder} label="Order" />
+        </div>
+      )}
       <div
         ref={frame}
         aria-label="Reels"

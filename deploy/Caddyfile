@@ -3,6 +3,7 @@
 
 {$APP_DOMAIN} {
 	encode zstd gzip
+	header -Server
 	reverse_proxy web:3000
 }
 
@@ -11,6 +12,14 @@
 {$FILES_DOMAIN} {
 	request_body {
 		max_size 200MB
+	}
+	# Uploaded files are data, never pages: no sniffing, and a file opened
+	# directly can't run scripts or reach the site's cookies.
+	header {
+		-Server
+		X-Content-Type-Options nosniff
+		Content-Security-Policy "default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'; sandbox"
+		Strict-Transport-Security "max-age=63072000; includeSubDomains"
 	}
 	reverse_proxy storage:8333
 }

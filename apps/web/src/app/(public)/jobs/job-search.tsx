@@ -27,13 +27,13 @@ async function timeZoneOrigin(): Promise<Origin | null> {
   return city ? resolvePlace({ name: city }) : null;
 }
 
-const DEFAULT_FILTERS: Filters = { q: '', categoryId: '', employmentType: '', sort: 'best' };
+const DEFAULT_FILTERS: Filters = { q: '', categoryId: '', employmentType: '', sort: 'newest' };
 
 interface Filters {
   q: string;
   categoryId: string;
   employmentType: string;
-  sort: 'best' | 'nearest' | 'newest';
+  sort: 'newest' | 'oldest' | 'best' | 'nearest';
 }
 
 /** A starting place from the URL: coordinates, or a town name to look up. */
@@ -66,7 +66,7 @@ export function JobSearch({
     q: initialQuery,
     categoryId: '',
     employmentType: '',
-    sort: 'best',
+    sort: 'newest',
   });
   const [categories, setCategories] = useState<Category[]>([]);
   const [jobs, setJobs] = useState<JobCard[]>([]);
@@ -219,7 +219,7 @@ export function JobSearch({
               <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-75" />
               <span className="relative inline-flex size-2 rounded-full bg-emerald-400" />
             </span>
-            Ranked by fit and distance
+            Newest first, sort any way you like
           </div>
         </div>
       </div>
@@ -356,9 +356,10 @@ export function JobSearch({
               update({ filters: { ...filters, sort: e.target.value as Filters['sort'] } })
             }
           >
+            <option value="newest">Newest first</option>
+            <option value="oldest">Oldest first</option>
             <option value="best">Best match</option>
             <option value="nearest">Nearest</option>
-            <option value="newest">Newest</option>
           </Select>
           <Button type="submit">Search</Button>
         </form>

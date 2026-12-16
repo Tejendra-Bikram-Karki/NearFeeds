@@ -56,7 +56,7 @@ export class EarnController {
     @Query(new ZodPipe(reelFeedSchema)) query: z.output<typeof reelFeedSchema>,
   ) {
     await this.earn.requireOpen();
-    return this.earn.feed(auth.user, query.cursor);
+    return this.earn.feed(auth.user, query.cursor, query.order);
   }
 
   @Post('reels')

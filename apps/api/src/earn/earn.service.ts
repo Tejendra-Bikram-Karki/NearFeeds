@@ -6,6 +6,7 @@ import {
   PLATFORM_PERMISSIONS as P,
   RATE_LIMITS,
   SECTOR_SLUGS,
+  PLATFORM_SETTINGS,
 } from '@nearfeeds/constants';
 import { Prisma, type PrismaClient } from '@nearfeeds/database';
 import type {
@@ -32,6 +33,7 @@ import { StorageService } from '../infrastructure/storage.service';
 import { MessagesService } from '../messages/messages.service';
 import { BillingService } from '../billing/billing.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { SettingsService } from '../platform/settings.service';
 
 type ReelInput = z.output<typeof reelCreateSchema>;
 type AdInput = z.output<typeof adCreateSchema>;
@@ -95,7 +97,13 @@ export class EarnService {
     private readonly access: AccessService,
     private readonly audit: AuditService,
     private readonly billing: BillingService,
+    private readonly settings: SettingsService,
   ) {}
+
+  /** Admin-tuned Earn numbers (Settings), with the built-in rules as defaults. */
+  private dailyPointsCap() {
+    return this.settings.bounded(PLATFORM_SETTINGS.EARN_DAILY_POINTS_CAP, E.dailyPointsCap);
+  }
 
   async requireOpen(): Promise<void> {
     const open = await this.prisma.sector.count({
@@ -220,7 +228,8 @@ export class EarnService {
     const page = regular.slice(0, E.pageSize);
 
     // Sponsored reels the member has not been paid for yet, least shown first.
-    const slots = Math.max(1, Math.floor(page.length / E.adEvery));
+    const adEvery = await this.settings.bounded(PLATFORM_SETTINGS.EARN_AD_EVERY, E.adEvery);
+    const slots = Math.max(1, Math.floor(page.length / adEvery));
     const ads = await this.prisma.reel.findMany({
       where: {
         status: 'published',
@@ -241,9 +250,9 @@ export class EarnService {
     const mixed: ReelRow[] = [];
     page.forEach((reel, i) => {
       mixed.push(reel);
-      if ((i + 1) % E.adEvery === 0 && payable.length) mixed.push(payable.shift()!);
+      if ((i + 1) % adEvery === 0 && payable.length) mixed.push(payable.shift()!);
     });
-    if (!after && page.length < E.adEvery && payable.length) mixed.push(payable.shift()!);
+    if (!after && page.length < adEvery && payable.length) mixed.push(payable.shift()!);
 
     return {
       data: await this.view(user, mixed, orgIds),
@@ -635,7 +644,7 @@ export class EarnService {
             where: { userId: user.id, reason: 'ad_view', createdAt: { gte: startOfUtcDay(now) } },
             _sum: { delta: true },
           });
-          const room = E.dailyPointsCap - (today._sum.delta ?? 0);
+          const room = (await this.dailyPointsCap()) - (today._sum.delta ?? 0);
           if (room <= 0) return result(0, 'daily_cap');
           const paid = await tx.adCampaign.updateMany({
             where: { id: campaign.id, status: 'active', paidViews: { lt: campaign.maxViews } },
@@ -700,7 +709,7 @@ export class EarnService {
     return {
       balance,
       today: today._sum.delta ?? 0,
-      dailyCap: E.dailyPointsCap,
+      dailyCap: await this.dailyPointsCap(),
       entries: entries.map((e) => ({
         id: e.id,
         delta: e.delta,
@@ -731,7 +740,10 @@ export class EarnService {
     const open = await this.prisma.reelReport.count({
       where: { reelId: reel.id, status: 'open' },
     });
-    if (open >= E.autoHideReports) {
+    if (
+      open >=
+      (await this.settings.bounded(PLATFORM_SETTINGS.EARN_AUTO_HIDE_REPORTS, E.autoHideReports))
+    ) {
       await this.prisma.reel.updateMany({
         where: { id: reel.id, status: 'published' },
         data: { status: 'hidden' },

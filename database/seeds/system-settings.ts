@@ -79,4 +79,39 @@ export const PHASE_1_SYSTEM_SETTINGS: ReadonlyArray<{
     value: ['jobs'],
     description: 'Sector slugs open to publishing and discovery.',
   },
+  {
+    key: 'discovery.max_radius_km',
+    value: 500,
+    description: 'Longest custom distance people can search for jobs, places and candidates (km).',
+  },
+  {
+    key: 'earn.daily_points_cap',
+    value: 200,
+    description: 'Most points one member can collect from sponsored reels in a day.',
+  },
+  {
+    key: 'earn.ad_every',
+    value: 4,
+    description: 'Show one sponsored reel after this many regular reels.',
+  },
+  {
+    key: 'earn.auto_hide_reports',
+    value: 3,
+    description: 'Open reports that hide a reel until a moderator looks.',
+  },
+  {
+    key: 'walk.auto_suspend_reports',
+    value: 3,
+    description: 'Reports from different people that suspend a walker until an admin looks.',
+  },
+  {
+    key: 'walk.invite_ttl_days',
+    value: 14,
+    description: 'Days before an unanswered walk invite expires.',
+  },
+  {
+    key: 'site.announcement',
+    value: '',
+    description: 'A short message shown across the top of every page. Leave empty to hide it.',
+  },
 ];

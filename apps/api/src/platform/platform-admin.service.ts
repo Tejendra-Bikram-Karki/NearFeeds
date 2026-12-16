@@ -2,8 +2,14 @@ import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import {
   AUDIT_ACTIONS,
   BILLING_SETTINGS,
+  ANNOUNCEMENT_MAX,
   CHARGING_SWITCHES,
   ERROR_CODES,
+  MODULE_INFO,
+  PLATFORM_MODULES,
+  PLATFORM_SETTINGS,
+  PLATFORM_SETTING_RANGES,
+  moduleFlagKey,
 } from '@nearfeeds/constants';
 import type { Prisma, PrismaClient } from '@nearfeeds/database';
 import type { CmsPageInput } from '@nearfeeds/validation';
@@ -18,6 +24,7 @@ import { SettingsService } from './settings.service';
 
 /** Settings that hold numbers, with their allowed range. */
 const NUMBER_RANGES: Record<string, [number, number]> = {
+  ...PLATFORM_SETTING_RANGES,
   [BILLING_SETTINGS.TAX_PERCENT]: [0, 50],
   'billing.default_service_charge_percent': [0, 50],
   'listings.auto_pause_reports': [0, 100],
@@ -75,6 +82,13 @@ export class PlatformAdminService {
     if (typeof before === 'string' && typeof value !== 'string') {
       throw badRequest('This setting is text.');
     }
+    if (
+      key === PLATFORM_SETTINGS.ANNOUNCEMENT &&
+      typeof value === 'string' &&
+      value.trim().length > ANNOUNCEMENT_MAX
+    ) {
+      throw badRequest(`Keep the announcement to ${ANNOUNCEMENT_MAX} characters.`);
+    }
 
     const turningOnCharging = CHARGING_SWITCHES.includes(key) && value === true && before !== true;
     if (turningOnCharging) {
@@ -123,24 +137,32 @@ export class PlatformAdminService {
     return this.prisma.featureFlag.findMany({ orderBy: { key: 'asc' } });
   }
 
+  /** Module switches (modules.*) are created on first change if a seed never added them. */
   async updateFlag(actorId: string, key: string, enabled: boolean, meta: RequestMeta) {
     const flag = await this.prisma.featureFlag.findUnique({ where: { key } });
-    if (!flag) throw notFound('Feature flag not found.');
-    return this.prisma.$transaction(async (tx) => {
-      const updated = await tx.featureFlag.update({ where: { key }, data: { enabled } });
+    const module = PLATFORM_MODULES.find((m) => moduleFlagKey(m) === key);
+    if (!flag && !module) throw notFound('Feature flag not found.');
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const row = await tx.featureFlag.upsert({
+        where: { key },
+        create: { key, enabled, description: module ? MODULE_INFO[module].description : '' },
+        update: { enabled },
+      });
       await this.audit.record(
         {
           action: AUDIT_ACTIONS.FEATURE_FLAG_CHANGED,
           actorUserId: actorId,
           targetType: 'feature_flag',
           targetId: key,
-          metadata: { before: flag.enabled, after: enabled },
+          metadata: { before: flag?.enabled ?? true, after: enabled },
         },
         meta,
         tx,
       );
-      return updated;
+      return row;
     });
+    this.settings.invalidate();
+    return updated;
   }
 
   // --- CMS ------------------------------------------------------------------

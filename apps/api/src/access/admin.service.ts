@@ -14,6 +14,9 @@ import { SessionService } from '../identity/session.service';
 import { PRISMA } from '../infrastructure/database.module';
 import type { PlatformAccess } from './access.service';
 
+/** Days of history on the admin home chart. */
+const TREND_DAYS = 14;
+
 const notFound = () =>
   new ProblemException(HttpStatus.NOT_FOUND, ERROR_CODES.NOT_FOUND, 'User not found.');
 
@@ -146,9 +149,27 @@ export class AdminService {
           }))
         : null,
     ]);
+    const [trend, community] = await Promise.all([
+      can(P.USERS_READ) || can(P.LISTINGS_READ) ? this.trend(TREND_DAYS) : null,
+      can(P.REPORTS_READ)
+        ? Promise.all([
+            this.prisma.post.count({ where: { status: 'published', createdAt: { gte: weekAgo } } }),
+            this.prisma.walkProfile.count({ where: { status: 'active' } }),
+            this.prisma.reel.count({ where: { status: 'published' } }),
+            this.prisma.adCampaign.count({ where: { status: 'active' } }),
+          ]).then(([postsThisWeek, walkers, reels, liveAds]) => ({
+            postsThisWeek,
+            walkers,
+            reels,
+            liveAds,
+          }))
+        : null,
+    ]);
     return {
       roles: access.roles,
       permissions: [...access.permissions].sort(),
+      trend,
+      community,
       jobs,
       verification,
       organizations,
@@ -159,6 +180,50 @@ export class AdminService {
       listings,
       reports,
       billing,
+    };
+  }
+
+  /**
+   * New sign-ups, jobs posted, applications and feed posts per UTC day for the
+   * last `days` days, oldest first, for the admin home chart.
+   */
+  private async trend(days: number) {
+    const since = new Date(
+      Date.UTC(
+        new Date().getUTCFullYear(),
+        new Date().getUTCMonth(),
+        new Date().getUTCDate() - (days - 1),
+      ),
+    );
+    type Row = { day: string; n: number };
+    const [users, jobs, applications, posts] = await Promise.all([
+      this.prisma.$queryRaw<Row[]>`
+        SELECT to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day, count(*)::int AS n
+        FROM identity.users WHERE created_at >= ${since} GROUP BY 1`,
+      this.prisma.$queryRaw<Row[]>`
+        SELECT to_char(l.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day, count(*)::int AS n
+        FROM market.listings l JOIN jobs.job_postings j ON j.listing_id = l.id
+        WHERE l.created_at >= ${since} GROUP BY 1`,
+      this.prisma.$queryRaw<Row[]>`
+        SELECT to_char(submitted_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day, count(*)::int AS n
+        FROM recruit.applications WHERE submitted_at >= ${since} GROUP BY 1`,
+      this.prisma.$queryRaw<Row[]>`
+        SELECT to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day, count(*)::int AS n
+        FROM social.posts WHERE created_at >= ${since} GROUP BY 1`,
+    ]);
+    const labels = Array.from({ length: days }, (_, i) =>
+      new Date(since.getTime() + i * 86_400_000).toISOString().slice(0, 10),
+    );
+    const series = (rows: Row[]) => {
+      const byDay = new Map(rows.map((r) => [r.day, Number(r.n)]));
+      return labels.map((d) => byDay.get(d) ?? 0);
+    };
+    return {
+      days: labels,
+      users: series(users),
+      jobs: series(jobs),
+      applications: series(applications),
+      posts: series(posts),
     };
   }
 

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { categorySlug, placeFromOsm, placeFromRow } from './place-import.service';
+import {
+  categorySlug,
+  describeOutcomes,
+  isPublicHttpsUrl,
+  overpassQuery,
+  placeFromOsm,
+  placeFromRow,
+} from './place-import.service';
 
 describe('OpenStreetMap places', () => {
   it('maps tags to the seeded categories', () => {
@@ -104,5 +111,37 @@ describe('Spreadsheet places', () => {
     expect(
       placeFromRow({ name: 'X', lat: 1, lng: 2, category: 'Spaceships' }, categories).category,
     ).toBe('other');
+  });
+});
+
+describe('Overpass', () => {
+  it('queries the sector around a point', () => {
+    const q = overpassQuery('restaurants', { lat: 27.7, lng: 85.3, radiusKm: 1.5, limit: 50 });
+    expect(q).toMatch(/^\[out:json\]\[timeout:\d+\];\(/);
+    expect(q).toContain('(around:1500,27.7,85.3)');
+    expect(q).toContain('out tags center qt 50;');
+  });
+
+  it('explains what each server said', () => {
+    expect(
+      describeOutcomes([
+        { host: 'a.example', outcome: 'busy', status: 429 },
+        { host: 'b.example', outcome: 'slow' },
+      ]),
+    ).toBe('a.example busy (429), b.example too slow');
+  });
+});
+
+describe('isPublicHttpsUrl', () => {
+  it('keeps public https servers and refuses internal ones', () => {
+    expect(isPublicHttpsUrl('https://overpass.private.coffee/api/interpreter')).toBe(true);
+    expect(isPublicHttpsUrl('http://overpass-api.de/api/interpreter')).toBe(false);
+    expect(isPublicHttpsUrl('https://localhost/api')).toBe(false);
+    expect(isPublicHttpsUrl('https://127.0.0.1/api')).toBe(false);
+    expect(isPublicHttpsUrl('https://169.254.169.254/latest')).toBe(false);
+    expect(isPublicHttpsUrl('https://10.0.0.5/x')).toBe(false);
+    expect(isPublicHttpsUrl('https://[::1]/x')).toBe(false);
+    expect(isPublicHttpsUrl('https://user:pw@example.com/x')).toBe(false);
+    expect(isPublicHttpsUrl('not a url')).toBe(false);
   });
 });

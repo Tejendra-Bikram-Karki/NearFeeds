@@ -8,6 +8,8 @@ import {
   EMPLOYMENT_TYPES,
   JOB_LIFETIME_DAYS,
   LABELS,
+  type SectorField,
+  type SectorFieldValue,
   WORK_MODES,
 } from '@nearfeeds/constants';
 import { Alert, Button, Field, Input, Select, Textarea } from '@nearfeeds/ui';
@@ -17,6 +19,7 @@ import { applyApiError } from '../lib/forms';
 import { ApiError } from '../lib/api-client';
 import type { Branch, Category, EmployerJob } from '../lib/types';
 import { useApi } from '../lib/use-api';
+import { type FieldDraft, SectorFieldInputs, fieldDraft } from './sector-fields';
 import { type DraftQuestion, fromDrafts, ScreeningEditor, toDrafts } from './screening-editor';
 
 interface Values {
@@ -49,7 +52,7 @@ const list = (s: string) =>
 
 export type JobBody = ReturnType<typeof toBody>;
 
-function toBody(v: Values, questions: DraftQuestion[]) {
+function toBody(v: Values, questions: DraftQuestion[], fields: FieldDraft = {}) {
   return {
     title: v.title,
     description: v.description,
@@ -71,6 +74,7 @@ function toBody(v: Values, questions: DraftQuestion[]) {
     remoteDistrict: v.workMode === 'remote' ? v.remoteDistrict : '',
     lifetimeDays: v.lifetimeDays,
     screeningQuestions: fromDrafts(questions),
+    fields,
   };
 }
 
@@ -103,12 +107,20 @@ interface FormProps {
 export function JobForm(props: FormProps) {
   const categories = useApi<Category[]>('/taxonomy/job-categories');
   const branches = useApi<Branch[]>(`/orgs/${props.orgId}/branches`);
+  const extraFields = useApi<SectorField[]>('/taxonomy/job-fields');
   const error = categories.error ?? branches.error;
   if (error) return <Alert tone="danger">{error.message}</Alert>;
-  if (!categories.data || !branches.data) {
+  if (!categories.data || !branches.data || (!extraFields.data && !extraFields.error)) {
     return <p className="text-sm text-muted-foreground">Loading...</p>;
   }
-  return <JobFormFields {...props} categories={categories.data} branches={branches.data} />;
+  return (
+    <JobFormFields
+      {...props}
+      categories={categories.data}
+      branches={branches.data}
+      extraFields={extraFields.data ?? []}
+    />
+  );
 }
 
 function JobFormFields({
@@ -118,8 +130,13 @@ function JobFormFields({
   onSubmit,
   categories,
   branches,
-}: FormProps & { categories: Category[]; branches: Branch[] }) {
+  extraFields,
+}: FormProps & { categories: Category[]; branches: Branch[]; extraFields: SectorField[] }) {
   const [message, setMessage] = useState<string | null>(null);
+  const [extra, setExtra] = useState<FieldDraft>(() =>
+    fieldDraft(extraFields, initial?.customFields as Record<string, SectorFieldValue> | undefined),
+  );
+  const [extraErrors, setExtraErrors] = useState<Record<string, string>>({});
   const [questions, setQuestions] = useState(() => toDrafts(initial?.screeningQuestions));
   const [questionsError, setQuestionsError] = useState<string | null>(null);
   const {
@@ -168,8 +185,18 @@ function JobFormFields({
     setMessage(null);
     setQuestionsError(null);
     try {
-      await onSubmit(toBody(values, questions));
+      setExtraErrors({});
+      await onSubmit(toBody(values, questions, extra));
     } catch (e) {
+      if (e instanceof ApiError) {
+        setExtraErrors(
+          Object.fromEntries(
+            e.fieldErrors
+              .filter((f) => f.path.startsWith('fields.'))
+              .map((f) => [f.path.slice('fields.'.length), f.message]),
+          ),
+        );
+      }
       const q =
         e instanceof ApiError
           ? e.fieldErrors.find((f) => f.path.startsWith('screeningQuestions'))
@@ -341,6 +368,14 @@ function JobFormFields({
             {...register('lifetimeDays')}
           />
         </Field>
+        {extraFields.length ? (
+          <SectorFieldInputs
+            fields={extraFields}
+            values={extra}
+            errors={extraErrors}
+            onChange={(key, value) => setExtra((prev) => ({ ...prev, [key]: value }))}
+          />
+        ) : null}
         <ScreeningEditor value={questions} onChange={setQuestions} error={questionsError} />
         <Button type="submit" disabled={isSubmitting}>
           {submitLabel}

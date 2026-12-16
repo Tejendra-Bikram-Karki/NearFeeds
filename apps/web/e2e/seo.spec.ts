@@ -21,8 +21,11 @@ test('public pages are ready for search engines and link previews', async ({ pag
     'href',
     new RegExp(`/jobs/${jobId}$`),
   );
-  const ld = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
+  // The job posting comes first, then the breadcrumb trail.
+  const blocks = await page.locator('script[type="application/ld+json"]').allTextContents();
+  const [ld, crumbs] = blocks.map((b) => JSON.parse(b) as Record<string, unknown>);
   expect(ld).toMatchObject({ '@type': 'JobPosting', title, directApply: true });
+  expect(crumbs).toMatchObject({ '@type': 'BreadcrumbList' });
   const image = await page.locator('meta[property="og:image"]').getAttribute('content');
   const card = await request.get(new URL(image!).pathname + new URL(image!).search);
   expect(card.headers()['content-type']).toBe('image/png');

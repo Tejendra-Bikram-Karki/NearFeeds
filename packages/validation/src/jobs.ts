@@ -94,6 +94,10 @@ const jobFields = z.object({
     .min(JOB_LIFETIME_DAYS.min)
     .max(JOB_LIFETIME_DAYS.max)
     .default(JOB_LIFETIME_DAYS.default),
+  /** Values for the Jobs sector's admin-defined extra fields, by key. */
+  fields: z
+    .record(z.string().max(40), z.union([z.string().max(2000), z.number(), z.boolean(), z.null()]))
+    .default({}),
 });
 
 const salaryOrdered = (j: { salaryMin?: number | undefined; salaryMax?: number | undefined }) =>

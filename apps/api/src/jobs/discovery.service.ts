@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
   AUDIT_ACTIONS,
+  BILLING_RULES,
   countryName,
   DISCOVERY_ELIGIBLE_LIMIT,
   RADIUS_EXPANSION_THRESHOLD,
@@ -19,6 +20,7 @@ import { badRequest, notFound } from '../common/errors';
 import { RateLimitService } from '../common/rate-limit.service';
 import type { RequestMeta } from '../common/request-context';
 import { PRISMA } from '../infrastructure/database.module';
+import { SettingsService } from '../platform/settings.service';
 import {
   bandOf,
   type CandidateFacts,
@@ -41,6 +43,8 @@ export const JOB_CARD_SELECT = {
   title: true,
   publishedAt: true,
   expiresAt: true,
+  promotionTier: true,
+  promotedUntil: true,
   categoryId: true,
   category: { select: { id: true, name: true } },
   organization: { select: { id: true, name: true, slug: true, verification: true } },
@@ -107,6 +111,11 @@ export function jobCard(
     // Workplaces are business addresses, so job distances keep one decimal.
     distanceKm: meters === null ? null : Math.round(meters / 100) / 10,
     match: match ? { score: match.score, reasons: match.reasons, missing: match.missing } : null,
+    /** A paid or staff boost that is running now. */
+    boost:
+      row.promotedUntil && row.promotedUntil > new Date()
+        ? (row.promotionTier ?? 'featured')
+        : null,
   };
 }
 
@@ -137,6 +146,7 @@ export class DiscoveryService {
     @Inject(PRISMA) private readonly prisma: PrismaClient,
     private readonly rateLimits: RateLimitService,
     private readonly audit: AuditService,
+    private readonly settings: SettingsService,
   ) {}
 
   /** What matching knows about a user's profile, or null without one. */
@@ -237,6 +247,13 @@ export class DiscoveryService {
         WHERE eb.profile_id = ${facts.profileId}::uuid AND eb.organization_id = l.organization_id)`);
     }
     const modes = query.workModes.length ? query.workModes : ['on_site', 'hybrid'];
+    // Premium jobs (a paid boost) reach people farther away than the chosen radius.
+    const premium = await this.settings.premiumEnabled();
+    const reachM = premium ? radiusM * BILLING_RULES.premiumReachMultiplier : radiusM;
+    // Kept out of `where`, which the radius-expansion counts reuse over a wider ring.
+    const inReach = premium
+      ? Prisma.sql`(near.m <= ${radiusM} OR (l.promotion_tier = 'premium' AND l.promoted_until > now()))`
+      : Prisma.sql`TRUE`;
     const where = Prisma.join(filters, ' AND ');
 
     // Start from the places in range (GiST index), then their branches and open
@@ -248,7 +265,7 @@ export class DiscoveryService {
       WITH near AS MATERIALIZED (
         SELECT id, point, ST_Distance(point, ${point(origin)}) AS m
         FROM geo.locations
-        WHERE ST_DWithin(point, ${point(origin)}, ${radiusM})
+        WHERE ST_DWithin(point, ${point(origin)}, ${reachM})
       )
       SELECT l.id::text AS id, near.m,
              ST_Y(near.point::geometry) AS lat, ST_X(near.point::geometry) AS lng
@@ -258,6 +275,7 @@ export class DiscoveryService {
       JOIN jobs.job_postings j ON j.listing_id = l.id
       JOIN org.organizations o ON o.id = l.organization_id
       WHERE ${where}
+        AND ${inReach}
         AND j.work_mode::text IN (${Prisma.join(modes)})
       ORDER BY near.m, l.id
       LIMIT ${DISCOVERY_ELIGIBLE_LIMIT}`;
@@ -288,6 +306,17 @@ export class DiscoveryService {
           a.meters - b.meters,
       );
     } // "nearest" and anonymous "best" keep distance order.
+    if (premium) {
+      // Boosted jobs go first, keeping the chosen order within each group (stable sort).
+      const now = Date.now();
+      const rank = (r: { promotionTier: string | null; promotedUntil: Date | null }) =>
+        r.promotedUntil && r.promotedUntil.getTime() > now
+          ? r.promotionTier === 'premium'
+            ? 0
+            : 1
+          : 2;
+      scored.sort((a, b) => rank(a.row) - rank(b.row));
+    }
 
     const start = query.cursor ?? 0;
     const page = scored.slice(start, start + query.limit);

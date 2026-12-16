@@ -231,8 +231,10 @@ export class SectorsService {
       config.kind = input.kind;
     }
     if (input.fields !== undefined) {
-      if (slug === SECTOR_SLUGS.JOBS || ['people', 'media'].includes(config.kind ?? '')) {
-        throw badRequest('Extra fields are for business sectors (places, offers and tours).');
+      if (['people', 'media'].includes(config.kind ?? '')) {
+        throw badRequest(
+          'Extra fields are for jobs and business sectors (places, offers and tours).',
+        );
       }
       config.fields = input.fields;
     }

@@ -9,6 +9,8 @@ const TONE = {
   closed: 'neutral',
   rejected: 'danger',
   expired: 'warning',
+  awaiting_payment: 'warning',
+  removed: 'danger',
 } as const;
 
 export function JobStatus({ status }: { status: string }) {

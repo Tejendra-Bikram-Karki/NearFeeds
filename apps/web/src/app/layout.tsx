@@ -18,8 +18,12 @@ export const metadata: Metadata = {
   applicationName: APP_NAME,
   keywords: [
     'jobs near me',
-    'local jobs',
+    'job vacancy near me',
     'hiring near me',
+    'part time jobs near me',
+    'jobs in Nepal',
+    'jobs in Kathmandu',
+    'local jobs',
     'places near me',
     'cafes near me',
     'hotels near me',

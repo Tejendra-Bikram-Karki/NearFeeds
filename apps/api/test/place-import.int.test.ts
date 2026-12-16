@@ -106,7 +106,7 @@ describe('importing places from OpenStreetMap', () => {
     const first = await admin.client
       .post('/admin/sectors/restaurants/import', point)
       .then(expectStatus(200));
-    expect(first.body.data).toEqual({ found: 3, created: 2, updated: 0, skipped: 1 });
+    expect(first.body.data).toEqual({ found: 3, created: 2, updated: 0, skipped: 1, radiusKm: 1 });
     expect(overpass.queries.at(-1)).toContain('around:1000,27.715,85.312');
     expect(overpass.queries.at(-1)).toContain('"amenity"~');
 
@@ -181,7 +181,7 @@ describe('importing places from OpenStreetMap', () => {
     const first = await admin.client
       .post('/admin/sectors/restaurants/import-rows', { rows })
       .then(expectStatus(200));
-    expect(first.body.data).toEqual({ found: 2, created: 2, updated: 0, skipped: 0 });
+    expect(first.body.data).toMatchObject({ found: 2, created: 2, updated: 0, skipped: 0 });
     const again = await admin.client
       .post('/admin/sectors/restaurants/import-rows', { rows })
       .then(expectStatus(200));

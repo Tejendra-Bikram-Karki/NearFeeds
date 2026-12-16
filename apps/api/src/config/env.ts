@@ -61,22 +61,21 @@ export const apiEnvSchema = z
     GEMINI_MODEL: z.string().min(1).default('gemini-flash-lite-latest'),
     GEMINI_API_BASE: z.url().default('https://generativelanguage.googleapis.com/v1beta'),
     /**
-     * OpenStreetMap Overpass endpoints for importing places (shops, restaurants,
-     * stays), comma-separated: when one is busy or slow the next is tried.
-     * Data is ODbL: listings credit "OpenStreetMap contributors".
+     * OpenStreetMap Overpass endpoints for importing places, comma-separated. When
+     * set they replace the built-in public servers. Admins can add more in
+     * Admin > Settings (import.overpass_urls). Data is ODbL: listings credit
+     * "OpenStreetMap contributors".
      */
     OVERPASS_URL: z
       .string()
-      .default(
-        'https://overpass-api.de/api/interpreter,https://overpass.kumi.systems/api/interpreter,https://overpass.private.coffee/api/interpreter',
-      )
+      .default('')
       .transform((value) =>
         value
           .split(',')
           .map((url) => url.trim())
           .filter(Boolean),
       )
-      .pipe(z.array(z.url()).min(1)),
+      .pipe(z.array(z.url())),
     /**
      * Nominatim-compatible geocoder for worldwide place search, such as a
      * self-hosted Nominatim or a commercial provider. Unset, place search uses

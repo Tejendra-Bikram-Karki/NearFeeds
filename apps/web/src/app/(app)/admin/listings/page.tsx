@@ -1,10 +1,10 @@
 import { Suspense } from 'react';
-import { ListingReviews } from './listing-reviews';
+import { ContentManager } from '../content/content-manager';
 
 export default function AdminListingsPage() {
   return (
     <Suspense>
-      <ListingReviews />
+      <ContentManager type="listing" />
     </Suspense>
   );
 }

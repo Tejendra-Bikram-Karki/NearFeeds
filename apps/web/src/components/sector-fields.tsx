@@ -5,6 +5,58 @@ import { Field, Input, Select, Textarea } from '@nearfeeds/ui';
 
 export type FieldDraft = Record<string, string | boolean>;
 
+const INPUT_TYPE: Partial<Record<string, string>> = {
+  date: 'date',
+  link: 'url',
+  email: 'email',
+  phone: 'tel',
+  time: 'time',
+};
+const PLACEHOLDER: Partial<Record<string, string>> = {
+  link: 'https://',
+  email: 'name@example.com',
+  phone: '+977 98XXXXXXXX',
+};
+
+/** Multi choice values are saved as one "; "-separated string. */
+function MultiChoice({
+  id,
+  options,
+  value,
+  onChange,
+}: {
+  id: string;
+  options: string[];
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const picked = new Set(value ? value.split('; ') : []);
+  return (
+    <div id={id} role="group" className="flex flex-wrap gap-2">
+      {options.map((o) => {
+        const on = picked.has(o);
+        return (
+          <label
+            key={o}
+            className={`cursor-pointer rounded-full border px-3 py-1 text-sm ${on ? 'border-primary bg-primary-soft text-primary' : 'border-border'}`}
+          >
+            <input
+              type="checkbox"
+              className="sr-only"
+              checked={on}
+              onChange={(e) => {
+                const next = options.filter((x) => (x === o ? e.target.checked : picked.has(x)));
+                onChange(next.join('; '));
+              }}
+            />
+            {o}
+          </label>
+        );
+      })}
+    </div>
+  );
+}
+
 /** Form values for a listing's extra fields, from what it saved. */
 export function fieldDraft(
   fields: SectorField[],
@@ -62,7 +114,14 @@ export function SectorFieldInputs({
         return (
           <div key={f.key} className={wide ? 'sm:col-span-2' : undefined}>
             <Field id={id} label={label} hint={f.help ?? undefined} error={errors[f.key]}>
-              {f.type === 'choice' ? (
+              {f.type === 'multi_choice' ? (
+                <MultiChoice
+                  id={id}
+                  options={f.options}
+                  value={String(value ?? '')}
+                  onChange={(v) => onChange(f.key, v)}
+                />
+              ) : f.type === 'choice' ? (
                 <Select
                   id={id}
                   value={String(value ?? '')}
@@ -85,9 +144,12 @@ export function SectorFieldInputs({
               ) : (
                 <Input
                   id={id}
-                  type={f.type === 'date' ? 'date' : f.type === 'link' ? 'url' : 'text'}
+                  type={INPUT_TYPE[f.type] ?? 'text'}
                   inputMode={f.type === 'number' ? 'decimal' : undefined}
-                  placeholder={f.type === 'link' ? 'https://' : undefined}
+                  autoComplete={
+                    f.type === 'email' ? 'email' : f.type === 'phone' ? 'tel' : undefined
+                  }
+                  placeholder={PLACEHOLDER[f.type]}
                   value={String(value ?? '')}
                   onChange={(e) => onChange(f.key, e.target.value)}
                 />

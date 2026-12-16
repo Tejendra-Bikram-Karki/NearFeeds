@@ -17,6 +17,7 @@ import {
 import { ApiTags } from '@nestjs/swagger';
 import { ORGANIZATION_PERMISSIONS as O, PLATFORM_PERMISSIONS as P } from '@nearfeeds/constants';
 import {
+  adminAdActionSchema,
   adCreateSchema,
   adminAdDecisionSchema,
   adminAdsQuerySchema,
@@ -251,6 +252,24 @@ export class EarnModerationController {
     @Req() req: AuthedRequest,
   ) {
     return { data: await this.earn.decideAd(auth.user.id, adId, body, requestMeta(req)) };
+  }
+
+  @Get('ads-counts')
+  @RequirePermissions(P.REPORTS_READ)
+  async adCounts() {
+    return { data: await this.earn.adminAdCounts() };
+  }
+
+  @Post('ads/:adId/action')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions(P.ADS_MANAGE)
+  async adAction(
+    @Auth() auth: AuthContext,
+    @Param('adId', uuid) adId: string,
+    @Body(new ZodPipe(adminAdActionSchema)) body: z.output<typeof adminAdActionSchema>,
+    @Req() req: AuthedRequest,
+  ) {
+    return { data: await this.earn.adminAdAction(auth.user.id, adId, body, requestMeta(req)) };
   }
 
   @Get('reports')

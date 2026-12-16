@@ -82,6 +82,10 @@ export const SECTOR_FIELD_TYPES = [
   'choice',
   'date',
   'link',
+  'multi_choice',
+  'email',
+  'phone',
+  'time',
 ] as const;
 export type SectorFieldType = (typeof SECTOR_FIELD_TYPES)[number];
 
@@ -93,7 +97,14 @@ export const SECTOR_FIELD_TYPE_LABELS: Record<SectorFieldType, string> = {
   choice: 'Pick from a list',
   date: 'Date',
   link: 'Web link',
+  multi_choice: 'Pick several from a list',
+  email: 'Email address',
+  phone: 'Phone number',
+  time: 'Time of day',
 };
+
+/** Field types that need a list of choices. */
+export const CHOICE_FIELD_TYPES: readonly SectorFieldType[] = ['choice', 'multi_choice'];
 
 export const SECTOR_FIELD_RULES = {
   maxFields: 30,

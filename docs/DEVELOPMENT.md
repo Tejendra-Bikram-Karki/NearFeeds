@@ -76,3 +76,15 @@ live without review.
   employer verification, organizations and users. Jobs from employers without the Business
   Verified badge stay out of search until approved there.
 - Admin API routes are under `/api/v1/admin` (Swagger at http://localhost:4000/docs).
+
+## Billing and payments
+
+- Everything is free until a super admin turns on a charging switch in **Admin → Settings** (`billing.require_payment_jobs`, `billing.require_payment_listings`, `billing.require_payment_verification`, `billing.require_payment_ads`). Changing one needs an authenticator code and typing `CHARGE`.
+- Packages and prices are edited in **Admin → Billing and payments → Packages**. The public `/pricing` page lists every visible package.
+- Payment methods are set up in **Admin → Billing and payments → Payment methods**. Secrets are stored encrypted and are never sent back to the browser; leave a secret field blank to keep the saved value.
+  - eSewa: product code and secret key (sandbox key is `8gBm/:&EnhH.1/q` with product code `EPAYTEST`).
+  - Khalti: live or test secret key.
+  - Stripe: secret key and webhook signing secret. Point the Stripe webhook at `https://<api-host>/api/v1/billing/webhooks/stripe` for `checkout.session.completed`.
+  - Bank transfer: account details shown to payers; finance staff approve the order after checking the reference.
+- Wallet and ledger rows are append-only (a database trigger refuses updates and deletes), so refunds and corrections are new entries.
+- The worker's housekeeping job cancels expired pending orders and clears lapsed boosts every five minutes.

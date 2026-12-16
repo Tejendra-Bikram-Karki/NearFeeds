@@ -68,6 +68,7 @@ export function OrgShell({ children }: { children: ReactNode }) {
     { href: `${base}/branches`, label: 'Branches', show: can(O.BRANCHES_READ) },
     { href: `${base}/team`, label: 'Team', show: can(O.MEMBERS_MANAGE) },
     { href: `${base}/verification`, label: 'Verification', show: can(O.PROFILE_MANAGE) },
+    { href: `${base}/billing`, label: 'Billing and wallet', show: can(O.BILLING_READ) },
   ].filter((t) => t.show);
   const isActive = (href: string) =>
     href === base ? pathname === base : pathname === href || pathname.startsWith(`${href}/`);

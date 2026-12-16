@@ -1,6 +1,7 @@
 import { config } from 'dotenv';
 import { createPrismaClient } from '../src/client';
 import { grantSuperAdmin, seedAccess } from './access';
+import { seedBilling, seedPages, STARTER_PACKAGES } from './billing';
 import { FEATURE_FLAGS, SECTORS, seedCatalogue } from './catalogue';
 import { JOB_CATEGORIES, LOCALITIES, seedDiscovery, WORLD_LOCALITIES } from './discovery';
 import { PHASE_1_SYSTEM_SETTINGS } from './system-settings';
@@ -45,6 +46,10 @@ async function main(): Promise<void> {
     log(
       `Seeded job categories (${JOB_CATEGORIES.length}) and localities (${LOCALITIES.length + WORLD_LOCALITIES.length}).`,
     );
+
+    await seedBilling(prisma);
+    await seedPages(prisma);
+    log(`Seeded ${STARTER_PACKAGES.length} starter packages, payment methods and public pages.`);
 
     const adminEmail = process.env['SEED_SUPER_ADMIN_EMAIL']?.trim().toLowerCase();
     if (adminEmail) {

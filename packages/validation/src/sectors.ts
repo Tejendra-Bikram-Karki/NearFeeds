@@ -51,7 +51,7 @@ export const sectorFieldSchema = z
     showOnCard: z.boolean().default(false),
   })
   .superRefine((v, ctx) => {
-    if (v.type === 'choice' && v.options.length < 2) {
+    if ((v.type === 'choice' || v.type === 'multi_choice') && v.options.length < 2) {
       ctx.addIssue({ code: 'custom', path: ['options'], message: 'Add at least two choices.' });
     }
     if (new Set(v.options.map((o) => o.toLowerCase())).size !== v.options.length) {
@@ -62,7 +62,10 @@ export const sectorFieldSchema = z
       });
     }
   })
-  .transform((v): SectorField => ({ ...v, options: v.type === 'choice' ? v.options : [] }));
+  .transform((v): SectorField => ({
+    ...v,
+    options: v.type === 'choice' || v.type === 'multi_choice' ? v.options : [],
+  }));
 
 export const sectorFieldsSchema = z
   .array(sectorFieldSchema)
@@ -184,6 +187,32 @@ export function checkSectorFieldValues(
         if (!/^https?:\/\/\S+\.\S+/.test(text) || text.length > 300) {
           fail(`${f.label} must be a full web address.`);
         } else clean[f.key] = text;
+        break;
+      case 'multi_choice': {
+        // Saved as one string, choices separated by "; ".
+        const picked = (Array.isArray(raw) ? raw.map(String) : text.split(';'))
+          .map((o) => o.trim())
+          .filter(Boolean);
+        const unknown = picked.filter((o) => !f.options.includes(o));
+        if (unknown.length) fail(`Choose ${f.label} from the list.`);
+        else if (picked.length) clean[f.key] = [...new Set(picked)].join('; ');
+        else if (f.required) fail(`${f.label} is required.`);
+        break;
+      }
+      case 'email':
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text) || text.length > 200) {
+          fail(`${f.label} must be an email address.`);
+        } else clean[f.key] = text.toLowerCase();
+        break;
+      case 'phone': {
+        const digits = text.replace(/[\s().-]/g, '');
+        if (!/^\+?\d{6,16}$/.test(digits)) fail(`${f.label} must be a phone number.`);
+        else clean[f.key] = digits;
+        break;
+      }
+      case 'time':
+        if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(text)) fail(`${f.label} must be a time like 09:30.`);
+        else clean[f.key] = text;
         break;
     }
   }

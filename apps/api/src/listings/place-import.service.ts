@@ -15,6 +15,7 @@ import type { RequestMeta } from '../common/request-context';
 import { API_CONFIG } from '../config/config.module';
 import type { ApiEnv } from '../config/env';
 import { PRISMA } from '../infrastructure/database.module';
+import { SettingsService } from '../platform/settings.service';
 
 type ImportInput = z.output<typeof placeImportSchema>;
 type PlaceRow = z.output<typeof placeRowSchema>;
@@ -256,78 +257,192 @@ export function placeFromOsm(sector: string, el: OsmElement) {
 }
 
 /**
+ * Public Overpass servers, tried after any the admin configured. overpass-api.de
+ * is last: it is the busiest and blocks requests from cloud networks at times.
+ * See https://wiki.openstreetmap.org/wiki/Overpass_API#Public_Overpass_API_instances
+ */
+export const PUBLIC_OVERPASS_URLS = [
+  'https://overpass.private.coffee/api/interpreter',
+  'https://maps.vk.com/osm/tools/overpass/api/interpreter',
+  'https://overpass-api.de/api/interpreter',
+];
+/** One server may take this long before the next is tried. */
+const OVERPASS_TRY_MS = 25_000;
+/** All servers together; the web proxy allows two minutes. */
+const OVERPASS_BUDGET_MS = 85_000;
+const OVERPASS_QUERY_SECONDS = 25;
+
+/**
+ * Admin-entered servers must be public https addresses, so the setting can never
+ * point the API at an internal host (localhost, private ranges, metadata service).
+ */
+export function isPublicHttpsUrl(value: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return false;
+  }
+  if (url.protocol !== 'https:' || url.username || url.password) return false;
+  const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.internal'))
+    return false;
+  if (/^(10|127|0)\./.test(host) || /^192\.168\./.test(host) || /^169\.254\./.test(host))
+    return false;
+  if (
+    /^172\.(1[6-9]|2\d|3[01])\./.test(host) ||
+    /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(host)
+  )
+    return false;
+  if (host.includes(':')) return false; // IPv6 literals: none of the public mirrors use them.
+  return host.includes('.');
+}
+
+export type OverpassOutcome = 'busy' | 'blocked' | 'slow' | 'unreachable' | 'error';
+
+/** The Overpass query for a sector around a point. */
+export function overpassQuery(
+  sector: string,
+  input: { lat: number; lng: number; radiusKm: number; limit: number },
+) {
+  const around = `(around:${Math.round(input.radiusKm * 1000)},${input.lat},${input.lng})`;
+  const parts = FILTERS[sector]!.map((f) => `nwr${f}${around};`).join('');
+  return `[out:json][timeout:${OVERPASS_QUERY_SECONDS}];(${parts});out tags center qt ${input.limit};`;
+}
+
+/** Explains in plain words what each server said, for the admin. */
+export function describeOutcomes(
+  tried: { host: string; outcome: OverpassOutcome; status?: number }[],
+) {
+  const words: Record<OverpassOutcome, string> = {
+    busy: 'busy',
+    blocked: 'refused this server',
+    slow: 'too slow',
+    unreachable: 'unreachable',
+    error: 'answered with an error',
+  };
+  return tried
+    .map((t) => `${t.host} ${words[t.outcome]}${t.status ? ` (${t.status})` : ''}`)
+    .join(', ');
+}
+
+/**
  * Imports named places around a point from OpenStreetMap (Overpass API) into a
  * sector. Places are matched on their OSM id, so running it again refreshes
  * them instead of adding copies. They belong to the NearFeeds Directory
  * organization and go live at once; the platform admin chose the area.
  */
-/** One server may take this long before the next is tried. */
-const OVERPASS_TRY_MS = 25_000;
-/** All servers together; the web proxy allows two minutes. */
-const OVERPASS_BUDGET_MS = 60_000;
-const OVERPASS_QUERY_SECONDS = 20;
-
 @Injectable()
 export class PlaceImportService {
   constructor(
     @Inject(PRISMA) private readonly prisma: PrismaClient,
     @Inject(API_CONFIG) private readonly config: ApiEnv,
     private readonly audit: AuditService,
+    private readonly settings: SettingsService,
   ) {}
 
-  /**
-   * Asks each configured Overpass server in turn. Public servers are often
-   * busy (429) or slow, so a busy or slow one is skipped for the next, all
-   * within a budget that stays well under the web proxy's timeout.
-   */
-  private async fetchOsm(sector: string, input: ImportInput): Promise<OsmElement[]> {
-    const around = `(around:${Math.round(input.radiusKm * 1000)},${input.lat},${input.lng})`;
-    const parts = FILTERS[sector]!.map((f) => `nwr${f}${around};`).join('');
-    const query = `[out:json][timeout:${OVERPASS_QUERY_SECONDS}];(${parts});out center tags ${input.limit};`;
-    const deadline = Date.now() + OVERPASS_BUDGET_MS;
-    let busy = false;
-    for (const url of this.config.OVERPASS_URL) {
-      const left = deadline - Date.now();
-      if (left < 3_000) break;
-      try {
-        const res = await fetch(url, {
-          method: 'POST',
-          headers: {
-            'content-type': 'application/x-www-form-urlencoded',
-            'user-agent': 'NearFeeds directory import',
-          },
-          body: new URLSearchParams({ data: query }),
-          signal: AbortSignal.timeout(Math.min(left, OVERPASS_TRY_MS)),
-        });
-        if (res.status === 429 || res.status === 503 || res.status === 504) {
-          busy = true;
-          continue;
-        }
-        if (!res.ok) continue;
-        const body = (await res.json().catch(() => null)) as {
-          elements?: OsmElement[];
-          remark?: string;
-        } | null;
-        // Overpass reports its own timeouts as 200 with a remark and no elements.
-        if (!body || (body.remark && /timed out|runtime error/i.test(body.remark))) {
-          busy = true;
-          continue;
-        }
-        return body.elements ?? [];
-      } catch {
-        // Unreachable or too slow: try the next server.
-      }
-    }
-    throw this.unavailable(busy);
+  /** Admin-set servers first, then .env, then the public ones, without repeats. */
+  private async overpassUrls(): Promise<string[]> {
+    const fromAdmin = await this.settings.get<unknown>('import.overpass_urls', []);
+    const admin = Array.isArray(fromAdmin)
+      ? fromAdmin.filter((u): u is string => typeof u === 'string' && isPublicHttpsUrl(u))
+      : [];
+    // Servers set in OVERPASS_URL replace the public ones: an operator who names
+    // servers (often a keyed provider) wants only those, and tests stay offline.
+    const base = this.config.OVERPASS_URL.length ? this.config.OVERPASS_URL : PUBLIC_OVERPASS_URLS;
+    return [...new Set([...admin, ...base])];
   }
 
-  private unavailable(busy: boolean) {
+  /**
+   * Asks each Overpass server in turn. Public servers are often busy (429),
+   * refuse unidentified clients (403, 406) or are slow, so each problem moves on
+   * to the next server. If every server is busy, it tries once more with half
+   * the area, all within a budget under the web proxy's timeout.
+   */
+  private async fetchOsm(
+    sector: string,
+    input: ImportInput,
+  ): Promise<{ elements: OsmElement[]; radiusKm: number }> {
+    const urls = await this.overpassUrls();
+    const deadline = Date.now() + OVERPASS_BUDGET_MS;
+    const tried: { host: string; outcome: OverpassOutcome; status?: number }[] = [];
+    const site = this.config.WEB_PUBLIC_URL;
+    const radii =
+      input.radiusKm > 1 ? [input.radiusKm, Math.max(1, input.radiusKm / 2)] : [input.radiusKm];
+
+    for (const radiusKm of radii) {
+      const query = overpassQuery(sector, { ...input, radiusKm });
+      for (const url of urls) {
+        const left = deadline - Date.now();
+        if (left < 3_000) break;
+        const host = new URL(url).host;
+        try {
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: {
+              'content-type': 'application/x-www-form-urlencoded; charset=UTF-8',
+              accept: 'application/json',
+              // Overpass operators ask clients to say who they are and where they run.
+              'user-agent': `NearFeeds/1.0 (directory import; +${site})`,
+              referer: site,
+            },
+            body: new URLSearchParams({ data: query }),
+            signal: AbortSignal.timeout(Math.min(left, OVERPASS_TRY_MS)),
+          });
+          if (res.status === 429 || res.status === 503 || res.status === 504) {
+            tried.push({ host, outcome: 'busy', status: res.status });
+            continue;
+          }
+          if (res.status === 403 || res.status === 406) {
+            tried.push({ host, outcome: 'blocked', status: res.status });
+            continue;
+          }
+          if (!res.ok) {
+            tried.push({ host, outcome: 'error', status: res.status });
+            continue;
+          }
+          const text = await res.text();
+          let body: { elements?: OsmElement[]; remark?: string } | null = null;
+          try {
+            body = JSON.parse(text) as { elements?: OsmElement[]; remark?: string };
+          } catch {
+            // An HTML or XML page instead of JSON: an error page from a proxy or the server.
+            tried.push({ host, outcome: 'error', status: res.status });
+            continue;
+          }
+          // Overpass reports its own timeouts as 200 with a remark and no elements.
+          if (body.remark && /timed out|runtime error|out of memory/i.test(body.remark)) {
+            tried.push({ host, outcome: 'busy' });
+            continue;
+          }
+          return { elements: body.elements ?? [], radiusKm };
+        } catch (error) {
+          const name = (error as { name?: string }).name;
+          tried.push({
+            host,
+            outcome: name === 'TimeoutError' || name === 'AbortError' ? 'slow' : 'unreachable',
+          });
+        }
+      }
+      // A smaller area only helps when servers were busy or slow, not blocked or offline.
+      if (!tried.some((t) => t.outcome === 'busy' || t.outcome === 'slow')) break;
+    }
+    throw this.unavailable(tried);
+  }
+
+  private unavailable(tried: { host: string; outcome: OverpassOutcome; status?: number }[]) {
+    const allBusy =
+      tried.length > 0 && tried.every((t) => t.outcome === 'busy' || t.outcome === 'slow');
+    const allOffline = tried.length > 0 && tried.every((t) => t.outcome === 'unreachable');
+    const detail = tried.length ? ` Servers tried: ${describeOutcomes(tried)}.` : '';
     return new ProblemException(
       HttpStatus.BAD_GATEWAY,
       ERROR_CODES.SERVICE_UNAVAILABLE,
-      busy
-        ? 'OpenStreetMap servers are busy right now. Try again in a minute, or with a smaller area.'
-        : 'OpenStreetMap could not be reached. Check that this server can reach the internet, then try again with a smaller area.',
+      allOffline
+        ? `OpenStreetMap could not be reached. Check that this server can reach the internet.${detail}`
+        : allBusy
+          ? `OpenStreetMap servers are busy right now. Try again in a minute, or with a smaller area.${detail}`
+          : `OpenStreetMap did not answer.${detail} Add another Overpass server in Admin > Settings (import.overpass_urls), or import a spreadsheet instead.`,
     );
   }
 
@@ -457,7 +572,7 @@ export class PlaceImportService {
       );
     }
     const sector = await this.target(sectorSlug);
-    const elements = await this.fetchOsm(sectorSlug, input);
+    const { elements, radiusKm } = await this.fetchOsm(sectorSlug, input);
     const orgId = await this.directoryOrg(adminId);
     const counts = { created: 0, updated: 0, skipped: 0 };
     for (const el of elements.slice(0, input.limit)) {
@@ -471,11 +586,11 @@ export class PlaceImportService {
         organizationId: orgId,
         targetType: 'sector',
         targetId: sectorSlug,
-        metadata: { ...input, found: elements.length, ...counts },
+        metadata: { ...input, usedRadiusKm: radiusKm, found: elements.length, ...counts },
       },
       meta,
     );
-    return { found: elements.length, ...counts };
+    return { found: elements.length, radiusKm, ...counts };
   }
 
   /**

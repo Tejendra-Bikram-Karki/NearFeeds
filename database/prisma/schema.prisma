@@ -12,7 +12,7 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  schemas  = ["public", "identity", "access", "org", "geo", "talent", "taxonomy", "trust", "market", "jobs", "recruit", "ops", "social"]
+  schemas  = ["public", "identity", "access", "org", "geo", "talent", "taxonomy", "trust", "market", "jobs", "recruit", "ops", "social", "billing"]
 }
 
 // ---------------------------------------------------------------------------
@@ -397,6 +397,9 @@ model Organization {
   blockedBy            EmployerBlock[]
   applications         Application[]
   adCampaigns          AdCampaign[]
+  orders               Order[]
+  wallet               Wallet?
+  credits              BillingCredit[]
 
   @@map("organizations")
   @@schema("org")
@@ -925,6 +928,17 @@ enum ListingStatus {
   paused
   closed
   rejected
+  /// Payment is required before it goes to review or live.
+  awaiting_payment
+  /// Removed by NearFeeds staff; hidden everywhere, the owner cannot republish it.
+  removed
+
+  @@schema("market")
+}
+
+enum PromotionTier {
+  featured
+  premium
 
   @@schema("market")
 }
@@ -953,25 +967,32 @@ model Category {
 
 /// The fields every sector's listing shares; a job posting extends it 1:1.
 model Listing {
-  id               String                   @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  sectorId         String                   @map("sector_id") @db.Uuid
-  organizationId   String                   @map("organization_id") @db.Uuid
+  id                String                   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  sectorId          String                   @map("sector_id") @db.Uuid
+  organizationId    String                   @map("organization_id") @db.Uuid
   /// The workplace. Null only for remote listings.
-  branchId         String?                  @map("branch_id") @db.Uuid
-  categoryId       String?                  @map("category_id") @db.Uuid
-  createdById      String                   @map("created_by_id") @db.Uuid
-  title            String                   @db.VarChar(150)
-  description      String                   @db.VarChar(10000)
-  status           ListingStatus            @default(draft)
-  moderationReason String?                  @map("moderation_reason") @db.VarChar(1000)
-  lifetimeDays     Int                      @default(30) @map("lifetime_days") @db.SmallInt
-  publishedAt      DateTime?                @map("published_at") @db.Timestamptz(3)
-  expiresAt        DateTime?                @map("expires_at") @db.Timestamptz(3)
-  closedAt         DateTime?                @map("closed_at") @db.Timestamptz(3)
-  createdAt        DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt        DateTime                 @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  branchId          String?                  @map("branch_id") @db.Uuid
+  categoryId        String?                  @map("category_id") @db.Uuid
+  createdById       String                   @map("created_by_id") @db.Uuid
+  title             String                   @db.VarChar(150)
+  description       String                   @db.VarChar(10000)
+  status            ListingStatus            @default(draft)
+  moderationReason  String?                  @map("moderation_reason") @db.VarChar(1000)
+  lifetimeDays      Int                      @default(30) @map("lifetime_days") @db.SmallInt
+  publishedAt       DateTime?                @map("published_at") @db.Timestamptz(3)
+  expiresAt         DateTime?                @map("expires_at") @db.Timestamptz(3)
+  closedAt          DateTime?                @map("closed_at") @db.Timestamptz(3)
+  /// Paid boost: shown first, with a badge and a wider reach, until promotedUntil.
+  promotionTier     PromotionTier?           @map("promotion_tier")
+  promotedUntil     DateTime?                @map("promoted_until") @db.Timestamptz(3)
+  /// When a payment or credit last covered publishing it (paid posting only).
+  paidAt            DateTime?                @map("paid_at") @db.Timestamptz(3)
+  /// Status before an admin removed it, so it can be restored.
+  removedFromStatus ListingStatus?           @map("removed_from_status")
+  createdAt         DateTime                 @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime                 @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
   /// Generated column (see migration): title and description for full-text search.
-  search           Unsupported("tsvector")? @default(dbgenerated("to_tsvector('simple'::regconfig, (((title)::text || ' '::text) || (description)::text))"))
+  search            Unsupported("tsvector")? @default(dbgenerated("to_tsvector('simple'::regconfig, (((title)::text || ' '::text) || (description)::text))"))
 
   sector       Sector           @relation(fields: [sectorId], references: [id], onDelete: Restrict)
   organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
@@ -987,6 +1008,7 @@ model Listing {
   @@unique([organizationId, id])
   @@index([organizationId, status])
   @@index([status, expiresAt])
+  @@index([promotedUntil], where: raw("promoted_until IS NOT NULL"), map: "listings_promoted_idx")
   /// Open jobs at a branch (nearby search).
   @@index([branchId], where: raw("status = 'published'"), map: "listings_published_branch_idx")
   @@index([search], type: Gin, map: "listings_search_idx")
@@ -1065,6 +1087,8 @@ model JobPosting {
   /// Screening questions: [{id, prompt, kind, mustHave, ideal?, min?}], at most 5.
   screeningQuestions Json            @default("[]") @map("screening_questions")
   remoteProvince     String?         @map("remote_province") @db.VarChar(100)
+  /// Values for the Jobs sector's admin-defined extra fields, by key.
+  customFields       Json            @default("{}") @map("custom_fields")
 
   listing Listing    @relation(fields: [listingId], references: [id], onDelete: Cascade)
   skills  JobSkill[]
@@ -1805,4 +1829,260 @@ model PointsEntry {
   @@index([userId, createdAt])
   @@map("points_entries")
   @@schema("social")
+}
+
+// ---------------------------------------------------------------------------
+// ops: reports on any content, CMS pages
+// ---------------------------------------------------------------------------
+
+enum ContentReportStatus {
+  open
+  accepted
+  rejected
+
+  @@schema("ops")
+}
+
+/// A report on a job, listing, organization, person, post or reel. Moderators
+/// accept it (with the action taken and the policy criteria met) or reject it.
+model ContentReport {
+  id             String              @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  targetType     String              @map("target_type") @db.VarChar(20)
+  targetId       String              @map("target_id") @db.Uuid
+  /// Owning organization or user, for counting reports against an owner.
+  ownerOrgId     String?             @map("owner_org_id") @db.Uuid
+  ownerUserId    String?             @map("owner_user_id") @db.Uuid
+  reporterUserId String?             @map("reporter_user_id") @db.Uuid
+  reason         String              @db.VarChar(40)
+  details        String?             @db.VarChar(1000)
+  status         ContentReportStatus @default(open)
+  action         String?             @db.VarChar(30)
+  criteria       String[]            @default([])
+  decisionNote   String?             @map("decision_note") @db.VarChar(1000)
+  reviewedById   String?             @map("reviewed_by_id") @db.Uuid
+  reviewedAt     DateTime?           @map("reviewed_at") @db.Timestamptz(3)
+  createdAt      DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@unique([targetType, targetId, reporterUserId])
+  @@index([status, createdAt])
+  @@index([targetType, targetId])
+  @@map("content_reports")
+  @@schema("ops")
+}
+
+/// An editable public page: About, Terms, Privacy, Help and so on.
+model CmsPage {
+  slug            String   @id @db.VarChar(80)
+  title           String   @db.VarChar(150)
+  /// Plain text with simple Markdown (headings, lists, links, bold).
+  body            String   @db.VarChar(50000)
+  metaDescription String?  @map("meta_description") @db.VarChar(300)
+  isPublished     Boolean  @default(false) @map("is_published")
+  showInFooter    Boolean  @default(true) @map("show_in_footer")
+  sortOrder       Int      @default(100) @map("sort_order")
+  updatedById     String?  @map("updated_by_id") @db.Uuid
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("cms_pages")
+  @@schema("ops")
+}
+
+// ---------------------------------------------------------------------------
+// billing: packages, payment methods, orders, wallets, credits, ledger
+// ---------------------------------------------------------------------------
+
+enum ProductKind {
+  job_post
+  premium_job
+  listing_post
+  featured_listing
+  org_verification
+  sponsored_ad
+  wallet_topup
+
+  @@schema("billing")
+}
+
+enum OrderStatus {
+  pending
+  awaiting_verification
+  paid
+  failed
+  cancelled
+  refunded
+
+  @@schema("billing")
+}
+
+/// Something NearFeeds sells. Prices are minor units (paisa, cents).
+model BillingPackage {
+  id           String      @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  code         String      @unique @db.VarChar(60)
+  kind         ProductKind
+  name         String      @db.VarChar(100)
+  description  String?     @db.VarChar(1000)
+  priceMinor   Int         @map("price_minor")
+  currency     String      @default("NPR") @db.Char(3)
+  /// How many posts, verifications or ads the package covers.
+  quantity     Int         @default(1)
+  /// Boosts: how long the boost lasts. Credits: how long they stay usable.
+  durationDays Int?        @map("duration_days")
+  /// Sponsored ads: rewarded views included.
+  adViews      Int?        @map("ad_views")
+  perks        String[]    @default([])
+  /// Null for every sector, otherwise one sector slug (listings).
+  sectorSlug   String?     @map("sector_slug") @db.VarChar(50)
+  isActive     Boolean     @default(true) @map("is_active")
+  highlight    Boolean     @default(false)
+  sortOrder    Int         @default(100) @map("sort_order")
+  createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  orders Order[]
+
+  @@index([kind, isActive])
+  @@map("packages")
+  @@schema("billing")
+}
+
+/// One way to pay. Secrets are encrypted at rest and never sent to browsers.
+model PaymentGateway {
+  method       String   @id @db.VarChar(20)
+  enabled      Boolean  @default(false)
+  /// "test" uses the provider's sandbox.
+  mode         String   @default("test") @db.VarChar(10)
+  displayName  String   @map("display_name") @db.VarChar(60)
+  instructions String?  @db.VarChar(2000)
+  /// Non-secret settings: merchant code, bank account details, currencies.
+  publicConfig Json     @default("{}") @map("public_config")
+  secretsEnc   String?  @map("secrets_enc")
+  sortOrder    Int      @default(100) @map("sort_order")
+  updatedById  String?  @map("updated_by_id") @db.Uuid
+  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@map("payment_gateways")
+  @@schema("billing")
+}
+
+/// A purchase. Price, tax and package are copied in, so later price changes
+/// never alter what someone paid (SRS 24.2).
+model Order {
+  id              String      @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  number          BigInt      @unique @default(autoincrement())
+  userId          String      @map("user_id") @db.Uuid
+  organizationId  String?     @map("organization_id") @db.Uuid
+  packageId       String?     @map("package_id") @db.Uuid
+  kind            ProductKind
+  title           String      @db.VarChar(150)
+  quantity        Int         @default(1)
+  subtotalMinor   Int         @map("subtotal_minor")
+  taxMinor        Int         @default(0) @map("tax_minor")
+  totalMinor      Int         @map("total_minor")
+  currency        String      @db.Char(3)
+  status          OrderStatus @default(pending)
+  method          String?     @db.VarChar(20)
+  /// The job, listing or ad this order pays for or boosts.
+  targetType      String?     @map("target_type") @db.VarChar(20)
+  targetId        String?     @map("target_id") @db.Uuid
+  idempotencyKey  String      @unique @map("idempotency_key") @db.VarChar(100)
+  /// Provider reference: eSewa transaction code, Khalti pidx, Stripe session.
+  gatewayRef      String?     @map("gateway_ref") @db.VarChar(200)
+  gatewayData     Json        @default("{}") @map("gateway_data")
+  /// Bank transfers: the payer's reference and receipt.
+  payerReference  String?     @map("payer_reference") @db.VarChar(100)
+  proofDocumentId String?     @map("proof_document_id") @db.Uuid
+  note            String?     @db.VarChar(500)
+  failureReason   String?     @map("failure_reason") @db.VarChar(500)
+  verifiedById    String?     @map("verified_by_id") @db.Uuid
+  paidAt          DateTime?   @map("paid_at") @db.Timestamptz(3)
+  fulfilledAt     DateTime?   @map("fulfilled_at") @db.Timestamptz(3)
+  refundedAt      DateTime?   @map("refunded_at") @db.Timestamptz(3)
+  expiresAt       DateTime    @map("expires_at") @db.Timestamptz(3)
+  createdAt       DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  organization Organization?   @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  package      BillingPackage? @relation(fields: [packageId], references: [id], onDelete: SetNull)
+
+  @@unique([method, gatewayRef])
+  @@index([organizationId, createdAt(sort: Desc)])
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([status, createdAt])
+  @@map("orders")
+  @@schema("billing")
+}
+
+/// An organization's prepaid balance. The balance is the sum of its entries.
+model Wallet {
+  id             String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  organizationId String   @unique @map("organization_id") @db.Uuid
+  currency       String   @default("NPR") @db.Char(3)
+  balanceMinor   Int      @default(0) @map("balance_minor")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  organization Organization  @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  entries      WalletEntry[]
+
+  @@map("wallets")
+  @@schema("billing")
+}
+
+/// Append-only. A trigger rejects UPDATE and DELETE.
+model WalletEntry {
+  id           String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  walletId     String   @map("wallet_id") @db.Uuid
+  deltaMinor   Int      @map("delta_minor")
+  balanceAfter Int      @map("balance_after")
+  reason       String   @db.VarChar(20)
+  orderId      String?  @map("order_id") @db.Uuid
+  note         String?  @db.VarChar(300)
+  createdById  String?  @map("created_by_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  wallet Wallet @relation(fields: [walletId], references: [id], onDelete: Restrict)
+
+  @@index([walletId, createdAt(sort: Desc)])
+  @@map("wallet_entries")
+  @@schema("billing")
+}
+
+/// Paid-for uses left: job posts, listings, verifications, ads.
+model BillingCredit {
+  id             String      @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  organizationId String      @map("organization_id") @db.Uuid
+  kind           ProductKind
+  remaining      Int
+  /// Sponsored ads: rewarded views each credit buys.
+  adViews        Int?        @map("ad_views")
+  orderId        String?     @map("order_id") @db.Uuid
+  note           String?     @db.VarChar(300)
+  expiresAt      DateTime?   @map("expires_at") @db.Timestamptz(3)
+  createdAt      DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, kind])
+  @@map("credits")
+  @@schema("billing")
+}
+
+/// Double-entry ledger of money movements. Append-only (trigger).
+model LedgerEntry {
+  id          String   @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  orderId     String?  @map("order_id") @db.Uuid
+  /// "gateway:esewa", "wallet:<id>", "revenue", "tax", "refunds".
+  debit       String   @db.VarChar(80)
+  credit      String   @db.VarChar(80)
+  amountMinor Int      @map("amount_minor")
+  currency    String   @db.Char(3)
+  memo        String   @db.VarChar(200)
+  createdById String?  @map("created_by_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([orderId])
+  @@index([createdAt])
+  @@map("ledger_entries")
+  @@schema("billing")
 }

@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { AUDIT_ACTIONS } from '@nearfeeds/constants';
 import type { PrismaClient } from '@nearfeeds/database';
 import { AuditService } from '../audit/audit.service';
+import { BillingService } from '../billing/billing.service';
 import { badRequest, conflict, notFound } from '../common/errors';
 import type { RequestMeta } from '../common/request-context';
 import { PRISMA } from '../infrastructure/database.module';
@@ -40,6 +41,7 @@ export class VerificationService {
   constructor(
     @Inject(PRISMA) private readonly prisma: PrismaClient,
     private readonly audit: AuditService,
+    private readonly billing: BillingService,
   ) {}
 
   async submit(
@@ -61,6 +63,8 @@ export class VerificationService {
     if (pending) throw conflict('A verification request is already in review.');
 
     const request = await this.prisma.$transaction(async (tx) => {
+      // When verification must be paid for, one verification credit is used.
+      const credit = await this.billing.requireCredit(tx, orgId, 'org_verification');
       const created = await tx.verificationRequest.create({
         data: {
           organizationId: orgId,
@@ -78,7 +82,7 @@ export class VerificationService {
           organizationId: orgId,
           targetType: 'verification_request',
           targetId: created.id,
-          metadata: { documents: ids.length },
+          metadata: { documents: ids.length, ...(credit ? { creditId: credit.id } : {}) },
         },
         meta,
         tx,
@@ -172,6 +176,23 @@ export class VerificationService {
         meta,
         tx,
       );
+      // A paid request that is declined gives its credit back, so fixing it costs nothing.
+      if (input.decision === 'rejected') {
+        const submitted = await tx.auditLog.findFirst({
+          where: {
+            action: AUDIT_ACTIONS.ORG_VERIFICATION_REQUESTED,
+            targetId: requestId,
+          },
+          select: { metadata: true },
+        });
+        const creditId = (submitted?.metadata as { creditId?: string } | null)?.creditId;
+        if (creditId) {
+          await tx.billingCredit.update({
+            where: { id: creditId },
+            data: { remaining: { increment: 1 } },
+          });
+        }
+      }
     });
   }
 }

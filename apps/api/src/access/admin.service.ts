@@ -128,8 +128,27 @@ export class AdminService {
             ]).then(([pending, live]) => ({ pending, live }))
           : null,
       ]);
+    const [reports, billing] = await Promise.all([
+      can(P.REPORTS_READ)
+        ? this.prisma.contentReport
+            .groupBy({ by: ['targetType', 'targetId'], where: { status: 'open' } })
+            .then((g) => ({ open: g.length }))
+        : null,
+      can(P.BILLING_READ)
+        ? Promise.all([
+            this.prisma.order.count({ where: { status: 'awaiting_verification' } }),
+            this.prisma.order.count({
+              where: { status: 'paid', paidAt: { gte: weekAgo } },
+            }),
+          ]).then(([awaitingVerification, paidThisWeek]) => ({
+            awaitingVerification,
+            paidThisWeek,
+          }))
+        : null,
+    ]);
     return {
       roles: access.roles,
+      permissions: [...access.permissions].sort(),
       jobs,
       verification,
       organizations,
@@ -138,6 +157,8 @@ export class AdminService {
       posts,
       sectors,
       listings,
+      reports,
+      billing,
     };
   }
 
@@ -343,11 +364,12 @@ export class AdminService {
    * as the second confirmation the permission matrix asks for.
    */
   async grantRole(
-    actorId: string,
+    actor: { id: string; access: PlatformAccess },
     targetId: string,
     input: { roleKey: string; confirmPassword?: string | undefined },
     meta: RequestMeta,
   ) {
+    const actorId = actor.id;
     const target = await this.prisma.user.findUnique({ where: { id: targetId } });
     if (!target) throw notFound();
     if (target.status !== 'active') {
@@ -363,6 +385,7 @@ export class AdminService {
     if (!role) {
       throw new ProblemException(HttpStatus.NOT_FOUND, ERROR_CODES.NOT_FOUND, 'Role not found.');
     }
+    await this.assertCanHandOut(actor.access, role.id, role.key);
     if (role.key === PLATFORM_ROLES.SUPER_ADMIN) {
       if (!input.confirmPassword) {
         throw new ProblemException(
@@ -398,12 +421,30 @@ export class AdminService {
     return this.getUser(targetId);
   }
 
-  async revokeRole(actorId: string, targetId: string, roleKey: string, meta: RequestMeta) {
+  async revokeRole(
+    actor: { id: string; access: PlatformAccess },
+    targetId: string,
+    roleKey: string,
+    meta: RequestMeta,
+  ) {
+    const actorId = actor.id;
     const role = await this.prisma.role.findFirst({
       where: { scope: 'platform', key: roleKey, organizationId: null },
     });
     if (!role) {
       throw new ProblemException(HttpStatus.NOT_FOUND, ERROR_CODES.NOT_FOUND, 'Role not found.');
+    }
+    await this.assertCanHandOut(actor.access, role.id, role.key);
+    const targetRoles = await this.targetRoles(targetId);
+    if (
+      targetRoles.includes(PLATFORM_ROLES.SUPER_ADMIN) &&
+      !actor.access.roles.includes(PLATFORM_ROLES.SUPER_ADMIN)
+    ) {
+      throw new ProblemException(
+        HttpStatus.FORBIDDEN,
+        ERROR_CODES.FORBIDDEN,
+        "Only a Super Admin can change a Super Admin's roles.",
+      );
     }
     await this.prisma.$transaction(async (tx) => {
       if (role.key === PLATFORM_ROLES.SUPER_ADMIN) {
@@ -429,6 +470,272 @@ export class AdminService {
           targetType: 'user',
           targetId,
           metadata: { roleKey: role.key },
+        },
+        meta,
+        tx,
+      );
+    });
+    return this.getUser(targetId);
+  }
+
+  /**
+   * Nobody hands out more power than they hold: only a Super Admin grants or
+   * revokes Super Admin, and anyone else may only manage roles whose every
+   * permission they have themselves.
+   */
+  private async assertCanHandOut(access: PlatformAccess, roleId: string, roleKey: string) {
+    if (access.roles.includes(PLATFORM_ROLES.SUPER_ADMIN)) return;
+    if (roleKey === PLATFORM_ROLES.SUPER_ADMIN) {
+      throw new ProblemException(
+        HttpStatus.FORBIDDEN,
+        ERROR_CODES.FORBIDDEN,
+        'Only a Super Admin can grant or revoke Super Admin.',
+      );
+    }
+    const perms = await this.prisma.rolePermission.findMany({
+      where: { roleId },
+      select: { permissionKey: true },
+    });
+    const missing = perms.filter((p) => !access.permissions.has(p.permissionKey));
+    if (missing.length) {
+      throw new ProblemException(
+        HttpStatus.FORBIDDEN,
+        ERROR_CODES.FORBIDDEN,
+        'You can only hand out roles whose permissions you hold yourself.',
+      );
+    }
+  }
+
+  /** Everyone with a platform role, with their roles. */
+  async listStaff() {
+    const rows = await this.prisma.user.findMany({
+      where: { platformRoles: { some: {} } },
+      select: {
+        ...USER_SUMMARY,
+        mfaFactors: { where: { confirmedAt: { not: null } }, select: { id: true } },
+        platformRoles: {
+          select: { grantedAt: true, grantedBy: true, role: { select: { key: true, name: true } } },
+        },
+      },
+      orderBy: { fullName: 'asc' },
+    });
+    return rows.map(({ platformRoles, mfaFactors, ...u }) => ({
+      ...u,
+      mfaEnabled: mfaFactors.length > 0,
+      roles: platformRoles.map((r) => ({ key: r.role.key, name: r.role.name, since: r.grantedAt })),
+    }));
+  }
+
+  /** Gives a staff role to the account with this email address. */
+  async grantRoleByEmail(
+    actor: { id: string; access: PlatformAccess },
+    input: { email: string; roleKey: string; confirmPassword?: string | undefined },
+    meta: RequestMeta,
+  ) {
+    const user = await this.prisma.user.findUnique({ where: { email: input.email } });
+    if (!user) {
+      throw new ProblemException(
+        HttpStatus.NOT_FOUND,
+        ERROR_CODES.NOT_FOUND,
+        'No NearFeeds account uses that email. Ask them to sign up and confirm their email first.',
+      );
+    }
+    return this.grantRole(actor, user.id, input, meta);
+  }
+
+  async listRolesDetailed() {
+    const roles = await this.prisma.role.findMany({
+      where: { scope: 'platform', organizationId: null },
+      select: {
+        id: true,
+        key: true,
+        name: true,
+        description: true,
+        isSystem: true,
+        permissions: { select: { permissionKey: true }, orderBy: { permissionKey: 'asc' } },
+        _count: { select: { platformUsers: true } },
+      },
+      orderBy: [{ isSystem: 'desc' }, { name: 'asc' }],
+    });
+    return roles.map(({ _count, permissions, ...r }) => ({
+      ...r,
+      permissions: permissions.map((p) => p.permissionKey),
+      holders: _count.platformUsers,
+    }));
+  }
+
+  private async checkPermissionsGrantable(access: PlatformAccess, permissions: string[]) {
+    if (access.roles.includes(PLATFORM_ROLES.SUPER_ADMIN)) return;
+    const missing = permissions.filter((p) => !access.permissions.has(p));
+    if (missing.length) {
+      throw new ProblemException(
+        HttpStatus.FORBIDDEN,
+        ERROR_CODES.FORBIDDEN,
+        'A role can only include permissions you hold yourself.',
+      );
+    }
+  }
+
+  async createRole(
+    actor: { id: string; access: PlatformAccess },
+    input: { key: string; name: string; description: string; permissions: string[] },
+    meta: RequestMeta,
+  ) {
+    await this.checkPermissionsGrantable(actor.access, input.permissions);
+    const exists = await this.prisma.role.findFirst({
+      where: { scope: 'platform', key: input.key, organizationId: null },
+    });
+    if (exists) {
+      throw new ProblemException(
+        HttpStatus.CONFLICT,
+        ERROR_CODES.CONFLICT,
+        'That role key is taken.',
+      );
+    }
+    await this.prisma.$transaction(async (tx) => {
+      const role = await tx.role.create({
+        data: {
+          key: input.key,
+          scope: 'platform',
+          name: input.name,
+          description: input.description,
+          isSystem: false,
+          permissions: {
+            create: [...new Set(input.permissions)].map((permissionKey) => ({ permissionKey })),
+          },
+        },
+      });
+      await this.audit.record(
+        {
+          action: AUDIT_ACTIONS.ADMIN_ROLE_CREATED,
+          actorUserId: actor.id,
+          targetType: 'role',
+          targetId: role.id,
+          metadata: { key: input.key, permissions: input.permissions },
+        },
+        meta,
+        tx,
+      );
+    });
+    return this.listRolesDetailed();
+  }
+
+  async updateRole(
+    actor: { id: string; access: PlatformAccess },
+    key: string,
+    input: {
+      name?: string | undefined;
+      description?: string | undefined;
+      permissions?: string[] | undefined;
+    },
+    meta: RequestMeta,
+  ) {
+    const role = await this.prisma.role.findFirst({
+      where: { scope: 'platform', key, organizationId: null },
+      include: { permissions: true },
+    });
+    if (!role)
+      throw new ProblemException(HttpStatus.NOT_FOUND, ERROR_CODES.NOT_FOUND, 'Role not found.');
+    if (role.isSystem) {
+      throw new ProblemException(
+        HttpStatus.CONFLICT,
+        ERROR_CODES.CONFLICT,
+        'Built-in roles follow the code. Make a custom role instead.',
+      );
+    }
+    if (input.permissions) await this.checkPermissionsGrantable(actor.access, input.permissions);
+    await this.prisma.$transaction(async (tx) => {
+      await tx.role.update({
+        where: { id: role.id },
+        data: {
+          ...(input.name ? { name: input.name } : {}),
+          ...(input.description !== undefined ? { description: input.description } : {}),
+        },
+      });
+      if (input.permissions) {
+        await tx.rolePermission.deleteMany({ where: { roleId: role.id } });
+        await tx.rolePermission.createMany({
+          data: [...new Set(input.permissions)].map((permissionKey) => ({
+            roleId: role.id,
+            permissionKey,
+          })),
+        });
+      }
+      await this.audit.record(
+        {
+          action: AUDIT_ACTIONS.ADMIN_ROLE_UPDATED,
+          actorUserId: actor.id,
+          targetType: 'role',
+          targetId: role.id,
+          metadata: {
+            key,
+            before: role.permissions.map((p) => p.permissionKey),
+            after: input.permissions ?? null,
+          },
+        },
+        meta,
+        tx,
+      );
+    });
+    return this.listRolesDetailed();
+  }
+
+  async deleteRole(actorId: string, key: string, meta: RequestMeta) {
+    const role = await this.prisma.role.findFirst({
+      where: { scope: 'platform', key, organizationId: null },
+      include: { _count: { select: { platformUsers: true } } },
+    });
+    if (!role)
+      throw new ProblemException(HttpStatus.NOT_FOUND, ERROR_CODES.NOT_FOUND, 'Role not found.');
+    if (role.isSystem) {
+      throw new ProblemException(
+        HttpStatus.CONFLICT,
+        ERROR_CODES.CONFLICT,
+        'Built-in roles cannot be deleted.',
+      );
+    }
+    if (role._count.platformUsers > 0) {
+      throw new ProblemException(
+        HttpStatus.CONFLICT,
+        ERROR_CODES.CONFLICT,
+        'Take this role away from everyone first.',
+      );
+    }
+    await this.prisma.$transaction(async (tx) => {
+      await tx.role.delete({ where: { id: role.id } });
+      await this.audit.record(
+        {
+          action: AUDIT_ACTIONS.ADMIN_ROLE_DELETED,
+          actorUserId: actorId,
+          targetType: 'role',
+          targetId: role.id,
+          metadata: { key },
+        },
+        meta,
+        tx,
+      );
+    });
+    return this.listRolesDetailed();
+  }
+
+  /** Signs someone out everywhere, for example after a lost phone. */
+  async revokeSessions(
+    actorId: string,
+    targetId: string,
+    reason: string | undefined,
+    meta: RequestMeta,
+  ) {
+    const target = await this.prisma.user.findUnique({ where: { id: targetId } });
+    if (!target) throw notFound();
+    await this.prisma.$transaction(async (tx) => {
+      const revoked = await this.sessions.revokeAll(targetId, 'admin_revoked', { db: tx });
+      await this.audit.record(
+        {
+          action: AUDIT_ACTIONS.ADMIN_USER_SESSIONS_REVOKED,
+          actorUserId: actorId,
+          targetType: 'user',
+          targetId,
+          metadata: { revoked, reason: reason ?? null },
         },
         meta,
         tx,

@@ -19,6 +19,7 @@ const COLUMNS: { title: string; links: [string, string][] }[] = [
     links: [
       ['/employer', 'Post a job'],
       ['/employer', 'Find candidates'],
+      ['/pricing', 'Pricing'],
       ['/#how', 'How hiring works'],
     ],
   },
@@ -69,6 +70,19 @@ export function SiteFooter({ status }: { status?: ReactNode }) {
           <span>
             © {new Date().getFullYear()} {APP_NAME}. Built for every neighbourhood in the world.
           </span>
+          <nav aria-label="About NearFeeds" className="flex flex-wrap gap-4">
+            {[
+              ['/p/about', 'About'],
+              ['/pricing', 'Pricing'],
+              ['/p/terms', 'Terms'],
+              ['/p/privacy', 'Privacy'],
+              ['/p/refunds', 'Refunds'],
+            ].map(([href, label]) => (
+              <Link key={href} href={href as Route} className="hover:text-foreground">
+                {label}
+              </Link>
+            ))}
+          </nav>
           {status}
         </div>
       </div>

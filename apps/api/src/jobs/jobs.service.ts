@@ -1,10 +1,13 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { AUDIT_ACTIONS, currencyForCountry } from '@nearfeeds/constants';
 import type { Prisma, PrismaClient } from '@nearfeeds/database';
-import type { jobSchema } from '@nearfeeds/validation';
+import { checkSectorFieldValues, type jobSchema } from '@nearfeeds/validation';
 import type { z } from 'zod';
 import { AuditService } from '../audit/audit.service';
-import { badRequest, conflict, notFound } from '../common/errors';
+import { BillingService } from '../billing/billing.service';
+import { fieldDetails } from '../listings/listings.service';
+import { badRequest, conflict, invalid, notFound } from '../common/errors';
+import { sectorFields } from '../sectors/sectors.service';
 import type { RequestMeta } from '../common/request-context';
 import { LOCATION_SUMMARY_SELECT } from '../geo/location.service';
 import { PRISMA } from '../infrastructure/database.module';
@@ -26,10 +29,14 @@ export const JOB_SELECT = {
   closedAt: true,
   createdAt: true,
   updatedAt: true,
+  paidAt: true,
+  promotionTier: true,
+  promotedUntil: true,
   category: { select: { id: true, name: true } },
   branch: { select: { id: true, name: true, location: { select: LOCATION_SUMMARY_SELECT } } },
   job: {
     select: {
+      customFields: true,
       employmentType: true,
       workMode: true,
       openings: true,
@@ -89,11 +96,23 @@ export class JobsService {
   constructor(
     @Inject(PRISMA) private readonly prisma: PrismaClient,
     private readonly audit: AuditService,
+    private readonly billing: BillingService,
   ) {}
 
   private async jobsSectorId(): Promise<string> {
     const sector = await this.prisma.sector.findUniqueOrThrow({ where: { slug: 'jobs' } });
     return sector.id;
+  }
+
+  /** Checks the extra fields a platform admin defined for jobs; returns the clean values. */
+  private async customFields(input: JobInput): Promise<Record<string, string | number | boolean>> {
+    const sector = await this.prisma.sector.findUniqueOrThrow({
+      where: { slug: 'jobs' },
+      select: { config: true },
+    });
+    const checked = checkSectorFieldValues(sectorFields(sector.config), input.fields ?? {});
+    if (checked.errors.length) throw invalid('Check the highlighted fields.', checked.errors);
+    return checked.values;
   }
 
   /** Checks the category and branch; returns the currency the salary is in. */
@@ -113,10 +132,11 @@ export class JobsService {
     return input.currency ?? currencyForCountry(input.remoteCountryCode);
   }
 
-  private postingData(input: JobInput, currency: string) {
+  private postingData(input: JobInput, currency: string, customFields: Record<string, unknown>) {
     const remote = input.workMode === 'remote';
     return {
       currency,
+      customFields: customFields as Prisma.InputJsonObject,
       employmentType: input.employmentType,
       workMode: input.workMode,
       openings: input.openings,
@@ -195,6 +215,7 @@ export class JobsService {
   async create(orgId: string, userId: string, input: JobInput, meta: RequestMeta) {
     const sectorId = await this.jobsSectorId();
     const currency = await this.checkRefs(orgId, sectorId, input);
+    const fields = await this.customFields(input);
     const id = await this.prisma.$transaction(async (tx) => {
       const listing = await tx.listing.create({
         data: {
@@ -206,7 +227,7 @@ export class JobsService {
           title: input.title,
           description: input.description,
           lifetimeDays: input.lifetimeDays,
-          job: { create: this.postingData(input, currency) },
+          job: { create: this.postingData(input, currency, fields) },
         },
         select: { id: true },
       });
@@ -230,8 +251,12 @@ export class JobsService {
   async update(orgId: string, jobId: string, userId: string, input: JobInput, meta: RequestMeta) {
     const current = await this.get(orgId, jobId);
     if (current.status === 'closed') throw conflict('A closed job cannot be edited.');
+    if (current.status === 'removed') {
+      throw conflict('NearFeeds removed this job, so it cannot be edited. Contact support.');
+    }
     const sectorId = await this.jobsSectorId();
     const currency = await this.checkRefs(orgId, sectorId, input);
+    const fields = await this.customFields(input);
     const org = await this.prisma.organization.findUniqueOrThrow({ where: { id: orgId } });
 
     // Unverified employers' live jobs go back to review when their text changes.
@@ -251,7 +276,7 @@ export class JobsService {
           description: input.description,
           lifetimeDays: input.lifetimeDays,
           ...(backToReview ? { status: 'pending_approval', moderationReason: null } : {}),
-          job: { update: this.postingData(input, currency) },
+          job: { update: this.postingData(input, currency, fields) },
         },
       });
       await this.writeSkills(tx, jobId, input);
@@ -286,7 +311,7 @@ export class JobsService {
 
     switch (action) {
       case 'publish': {
-        if (!['draft', 'rejected', 'expired'].includes(shown)) {
+        if (!['draft', 'rejected', 'expired', 'awaiting_payment'].includes(shown)) {
           throw conflict('Only drafts, declined or expired jobs can be published.');
         }
         if (job.workMode !== 'remote' && !job.branch) {
@@ -314,7 +339,11 @@ export class JobsService {
         data = { status: 'published' };
         break;
       case 'close':
-        if (!['published', 'paused', 'pending_approval', 'expired'].includes(shown)) {
+        if (
+          !['published', 'paused', 'pending_approval', 'expired', 'awaiting_payment'].includes(
+            shown,
+          )
+        ) {
           throw conflict('This job is not open.');
         }
         data = { status: 'closed', closedAt: now };
@@ -322,6 +351,12 @@ export class JobsService {
     }
 
     await this.prisma.$transaction(async (tx) => {
+      if (action === 'publish') {
+        // When job posts must be paid for, a credit is used or the job waits for payment.
+        const gate = await this.billing.publishGate(tx, orgId, job, 'job_post');
+        if (gate === 'payment_required')
+          data = { status: 'awaiting_payment', moderationReason: null };
+      }
       await tx.listing.update({ where: { id: jobId }, data });
       await this.audit.record(
         {
@@ -472,6 +507,10 @@ export class JobsService {
     if (!row) throw notFound('This job is not available.');
     const { organization, ...rest } = row;
     const job = shapeJob(rest);
+    const sector = await this.prisma.sector.findUnique({
+      where: { slug: 'jobs' },
+      select: { config: true },
+    });
     let point: { lat: number; lng: number } | null = null;
     if (job.branch) {
       const rows = await this.prisma.$queryRaw<{ lat: number; lng: number }[]>`
@@ -488,6 +527,8 @@ export class JobsService {
       screeningQuestions: publicQuestions(job.screeningQuestions),
       organization,
       workplace: point,
+      /** The admin-defined extra fields, labelled, for the job page. */
+      details: fieldDetails(sector?.config, job.customFields),
     };
   }
 }

@@ -1,11 +1,12 @@
 'use client';
 
-import { DOCUMENT_RULES } from '@nearfeeds/constants';
+import { DOCUMENT_RULES, ERROR_CODES } from '@nearfeeds/constants';
 import { Alert, Badge, Button, Card, Field, Textarea } from '@nearfeeds/ui';
 import { useRef, useState } from 'react';
-import { api } from '../../../../../lib/api-client';
+import { ApiError, api } from '../../../../../lib/api-client';
 import { openDocument, uploadDocument, type UploadedDocument } from '../../../../../lib/upload';
 import { useApi } from '../../../../../lib/use-api';
+import { PaymentRequired } from '../billing/post-billing';
 import { useOrg } from '../org-shell';
 
 const RULES = DOCUMENT_RULES.verification;
@@ -34,6 +35,7 @@ export function VerificationPanel() {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ tone: 'success' | 'danger'; text: string } | null>(null);
+  const [paymentNeeded, setPaymentNeeded] = useState<string | null>(null);
 
   const canSubmit = !readOnly && org.verification !== 'verified' && org.verification !== 'pending';
 
@@ -60,6 +62,7 @@ export function VerificationPanel() {
 
   const submit = async () => {
     setMessage(null);
+    setPaymentNeeded(null);
     setBusy(true);
     try {
       await api(`/orgs/${org.id}/verification-requests`, {
@@ -74,7 +77,11 @@ export function VerificationPanel() {
       requests.reload();
       reloadOrg();
     } catch (e) {
-      setMessage({ tone: 'danger', text: e instanceof Error ? e.message : 'Could not submit.' });
+      if (e instanceof ApiError && e.code === ERROR_CODES.PAYMENT_REQUIRED) {
+        setPaymentNeeded(e.message);
+      } else {
+        setMessage({ tone: 'danger', text: e instanceof Error ? e.message : 'Could not submit.' });
+      }
     } finally {
       setBusy(false);
     }
@@ -83,6 +90,9 @@ export function VerificationPanel() {
   return (
     <div className="space-y-6">
       {message ? <Alert tone={message.tone}>{message.text}</Alert> : null}
+      {paymentNeeded ? (
+        <PaymentRequired orgId={org.id} kind="org_verification" message={paymentNeeded} />
+      ) : null}
       <Card
         title="Get the Business Verified badge"
         description="Upload your company registration certificate and PAN/VAT certificate. A NearFeeds reviewer checks them by hand. Documents are private to your organization and our reviewers."

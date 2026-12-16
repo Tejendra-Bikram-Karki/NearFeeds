@@ -61,7 +61,7 @@ export async function createHarness(): Promise<Harness> {
       },
     })
     .compile();
-  const app = moduleRef.createNestApplication({ bufferLogs: true });
+  const app = moduleRef.createNestApplication({ bufferLogs: true, rawBody: true });
   configureApp(app);
   await app.init();
   return {

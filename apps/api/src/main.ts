@@ -6,7 +6,7 @@ import { loadLocalEnvFile } from './config/env';
 
 async function main(): Promise<void> {
   loadLocalEnvFile();
-  const app = await NestFactory.create(AppModule, { bufferLogs: true });
+  const app = await NestFactory.create(AppModule, { bufferLogs: true, rawBody: true });
   const config = configureApp(app);
   await app.listen(config.API_PORT);
 }

@@ -45,6 +45,7 @@ import { GeocoderService } from '../geo/geocoder.service';
 import { BrowseService } from './browse.service';
 import { DiscoveryService } from './discovery.service';
 import { HomeStatsService } from './home-stats.service';
+import { sectorFields } from '../sectors/sectors.service';
 import { JobsService } from './jobs.service';
 
 const uuid = new ParseUUIDPipe();
@@ -254,6 +255,17 @@ export class JobsController {
     @Query(new ZodPipe(reverseGeocodeSchema)) query: z.output<typeof reverseGeocodeSchema>,
   ) {
     return { data: await this.geocoder.reverse(query.lat, query.lng) };
+  }
+
+  /** The extra fields a platform admin added to every job, for the job form. */
+  @Public()
+  @Get('taxonomy/job-fields')
+  async jobFields() {
+    const sector = await this.prisma.sector.findUnique({
+      where: { slug: 'jobs' },
+      select: { config: true },
+    });
+    return { data: sectorFields(sector?.config) };
   }
 
   @Public()

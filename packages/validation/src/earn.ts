@@ -62,7 +62,7 @@ export type AdCreateInput = z.input<typeof adCreateSchema>;
 export const adStatusSchema = z.object({ status: z.enum(['active', 'paused', 'ended']) });
 
 export const adminAdsQuerySchema = z.object({
-  status: z.enum(['pending', 'active', 'paused', 'rejected', 'ended']).default('pending'),
+  status: z.enum(['pending', 'active', 'paused', 'rejected', 'ended', 'all']).default('pending'),
 });
 
 export const adminAdDecisionSchema = z.object({

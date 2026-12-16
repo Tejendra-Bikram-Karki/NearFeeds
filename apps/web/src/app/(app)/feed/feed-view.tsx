@@ -96,14 +96,24 @@ export function FeedView() {
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
       <div className="space-y-4">
-        <div className="rounded-2xl bg-gradient-to-br from-primary to-primary-hover p-5 text-primary-foreground shadow-sm">
-          <p className="text-sm opacity-90">Nearby feed</p>
-          <h1 className="text-2xl font-bold tracking-tight">
-            What&apos;s happening around {area?.name ?? '…'}
-          </h1>
-          <p className="mt-1 text-sm opacity-90">
-            Hiring, people looking for work, questions and local news, from people near you.
-          </p>
+        <div className="nf-hero relative overflow-hidden rounded-3xl p-6 shadow-xl shadow-primary/10">
+          <div aria-hidden className="nf-hero-grid pointer-events-none absolute inset-0" />
+          <div className="relative">
+            <p className="flex items-center gap-2 text-xs font-semibold tracking-[0.18em] text-violet-200 uppercase">
+              <span aria-hidden className="relative flex size-2">
+                <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                <span className="relative inline-flex size-2 rounded-full bg-emerald-400" />
+              </span>
+              Nearby feed
+            </p>
+            <h1 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">
+              What&apos;s happening around{' '}
+              <span className="nf-gradient-text">{area?.name ?? '…'}</span>
+            </h1>
+            <p className="mt-1 text-sm text-white/75">
+              Hiring, people looking for work, questions and local news, from people near you.
+            </p>
+          </div>
         </div>
 
         <details className="group rounded-2xl border border-border bg-surface shadow-sm lg:hidden">
@@ -201,7 +211,7 @@ export function FeedView() {
       </div>
 
       <aside className="hidden space-y-4 lg:sticky lg:top-32 lg:block lg:max-h-[calc(100dvh-9rem)] lg:self-start lg:overflow-y-auto lg:pb-4">
-        <section className="rounded-2xl border border-border bg-surface p-4 shadow-sm">
+        <section className="nf-card p-4">
           <h2 className="text-sm font-semibold">Area</h2>
           <p className="mt-1 text-sm">
             <span aria-hidden>📍</span> <strong>{area ? placeLabel(area) : 'Loading…'}</strong>
@@ -225,7 +235,7 @@ export function FeedView() {
           <JobsNearby area={area} />
         </div>
         {me.data ? (
-          <section className="hidden rounded-2xl border border-border bg-surface p-4 shadow-sm lg:block">
+          <section className="hidden nf-card p-4 lg:block">
             <div className="flex items-center gap-3">
               <Avatar id={me.data.id} name={me.data.fullName} photoId={me.data.avatarId} />
               <div className="min-w-0">
@@ -260,8 +270,8 @@ function RadiusChips({ radius, setRadius }: { radius: Radius; setRadius: (r: Rad
           className={cn(
             'rounded-full border px-3 py-1 text-sm',
             radius === r
-              ? 'border-primary bg-primary-soft text-primary'
-              : 'border-border hover:border-primary',
+              ? 'border-transparent bg-gradient-to-r from-primary to-[#9b6bff] text-white shadow-sm shadow-primary/30'
+              : 'border-border hover:border-primary/50 hover:bg-primary/5',
           )}
         >
           {r === 'all' ? 'Everywhere' : `${r} km`}
@@ -295,7 +305,7 @@ function FilterChips({
           active
             ? vertical
               ? 'bg-primary-soft font-medium text-primary'
-              : 'border-primary bg-primary text-primary-foreground'
+              : 'border-transparent bg-gradient-to-r from-primary to-[#9b6bff] text-white shadow-sm shadow-primary/30'
             : vertical
               ? 'text-muted-foreground hover:bg-muted hover:text-foreground'
               : 'border-border bg-surface hover:border-primary',
@@ -321,7 +331,7 @@ function JobsNearby({ area }: { area: { name: string; lat: number; lng: number }
     );
   }, [area]);
   return (
-    <section className="rounded-2xl border border-border bg-surface p-4 shadow-sm">
+    <section className="nf-card p-4">
       <div className="flex items-baseline justify-between">
         <h2 className="text-sm font-semibold">Jobs near {area?.name ?? 'you'}</h2>
         <Link href="/jobs" className="text-xs text-primary hover:underline">

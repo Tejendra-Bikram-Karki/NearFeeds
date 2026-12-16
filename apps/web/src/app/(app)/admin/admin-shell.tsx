@@ -210,17 +210,17 @@ export function AdminShell({ children }: { children: ReactNode }) {
           href={t.href}
           aria-current={active ? 'page' : undefined}
           className={cn(
-            'group flex items-center gap-3 rounded-lg px-3 py-1.5 text-sm font-medium whitespace-nowrap transition-colors',
+            'group relative flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium whitespace-nowrap transition-all duration-200',
             active
-              ? 'bg-primary text-primary-foreground shadow-sm shadow-primary/30'
-              : 'text-muted-foreground hover:bg-primary-soft hover:text-primary',
+              ? 'bg-gradient-to-r from-primary to-[#8b5cf6] text-white shadow-lg shadow-primary/40'
+              : 'text-white/65 hover:translate-x-0.5 hover:bg-white/8 hover:text-white',
           )}
         >
           <AdminIcon
             name={t.icon}
             className={cn(
               'size-[18px] shrink-0',
-              active ? '' : 'text-muted-foreground group-hover:text-primary',
+              active ? '' : 'text-white/50 group-hover:text-violet-200',
             )}
           />
           <span className="flex-1">{t.label}</span>
@@ -228,7 +228,9 @@ export function AdminShell({ children }: { children: ReactNode }) {
             <span
               className={cn(
                 'min-w-5 rounded-full px-1.5 py-0.5 text-center text-xs font-semibold',
-                active ? 'bg-white/25 text-white' : 'bg-accent text-accent-foreground',
+                active
+                  ? 'bg-white/25 text-white'
+                  : 'bg-accent text-white shadow-sm shadow-accent/40',
               )}
             >
               {t.count}
@@ -245,26 +247,30 @@ export function AdminShell({ children }: { children: ReactNode }) {
       <div className="relative left-1/2 w-[min(100vw-2rem,84rem)] -translate-x-1/2">
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[15rem_minmax(0,1fr)]">
           <nav aria-label="Admin sections" className="min-w-0 lg:sticky lg:top-20 lg:self-start">
-            <div className="rounded-2xl border border-border bg-surface p-3 shadow-sm">
-              <div className="mb-2 hidden items-center gap-3 rounded-xl bg-gradient-to-br from-primary to-[#8b5cf6] p-3 text-primary-foreground lg:flex">
-                <span className="flex size-9 items-center justify-center rounded-lg bg-white/20">
+            <div className="nf-hero relative overflow-hidden rounded-3xl p-3 shadow-xl shadow-primary/15">
+              <div
+                aria-hidden
+                className="nf-hero-grid pointer-events-none absolute inset-0 opacity-50"
+              />
+              <div className="nf-glass relative mb-2 hidden items-center gap-3 rounded-2xl p-3 lg:flex">
+                <span className="flex size-9 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-accent shadow-md shadow-primary/40">
                   <AdminIcon name="shield" className="size-5" />
                 </span>
                 <div className="min-w-0">
                   <p className="text-sm font-semibold">Admin console</p>
-                  <p className="truncate text-xs text-white/80">
+                  <p className="truncate text-xs text-white/60 capitalize">
                     {o.roles.map((r) => r.replace(/_/g, ' ')).join(', ')}
                   </p>
                 </div>
               </div>
-              <ul className="flex gap-1 overflow-x-auto pb-1 lg:block lg:space-y-0.5 lg:overflow-visible lg:pb-0">
+              <ul className="relative flex gap-1 overflow-x-auto pb-1 lg:block lg:space-y-0.5 lg:overflow-visible lg:pb-0">
                 {link(all[0]!)}
                 {groups.map((g) => {
                   const shown = g.tabs.filter((t) => t.show);
                   if (!shown.length) return null;
                   return (
                     <li key={g.label} className="contents lg:block">
-                      <p className="hidden px-3 pt-3 pb-1 text-[11px] font-semibold tracking-wider text-muted-foreground/80 uppercase lg:block">
+                      <p className="hidden px-3 pt-4 pb-1 text-[10px] font-semibold tracking-[0.2em] text-violet-200/60 uppercase lg:block">
                         {g.label}
                       </p>
                       <ul className="contents lg:block lg:space-y-0.5">{shown.map(link)}</ul>
@@ -277,7 +283,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
           <div className="min-w-0 space-y-6">
             {current && current.href !== '/admin' ? (
               <div className="flex items-center gap-3">
-                <span className="flex size-10 items-center justify-center rounded-xl bg-primary-soft text-primary">
+                <span className="flex size-11 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-[#8b5cf6] text-white shadow-lg shadow-primary/30">
                   <AdminIcon name={current.icon} />
                 </span>
                 <div>
@@ -287,7 +293,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
                     </Link>{' '}
                     / {groups.find((g) => g.tabs.includes(current))?.label}
                   </p>
-                  <h1 className="text-xl font-semibold tracking-tight">{current.label}</h1>
+                  <h1 className="text-2xl font-bold tracking-tight">{current.label}</h1>
                 </div>
               </div>
             ) : null}

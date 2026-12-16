@@ -1,5 +1,5 @@
 import { BUSINESS_KIND_LABELS } from '@nearfeeds/constants';
-import { Badge, buttonVariants } from '@nearfeeds/ui';
+import { buttonVariants, cn } from '@nearfeeds/ui';
 import type { Metadata, Route } from 'next';
 import Link from 'next/link';
 import { notFound, permanentRedirect } from 'next/navigation';
@@ -21,6 +21,18 @@ type Props = { params: Promise<{ sector: string; id: string }> };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const load = cache((id: string) => (UUID.test(id) ? publicListing(id) : Promise.resolve(null)));
+
+const FACT_ICON: Record<string, string> = {
+  Price: '💰',
+  Discount: '🏷️',
+  Code: '🎟️',
+  'Next departure': '🚌',
+  Starts: '📅',
+  Returns: '🏁',
+  Ends: '⏳',
+  Duration: '🕒',
+  Open: '🕘',
+};
 
 const day = (iso: string) =>
   new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -58,7 +70,7 @@ export default async function ListingPage({ params }: Props) {
   const imported = l.source === 'osm';
 
   const facts: [string, string][] = [];
-  if (price) facts.push(['Price', price]);
+  // The price sits in the side panel, so it is not repeated here.
   if (l.kind === 'offer' && l.discountPercent)
     facts.push(['Discount', `${l.discountPercent}% off`]);
   if (l.kind === 'offer' && l.offerCode) facts.push(['Code', l.offerCode]);
@@ -94,89 +106,123 @@ export default async function ListingPage({ params }: Props) {
           }),
         }}
       />
+      {/* Hero: the cover photo under a soft violet shade, with the name on it */}
+      <section className="nf-hero relative overflow-hidden">
+        {cover ? (
+          // eslint-disable-next-line @next/next/no-img-element -- signed storage URLs
+          <img
+            src={listingImageUrl(cover)}
+            alt=""
+            className="absolute inset-0 size-full scale-105 object-cover opacity-60 blur-[2px]"
+          />
+        ) : null}
+        <div
+          aria-hidden
+          className="absolute inset-0 bg-gradient-to-t from-[#120a2e] via-[#120a2e]/70 to-[#120a2e]/30"
+        />
+        <div aria-hidden className="nf-hero-grid pointer-events-none absolute inset-0" />
+        <div className="relative mx-auto grid max-w-6xl gap-8 px-4 pt-8 pb-12 sm:px-6 lg:grid-cols-[1fr_340px] lg:items-end">
+          <div className="min-w-0 animate-nf-fade-up">
+            <nav aria-label="Breadcrumb" className="text-sm text-white/70">
+              <Link href="/explore" className="hover:text-white">
+                Explore
+              </Link>{' '}
+              /{' '}
+              <Link href={`/explore/${l.sector.slug}` as Route} className="hover:text-white">
+                {l.sector.name}
+              </Link>
+            </nav>
+            <div className="mt-24 flex flex-wrap items-center gap-2 sm:mt-32">
+              <span className="nf-glass rounded-full px-3 py-1 text-xs font-semibold">
+                {BUSINESS_KIND_LABELS[l.kind]}
+              </span>
+              {l.category ? (
+                <span className="nf-glass rounded-full px-3 py-1 text-xs">{l.category.name}</span>
+              ) : null}
+              {l.kind === 'offer' && l.discountPercent ? (
+                <span className="rounded-full bg-danger px-3 py-1 text-xs font-bold">
+                  {l.discountPercent}% off
+                </span>
+              ) : null}
+              {l.organization.verification === 'verified' ? (
+                <span className="rounded-full bg-emerald-500/90 px-3 py-1 text-xs font-semibold">
+                  ✓ Verified business
+                </span>
+              ) : null}
+            </div>
+            <h1 className="mt-3 text-4xl font-bold tracking-tight text-balance sm:text-5xl">
+              {l.title}
+            </h1>
+            <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-white/80">
+              {here?.municipality || here?.district ? <span>📍 {areaName(here)}</span> : null}
+              {!imported ? <span>🏢 {l.organization.name}</span> : null}
+            </p>
+          </div>
+        </div>
+      </section>
+
       <main className="mx-auto grid w-full max-w-6xl flex-1 gap-8 px-4 py-8 sm:px-6 lg:grid-cols-[1fr_340px]">
         <div className="min-w-0 space-y-6">
-          <nav aria-label="Breadcrumb" className="text-sm text-muted-foreground">
-            <Link href="/explore" className="hover:text-foreground">
-              Explore
-            </Link>{' '}
-            /{' '}
-            <Link href={`/explore/${l.sector.slug}` as Route} className="hover:text-foreground">
-              {l.sector.name}
-            </Link>
-          </nav>
-
-          {cover ? (
-            <div
-              className={`grid gap-2 overflow-hidden rounded-2xl ${more.length ? 'sm:grid-cols-[2fr_1fr]' : ''}`}
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element -- signed storage URLs */}
-              <img
-                src={listingImageUrl(cover)}
-                alt={l.title}
-                className={`size-full object-cover ${more.length ? 'aspect-[4/3]' : 'aspect-[16/9]'}`}
-              />
-              {more.length ? (
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-1">
-                  {more.slice(0, 2).map((img) => (
-                    // eslint-disable-next-line @next/next/no-img-element -- signed storage URLs
-                    <img
-                      key={img}
-                      src={listingImageUrl(img)}
-                      alt=""
-                      loading="lazy"
-                      className="aspect-[4/3] size-full object-cover"
-                    />
-                  ))}
-                </div>
-              ) : null}
+          {more.length ? (
+            <div className="-mt-16 grid grid-cols-3 gap-2 sm:grid-cols-4">
+              {[cover!, ...more].slice(0, 4).map((img, i) => (
+                <a
+                  key={img}
+                  href={listingImageUrl(img)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="group relative block overflow-hidden rounded-xl ring-4 ring-background"
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element -- signed storage URLs */}
+                  <img
+                    src={listingImageUrl(img)}
+                    alt={i === 0 ? l.title : ''}
+                    loading="lazy"
+                    className="aspect-[4/3] size-full object-cover transition duration-500 group-hover:scale-110"
+                  />
+                </a>
+              ))}
             </div>
           ) : null}
 
-          <header className="space-y-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge tone="info">{BUSINESS_KIND_LABELS[l.kind]}</Badge>
-              {l.category ? <Badge tone="neutral">{l.category.name}</Badge> : null}
-              {l.kind === 'offer' && l.discountPercent ? (
-                <Badge tone="danger">{l.discountPercent}% off</Badge>
-              ) : null}
-            </div>
-            <h1 className="text-3xl font-bold tracking-tight">{l.title}</h1>
-            {here?.municipality || here?.district ? (
-              <p className="text-muted-foreground">{areaName(here)}</p>
-            ) : null}
-          </header>
-
           {facts.length ? (
-            <dl className="grid gap-3 rounded-2xl border border-border bg-surface p-4 sm:grid-cols-2">
+            <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               {facts.map(([k, v]) => (
-                <div key={k}>
-                  <dt className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                    {k}
-                  </dt>
-                  <dd className="font-medium">{v}</dd>
+                <div key={k} className="nf-card nf-card-hover flex items-start gap-3 p-4">
+                  <span
+                    aria-hidden
+                    className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary-soft to-white text-lg ring-1 ring-primary/10"
+                  >
+                    {FACT_ICON[k] ?? '✨'}
+                  </span>
+                  <div className="min-w-0">
+                    <dt className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                      {k}
+                    </dt>
+                    <dd className="font-semibold break-words">{v}</dd>
+                  </div>
                 </div>
               ))}
             </dl>
           ) : null}
 
-          <section aria-labelledby="about">
+          <section aria-labelledby="about" className="nf-card p-6">
             <h2 id="about" className="text-lg font-semibold">
               About
             </h2>
-            <p className="mt-2 whitespace-pre-line text-foreground/90">{l.description}</p>
+            <p className="mt-2 leading-7 whitespace-pre-line text-foreground/90">{l.description}</p>
           </section>
 
           {l.details?.length ? (
-            <section aria-labelledby="details">
+            <section aria-labelledby="details" className="nf-card p-6">
               <h2 id="details" className="text-lg font-semibold">
                 Details
               </h2>
-              <dl className="mt-2 grid gap-x-6 gap-y-3 rounded-2xl border border-border bg-surface p-4 sm:grid-cols-2">
+              <dl className="mt-3 grid gap-x-6 gap-y-4 sm:grid-cols-2">
                 {l.details.map((d) => (
                   <div key={d.key} className={d.type === 'long_text' ? 'sm:col-span-2' : undefined}>
                     <dt className="text-xs font-medium text-muted-foreground">{d.label}</dt>
-                    <dd className="mt-0.5 whitespace-pre-line text-sm">
+                    <dd className="mt-0.5 text-sm whitespace-pre-line">
                       {d.type === 'email' || d.type === 'phone' ? (
                         <a
                           href={`${d.type === 'email' ? 'mailto:' : 'tel:'}${String(d.value).replace(/[^\w@.+-]/g, '')}`}
@@ -204,13 +250,17 @@ export default async function ListingPage({ params }: Props) {
           ) : null}
 
           {l.features.length ? (
-            <section aria-labelledby="features">
+            <section aria-labelledby="features" className="nf-card p-6">
               <h2 id="features" className="text-lg font-semibold">
                 What you get
               </h2>
-              <ul className="mt-2 flex flex-wrap gap-2">
+              <ul className="mt-3 flex flex-wrap gap-2">
                 {l.features.map((f) => (
-                  <li key={f} className="rounded-full bg-primary-soft px-3 py-1 text-sm">
+                  <li
+                    key={f}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-primary-soft px-3 py-1.5 text-sm font-medium text-primary"
+                  >
+                    <span aria-hidden>✓</span>
                     {f}
                   </li>
                 ))}
@@ -219,8 +269,18 @@ export default async function ListingPage({ params }: Props) {
           ) : null}
         </div>
 
-        <aside className="space-y-4">
-          <div className="rounded-2xl border border-border bg-surface p-5">
+        <aside className="space-y-4 lg:sticky lg:top-24 lg:-mt-24 lg:self-start">
+          <div className="nf-card relative overflow-hidden p-5 shadow-xl shadow-primary/10">
+            <span
+              aria-hidden
+              className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-primary via-[#a78bfa] to-accent"
+            />
+            {price ? (
+              <div className="mb-4 rounded-xl bg-primary-soft px-4 py-3">
+                <p className="text-xs tracking-wide text-primary/80 uppercase">Price</p>
+                <p className="text-lg font-semibold text-primary">{price}</p>
+              </div>
+            ) : null}
             {imported ? (
               <div>
                 <p className="font-semibold">{l.title}</p>
@@ -245,8 +305,14 @@ export default async function ListingPage({ params }: Props) {
             )}
             <div className="mt-4 grid gap-2">
               {l.phone ? (
-                <a href={`tel:${l.phone}`} className={buttonVariants()}>
-                  Call {l.phone}
+                <a
+                  href={`tel:${l.phone}`}
+                  className={cn(
+                    buttonVariants({ size: 'lg' }),
+                    'bg-gradient-to-r from-primary to-[#8b5cf6] shadow-lg shadow-primary/25',
+                  )}
+                >
+                  📞 Call {l.phone}
                 </a>
               ) : null}
               {l.place ? (
@@ -255,9 +321,9 @@ export default async function ListingPage({ params }: Props) {
                   href={`https://www.google.com/maps/dir/?api=1&destination=${l.place.lat},${l.place.lng}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className={buttonVariants({ variant: 'outline' })}
+                  className={buttonVariants({ variant: 'outline', size: 'lg' })}
                 >
-                  Get directions
+                  🧭 Get directions
                 </a>
               ) : null}
               {l.website ? (

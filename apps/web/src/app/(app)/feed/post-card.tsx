@@ -168,7 +168,7 @@ export function PostCard({
   return (
     <article
       aria-labelledby={`post-${post.id}-author`}
-      className="rounded-2xl border border-border bg-surface shadow-sm transition-shadow hover:shadow-md"
+      className="nf-card transition hover:border-primary/25 hover:shadow-lg hover:shadow-primary/5"
     >
       {plainShare ? (
         <div className="flex items-center gap-1.5 border-b border-border px-4 py-2 text-xs text-muted-foreground sm:px-5">

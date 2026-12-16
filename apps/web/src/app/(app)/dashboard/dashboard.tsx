@@ -116,6 +116,12 @@ function openCards(sectors: Sector[]): string[] {
   return keys;
 }
 
+const STAT_TONES = [
+  'from-primary to-[#9b6bff]',
+  'from-accent to-[#ffb547]',
+  'from-emerald-500 to-teal-400',
+];
+
 export function Dashboard() {
   const me = useApi<CurrentUser>('/me');
   const profile = useApi<CandidateProfile>('/candidates/me');
@@ -144,21 +150,27 @@ export function Dashboard() {
   const firstName = me.data?.fullName.split(' ')[0];
   return (
     <div className="space-y-6">
-      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-primary to-primary-hover p-6 text-primary-foreground sm:p-8">
-        <div
-          aria-hidden
-          className="pointer-events-none absolute -top-16 -right-10 size-64 rounded-full bg-white/10 blur-2xl"
-        />
+      <section className="nf-hero relative overflow-hidden rounded-3xl p-6 shadow-xl shadow-primary/10 sm:p-8">
+        <div aria-hidden className="nf-hero-grid pointer-events-none absolute inset-0" />
         <h1 className="relative text-2xl font-bold tracking-tight sm:text-3xl">
-          {firstName ? `Namaste, ${firstName}` : 'Welcome'}
+          {firstName ? (
+            <>
+              Namaste, <span className="nf-gradient-text">{firstName}</span>
+            </>
+          ) : (
+            'Welcome'
+          )}
         </h1>
-        <p className="relative mt-1 max-w-xl text-sm opacity-90">
+        <p className="relative mt-1 max-w-xl text-sm text-white/75">
           Find work near you, follow your applications, or hire for your business.
         </p>
         <div className="relative mt-5 flex flex-wrap gap-2">
           <Link
             href="/jobs"
-            className={cn(buttonVariants(), 'bg-surface text-primary hover:bg-primary-soft')}
+            className={cn(
+              buttonVariants(),
+              'border-0 bg-gradient-to-r from-primary to-accent shadow-lg shadow-primary/30',
+            )}
           >
             Find jobs nearby
           </Link>
@@ -166,7 +178,7 @@ export function Dashboard() {
             href={(me.data?.isEmployer ? '/employer' : '/account') as Route}
             className={cn(
               buttonVariants({ variant: 'outline' }),
-              'border-white/40 bg-transparent text-primary-foreground hover:bg-white/10',
+              'border-white/25 bg-white/10 text-white backdrop-blur hover:bg-white/20',
             )}
           >
             {me.data?.isEmployer ? 'My organization' : 'Run a business? Turn on organization mode'}
@@ -183,11 +195,11 @@ export function Dashboard() {
             <Link
               key={c.key}
               href={c.href as Route}
-              className="group flex items-start gap-3 rounded-2xl border border-border bg-surface p-4 transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-lg hover:shadow-primary/5"
+              className="nf-card nf-card-hover group flex items-start gap-3 p-4"
             >
               <span
                 aria-hidden
-                className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-2xl transition group-hover:scale-110"
+                className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-primary/15 to-accent/15 text-2xl transition group-hover:scale-110 group-hover:rotate-6"
               >
                 {c.icon}
               </span>
@@ -201,13 +213,17 @@ export function Dashboard() {
       ) : null}
 
       <div className="grid grid-cols-3 gap-3">
-        {stats.map((s) => (
+        {stats.map((s, i) => (
           <Link
             key={s.label}
             href={s.href}
-            className="rounded-xl border border-border bg-surface p-4 transition hover:-translate-y-0.5 hover:shadow-md"
+            className="nf-card nf-card-hover relative overflow-hidden p-4 sm:p-5"
           >
-            <p className="text-2xl font-bold tabular-nums">
+            <span
+              aria-hidden
+              className={cn('absolute inset-x-0 top-0 h-1 bg-gradient-to-r', STAT_TONES[i % 3])}
+            />
+            <p className="text-3xl font-bold tracking-tight tabular-nums">
               {s.value ?? <span className="inline-block h-7 w-8 animate-pulse rounded bg-muted" />}
             </p>
             <p className="mt-1 text-xs text-muted-foreground sm:text-sm">{s.label}</p>
@@ -218,7 +234,7 @@ export function Dashboard() {
       {next?.nextInterview ? (
         <Link
           href="/applications"
-          className="flex items-center gap-4 rounded-2xl border border-primary/30 bg-primary-soft/60 p-5 transition hover:shadow-md"
+          className="nf-card nf-card-hover flex items-center gap-4 border-primary/30 bg-gradient-to-r from-primary/10 to-accent/10 p-5"
         >
           <span aria-hidden className="text-3xl">
             📅

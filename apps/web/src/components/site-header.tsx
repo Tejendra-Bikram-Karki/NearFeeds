@@ -3,6 +3,7 @@ import { buttonVariants, cn } from '@nearfeeds/ui';
 import { cookies } from 'next/headers';
 import Link from 'next/link';
 import { openSectors } from '../lib/sectors';
+import { Logo } from './logo';
 import { type Space, SpaceSwitcher, openSpaces } from './space-switcher';
 
 /**
@@ -13,11 +14,9 @@ export async function SiteHeader({ space = null }: { space?: Space | null }) {
   const signedIn = (await cookies()).has(SESSION_COOKIE);
   const spaces = openSpaces((await openSectors()) ?? []);
   return (
-    <header className="sticky top-0 z-40 border-b border-border bg-surface/90 backdrop-blur">
+    <header className="sticky top-0 z-40 border-b border-border/70 bg-surface/80 shadow-[0_1px_12px_-6px_rgb(102_41_250/0.15)] backdrop-blur-xl">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
-        <Link href="/" className="text-lg font-semibold tracking-tight">
-          Near<span className="text-primary">Feeds</span>
-        </Link>
+        <Logo />
         <SpaceSwitcher active={space} open={spaces} className="hidden md:flex" />
         <nav aria-label="Main" className="flex items-center gap-2">
           {spaces.length > 1 ? null : (
@@ -35,7 +34,13 @@ export async function SiteHeader({ space = null }: { space?: Space | null }) {
             For organizations
           </Link>
           {signedIn ? (
-            <Link href="/dashboard" className={buttonVariants({ size: 'sm' })}>
+            <Link
+              href="/dashboard"
+              className={cn(
+                buttonVariants({ size: 'sm' }),
+                'border-0 bg-gradient-to-r from-primary to-[#9b6bff] shadow-md shadow-primary/30',
+              )}
+            >
               Go to dashboard
             </Link>
           ) : (
@@ -43,7 +48,13 @@ export async function SiteHeader({ space = null }: { space?: Space | null }) {
               <Link href="/login" className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
                 Log in
               </Link>
-              <Link href="/register" className={buttonVariants({ size: 'sm' })}>
+              <Link
+                href="/register"
+                className={cn(
+                  buttonVariants({ size: 'sm' }),
+                  'border-0 bg-gradient-to-r from-primary to-[#9b6bff] shadow-md shadow-primary/30',
+                )}
+              >
                 Sign up
               </Link>
             </>

@@ -277,7 +277,7 @@ describe('jobs, moderation and discovery', () => {
       .post('/candidates/me/educations', { level: 'bachelor', institution: 'TU' })
       .then(expectStatus(201));
 
-    const res = await search(seeker.client, { origin: 'profile', q: tag });
+    const res = await search(seeker.client, { origin: 'profile', q: tag, sort: 'best' });
     expect(res.body.data.map((j: { title: string }) => j.title)).toEqual([
       `Accountant ${tag}`,
       `Guard ${tag}`,

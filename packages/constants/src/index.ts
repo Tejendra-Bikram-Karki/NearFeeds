@@ -16,3 +16,4 @@ export * from './walk';
 export * from './earn';
 export * from './billing';
 export * from './reports';
+export * from './platform';

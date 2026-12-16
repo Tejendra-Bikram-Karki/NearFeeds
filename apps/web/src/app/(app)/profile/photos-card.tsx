@@ -6,7 +6,7 @@ import type { Route } from 'next';
 import Link from 'next/link';
 import { useRef, useState } from 'react';
 import { Avatar, mediaUrl, PROFILE_CHANGED } from '@/components/avatar';
-import { api, type CurrentUser } from '@/lib/api-client';
+import { api, type CurrentUser, friendlyError } from '@/lib/api-client';
 import type { PersonProfile } from '@/lib/types';
 import { shrinkImage } from '@/lib/image';
 import { uploadDocument } from '@/lib/upload';
@@ -61,7 +61,7 @@ export function PhotosCard() {
         text: kind === 'avatar' ? 'Profile photo updated.' : 'Cover image updated.',
       });
     } catch (e) {
-      setMessage({ tone: 'danger', text: e instanceof Error ? e.message : 'The upload failed.' });
+      setMessage({ tone: 'danger', text: friendlyError(e, 'The upload failed.') });
     } finally {
       setBusy(null);
       const input = inputs[kind].current;
@@ -75,7 +75,7 @@ export function PhotosCard() {
     try {
       await save(kind, null);
     } catch (e) {
-      setMessage({ tone: 'danger', text: e instanceof Error ? e.message : 'Could not remove.' });
+      setMessage({ tone: 'danger', text: friendlyError(e, 'Could not remove.') });
     } finally {
       setBusy(null);
     }

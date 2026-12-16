@@ -5,7 +5,7 @@ import type { Route } from 'next';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { api, type CurrentUser } from '../../../../lib/api-client';
+import { api, type CurrentUser, friendlyError } from '../../../../lib/api-client';
 import { useApi } from '../../../../lib/use-api';
 
 interface Preview {
@@ -50,7 +50,7 @@ export function InvitationView({ token }: { token: string }) {
       );
       router.push(`/employer/${res.data.organizationId}` as Route);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not accept the invitation.');
+      setError(friendlyError(e, 'Could not accept the invitation.'));
       setPending(false);
     }
   };

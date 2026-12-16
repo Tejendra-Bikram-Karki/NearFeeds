@@ -6,6 +6,7 @@ import {
   SECTOR_SLUGS,
   WALK_RULES as W,
   walkDistanceLabel,
+  PLATFORM_SETTINGS,
 } from '@nearfeeds/constants';
 import { Prisma, type PrismaClient } from '@nearfeeds/database';
 import type {
@@ -23,6 +24,7 @@ import type { AuthUser } from '../identity/auth.types';
 import { PRISMA } from '../infrastructure/database.module';
 import { pairKey } from '../messages/messages.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { SettingsService } from '../platform/settings.service';
 
 type ProfileInput = z.output<typeof walkProfileSchema>;
 type NearbyQuery = z.output<typeof walkNearbySchema>;
@@ -79,6 +81,7 @@ export class WalkService {
     private readonly notifications: NotificationsService,
     private readonly rateLimits: RateLimitService,
     private readonly audit: AuditService,
+    private readonly settings: SettingsService,
   ) {}
 
   /** Walk Together answers 404 everywhere until an admin opens the sector. */
@@ -319,7 +322,11 @@ export class WalkService {
 
   async invites(userId: string) {
     await this.mine(userId);
-    const expiry = new Date(Date.now() - W.inviteTtlDays * 86_400_000);
+    const ttlDays = await this.settings.bounded(
+      PLATFORM_SETTINGS.WALK_INVITE_TTL_DAYS,
+      W.inviteTtlDays,
+    );
+    const expiry = new Date(Date.now() - ttlDays * 86_400_000);
     // Old invites lapse quietly rather than piling up.
     await this.prisma.walkInvite.updateMany({
       where: {
@@ -541,7 +548,11 @@ export class WalkService {
       where: { reportedUserId: target.userId, status: 'open' },
     });
     const urgent = input.reason === 'underage';
-    if ((open >= W.autoSuspendReports || urgent) && target.status !== 'suspended') {
+    const suspendAt = await this.settings.bounded(
+      PLATFORM_SETTINGS.WALK_AUTO_SUSPEND_REPORTS,
+      W.autoSuspendReports,
+    );
+    if ((open >= suspendAt || urgent) && target.status !== 'suspended') {
       await this.suspend(target.userId, null, 'Paused while our team reviews reports.', meta);
     }
   }

@@ -5,7 +5,7 @@ import { Alert, Badge, Button, Card, Field, Input, Select } from '@nearfeeds/ui'
 import type { Route } from 'next';
 import Link from 'next/link';
 import { useState } from 'react';
-import { api } from '../../../../../lib/api-client';
+import { api, friendlyError } from '../../../../../lib/api-client';
 import type { Branch, EmployerJob } from '../../../../../lib/types';
 import { useApi } from '../../../../../lib/use-api';
 import { useOrg } from '../org-shell';
@@ -57,7 +57,7 @@ export function CandidateSearch() {
       );
       setResults({ data: res.data, total: res.meta.total });
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Search failed.');
+      setError(friendlyError(e, 'Search failed.'));
     } finally {
       setPending(false);
     }

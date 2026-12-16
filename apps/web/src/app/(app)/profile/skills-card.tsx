@@ -2,7 +2,7 @@
 
 import { Alert, Badge, Button, Card, Input } from '@nearfeeds/ui';
 import { useEffect, useId, useState } from 'react';
-import { api } from '../../../lib/api-client';
+import { api, friendlyError } from '../../../lib/api-client';
 import type { CandidateProfile } from '../../../lib/types';
 import type { OnProfile } from './profile-editor';
 
@@ -64,7 +64,7 @@ export function SkillsCard({
       setSkills(res.data.skills.map((s) => ({ name: s.name, years: s.years })));
       setMessage({ tone: 'success', text: 'Skills saved.' });
     } catch (e) {
-      setMessage({ tone: 'danger', text: e instanceof Error ? e.message : 'Could not save.' });
+      setMessage({ tone: 'danger', text: friendlyError(e, 'Could not save.') });
     } finally {
       setSaving(false);
     }

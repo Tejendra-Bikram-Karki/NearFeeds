@@ -28,6 +28,7 @@ import { PRISMA } from '../infrastructure/database.module';
 import { StorageService } from '../infrastructure/storage.service';
 import { effectiveStatus } from '../jobs/jobs.service';
 import { OrgAccessService } from '../organizations/org-access.service';
+import { SettingsService } from '../platform/settings.service';
 import { sectorFields } from '../sectors/sectors.service';
 
 type ListingInput = z.output<typeof businessListingSchema>;
@@ -193,6 +194,7 @@ export class ListingsService {
     private readonly access: AccessService,
     private readonly locations: LocationService,
     private readonly billing: BillingService,
+    private readonly settings: SettingsService,
   ) {}
 
   /** An open sector that businesses list in, with its kind. */
@@ -609,7 +611,11 @@ export class ListingsService {
    * Live listings in one open sector: nearest first around a point, or newest
    * first everywhere. 24 a page.
    */
-  async explore(slug: string, query: ExploreQuery) {
+  async explore(slug: string, input: ExploreQuery) {
+    const query = {
+      ...input,
+      radiusKm: Math.min(input.radiusKm, await this.settings.maxSearchRadiusKm()),
+    };
     const sector = await this.prisma.sector.findFirst({
       where: { slug, isActive: true },
       select: { id: true },

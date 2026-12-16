@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { API_UNREACHABLE_EVENT, api } from './api-client';
+import { API_UNREACHABLE_EVENT, ApiError, OFFLINE_MESSAGE, api, friendlyError } from './api-client';
 
 const csrfFailed = () =>
   new Response(
@@ -62,5 +62,32 @@ describe('api', () => {
 
     await expect(api('/me')).rejects.toMatchObject({ status: 0, code: 'NETWORK_ERROR' });
     expect(events).toEqual([API_UNREACHABLE_EVENT]);
+  });
+});
+
+describe('friendlyError', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('says there is no internet when the browser is offline', () => {
+    vi.stubGlobal('navigator', { onLine: false });
+    expect(friendlyError(new TypeError('Failed to fetch'))).toBe(OFFLINE_MESSAGE);
+  });
+
+  it('turns browser network errors into plain words when online', () => {
+    vi.stubGlobal('navigator', { onLine: true });
+    expect(friendlyError(new TypeError('Failed to fetch'))).toBe(
+      'Could not reach NearFeeds. Check your connection.',
+    );
+  });
+
+  it('keeps API messages and other errors as they are', () => {
+    vi.stubGlobal('navigator', { onLine: true });
+    expect(friendlyError(new ApiError(400, 'BAD_REQUEST', 'Choose a place.'))).toBe(
+      'Choose a place.',
+    );
+    expect(friendlyError(new Error('The upload failed.'))).toBe('The upload failed.');
+    expect(friendlyError('nope', 'Could not save.')).toBe('Could not save.');
   });
 });

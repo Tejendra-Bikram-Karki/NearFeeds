@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react';
 import { Avatar, mediaUrl } from '@/components/avatar';
 import { api } from '@/lib/api-client';
 import type { FeedPost, PersonProfile } from '@/lib/types';
+import { usePlatformConfig } from '@/lib/platform';
 import { useApi } from '@/lib/use-api';
 import { ReportButton } from '@/components/report-button';
 import { PostCard } from '../../feed/post-card';
@@ -37,6 +38,7 @@ const label = <T extends Record<string, string>>(map: T, key: string | null) =>
 export function PersonView({ userId }: { userId: string }) {
   const { data: p, error } = useApi<PersonProfile>(`/people/${userId}`);
   const [asOthers, setAsOthers] = useState(false);
+  const { modules } = usePlatformConfig();
 
   if (error) {
     return (
@@ -121,7 +123,7 @@ export function PersonView({ userId }: { userId: string }) {
                     Change photos
                   </Link>
                 </>
-              ) : p.canMessage || asOthers ? (
+              ) : modules.messages && (p.canMessage || asOthers) ? (
                 <Link
                   href={`/messages/new?to=${p.id}` as Route}
                   aria-disabled={asOthers || undefined}
@@ -178,7 +180,9 @@ export function PersonView({ userId }: { userId: string }) {
         </Section>
       ) : null}
 
-      <Activity userId={p.id} firstName={owner ? 'You' : firstName} count={p.postCount} />
+      {modules.feed ? (
+        <Activity userId={p.id} firstName={owner ? 'You' : firstName} count={p.postCount} />
+      ) : null}
 
       {showWork ? (
         <>

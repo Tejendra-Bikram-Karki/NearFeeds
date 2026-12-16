@@ -1,3 +1,4 @@
+import { MODULE_INFO, PLATFORM_MODULES, moduleFlagKey } from '@nearfeeds/constants';
 import type { PrismaClient } from '../src/client';
 
 /**
@@ -199,7 +200,12 @@ export const FEATURE_FLAGS = [
     enabled: false,
     description: 'Show "Continue with Google". Off until OAuth is configured.',
   },
-] as const;
+  ...PLATFORM_MODULES.map((m) => ({
+    key: moduleFlagKey(m),
+    enabled: true,
+    description: MODULE_INFO[m].description,
+  })),
+];
 
 /** Creates missing sectors and flags. Never overwrites what an admin changed. */
 export async function seedCatalogue(prisma: PrismaClient): Promise<void> {

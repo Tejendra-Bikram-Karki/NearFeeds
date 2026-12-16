@@ -13,6 +13,7 @@ import {
   Req,
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
+import { ForModule } from '../platform/module.guard';
 import {
   commentCreateSchema,
   feedQuerySchema,
@@ -32,6 +33,7 @@ const commentsQuery = z.object({ after: z.uuid().optional() });
 
 /** The nearby feed. Signed-in members only: posts name real people. */
 @ApiTags('Feed')
+@ForModule('feed')
 @Controller('feed')
 export class FeedController {
   constructor(private readonly feed: FeedService) {}

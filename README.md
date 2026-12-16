@@ -94,6 +94,14 @@ Admins fill Explore from **Admin → Import places** (`/admin/import`):
 Imported places belong to the NearFeeds Directory organization until their owners post
 their own listing.
 
+## Admin switches and settings
+
+**Admin → Settings and switches** turns whole parts of NearFeeds on or off for everyone
+(Feed, Messages, Walk Together, Earn, and the Explore sectors), with nothing deleted. The
+same page tunes the longest custom search distance (500 km by default, up to 1,000), Earn
+points and ad spacing, Walk Together safety thresholds, and an announcement shown across
+the top of every page. The web app reads these from `GET /api/v1/platform/config`.
+
 ## Repository layout
 
 ```text

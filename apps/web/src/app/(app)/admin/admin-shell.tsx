@@ -1,12 +1,14 @@
 'use client';
 
 import { ERROR_CODES, PLATFORM_PERMISSIONS as P } from '@nearfeeds/constants';
-import { Card, buttonVariants, cn } from '@nearfeeds/ui';
+import { Button, Card, buttonVariants, cn } from '@nearfeeds/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { type ReactNode, createContext, useContext } from 'react';
+import { isOffline } from '../../../lib/api-client';
 import { useApi } from '../../../lib/use-api';
+import { AdminIcon, type AdminIconName } from './admin-icons';
 
 export interface AdminOverview {
   roles: string[];
@@ -21,6 +23,14 @@ export interface AdminOverview {
   permissions: string[];
   reports: { open: number } | null;
   billing: { awaitingVerification: number; paidThisWeek: number } | null;
+  trend: {
+    days: string[];
+    users: number[];
+    jobs: number[];
+    applications: number[];
+    posts: number[];
+  } | null;
+  community: { postsThisWeek: number; walkers: number; reels: number; liveAds: number } | null;
 }
 
 const OverviewContext = createContext<{ data: AdminOverview; reload: () => void } | null>(null);
@@ -38,49 +48,68 @@ export function useCan() {
   return (permission: string) => data.permissions.includes(permission);
 }
 
-/** Shell for every admin page: checks access, then shows the section tabs. */
+/** Shell for every admin page: checks access, then shows the sections beside the page. */
 export function AdminShell({ children }: { children: ReactNode }) {
   const overview = useApi<AdminOverview>('/admin/overview');
   const pathname = usePathname();
 
-  if (overview.error) return <AccessProblem code={overview.error.code} />;
-  if (!overview.data) return <p className="text-sm text-muted-foreground">Loading...</p>;
+  if (overview.error && !overview.data) {
+    return <AccessProblem code={overview.error.code} onRetry={overview.reload} />;
+  }
+  if (!overview.data) return <AdminSkeleton />;
 
   const o = overview.data;
   const has = (p: string) => o.permissions.includes(p);
-  type Tab = { href: Route; label: string; count?: number | undefined; show: boolean };
+  type Tab = {
+    href: Route;
+    label: string;
+    icon: AdminIconName;
+    count?: number | undefined;
+    show: boolean;
+  };
   const groups: { label: string; tabs: Tab[] }[] = [
     {
       label: 'Content',
       tabs: [
-        { href: '/admin/jobs', label: 'Jobs', count: o.jobs?.pending, show: Boolean(o.jobs) },
+        {
+          href: '/admin/jobs',
+          label: 'Jobs',
+          icon: 'briefcase',
+          count: o.jobs?.pending,
+          show: Boolean(o.jobs),
+        },
         {
           href: '/admin/listings' as Route,
           label: 'Business listings',
+          icon: 'store',
           count: o.listings?.pending,
           show: Boolean(o.listings),
         },
         {
           href: '/admin/reports' as Route,
           label: 'Reports centre',
+          icon: 'flag',
           count: o.reports?.open,
           show: Boolean(o.reports),
         },
         {
           href: '/admin/posts' as Route,
-          label: 'Reported posts',
+          label: 'Feed posts',
+          icon: 'message',
           count: o.posts?.reported,
           show: Boolean(o.posts),
         },
         {
           href: '/admin/walk' as Route,
           label: 'Walk Together',
+          icon: 'walk',
           count: o.posts?.walkers,
           show: Boolean(o.posts),
         },
         {
           href: '/admin/earn' as Route,
           label: 'Ads and reels',
+          icon: 'play',
           count: (o.posts?.reels ?? 0) + (o.posts?.ads ?? 0) || undefined,
           show: Boolean(o.posts) || has(P.ADS_MANAGE),
         },
@@ -92,12 +121,28 @@ export function AdminShell({ children }: { children: ReactNode }) {
         {
           href: '/admin/verification',
           label: 'Verification',
+          icon: 'badge',
           count: o.verification?.pending,
           show: Boolean(o.verification),
         },
-        { href: '/admin/organizations', label: 'Organizations', show: Boolean(o.organizations) },
-        { href: '/admin/users', label: 'Users and profiles', show: Boolean(o.users) },
-        { href: '/admin/staff' as Route, label: 'Staff and roles', show: has(P.USERS_READ) },
+        {
+          href: '/admin/organizations',
+          label: 'Organizations',
+          icon: 'building',
+          show: Boolean(o.organizations),
+        },
+        {
+          href: '/admin/users',
+          label: 'Users and profiles',
+          icon: 'users',
+          show: Boolean(o.users),
+        },
+        {
+          href: '/admin/staff' as Route,
+          label: 'Staff and roles',
+          icon: 'shield',
+          show: has(P.USERS_READ),
+        },
       ],
     },
     {
@@ -106,6 +151,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
         {
           href: '/admin/billing' as Route,
           label: 'Billing and payments',
+          icon: 'wallet',
           count: o.billing?.awaitingVerification,
           show: Boolean(o.billing),
         },
@@ -114,32 +160,77 @@ export function AdminShell({ children }: { children: ReactNode }) {
     {
       label: 'Platform',
       tabs: [
-        { href: '/admin/sectors' as Route, label: 'Sectors and fields', show: Boolean(o.sectors) },
-        { href: '/admin/import' as Route, label: 'Import places', show: Boolean(o.sectors) },
-        { href: '/admin/pages' as Route, label: 'Pages', show: has(P.CONTENT_MANAGE) },
-        { href: '/admin/settings' as Route, label: 'Settings', show: has(P.SETTINGS_MANAGE) },
-        { href: '/admin/audit' as Route, label: 'Audit log', show: has(P.AUDIT_READ) },
+        {
+          href: '/admin/settings' as Route,
+          label: 'Settings and switches',
+          icon: 'settings',
+          show: has(P.SETTINGS_MANAGE),
+        },
+        {
+          href: '/admin/sectors' as Route,
+          label: 'Sectors and fields',
+          icon: 'layers',
+          show: Boolean(o.sectors),
+        },
+        {
+          href: '/admin/import' as Route,
+          label: 'Import places',
+          icon: 'download',
+          show: Boolean(o.sectors),
+        },
+        {
+          href: '/admin/pages' as Route,
+          label: 'Pages',
+          icon: 'file',
+          show: has(P.CONTENT_MANAGE),
+        },
+        {
+          href: '/admin/audit' as Route,
+          label: 'Audit log',
+          icon: 'list',
+          show: has(P.AUDIT_READ),
+        },
       ],
     },
   ];
 
+  const all: Tab[] = [
+    { href: '/admin', label: 'Overview', icon: 'home', show: true },
+    ...groups.flatMap((g) => g.tabs),
+  ];
+  const current = all
+    .filter((t) => (t.href === '/admin' ? pathname === '/admin' : pathname.startsWith(t.href)))
+    .at(-1);
+
   const link = (t: Tab) => {
-    const active = t.href === '/admin' ? pathname === '/admin' : pathname.startsWith(t.href);
+    const active = t === current;
     return (
       <li key={t.href}>
         <Link
           href={t.href}
           aria-current={active ? 'page' : undefined}
           className={cn(
-            'flex items-center justify-between gap-2 rounded-md px-3 py-2 text-sm font-medium whitespace-nowrap',
+            'group flex items-center gap-3 rounded-lg px-3 py-1.5 text-sm font-medium whitespace-nowrap transition-colors',
             active
-              ? 'bg-primary-soft text-primary'
-              : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+              ? 'bg-primary text-primary-foreground shadow-sm shadow-primary/30'
+              : 'text-muted-foreground hover:bg-primary-soft hover:text-primary',
           )}
         >
-          {t.label}
+          <AdminIcon
+            name={t.icon}
+            className={cn(
+              'size-[18px] shrink-0',
+              active ? '' : 'text-muted-foreground group-hover:text-primary',
+            )}
+          />
+          <span className="flex-1">{t.label}</span>
           {t.count ? (
-            <span className="rounded-full bg-primary px-2 py-0.5 text-xs text-primary-foreground">
+            <span
+              className={cn(
+                'min-w-5 rounded-full px-1.5 py-0.5 text-center text-xs font-semibold',
+                active ? 'bg-white/25 text-white' : 'bg-accent text-accent-foreground',
+              )}
+            >
               {t.count}
             </span>
           ) : null}
@@ -150,37 +241,98 @@ export function AdminShell({ children }: { children: ReactNode }) {
 
   return (
     <OverviewContext.Provider value={{ data: o, reload: overview.reload }}>
-      <div className="space-y-6">
-        <div>
-          <p className="text-sm font-medium text-primary">NearFeeds administration</p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight">Admin</h1>
-        </div>
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[13rem_minmax(0,1fr)]">
+      {/* Admin pages use more of the screen than the member pages around them. */}
+      <div className="relative left-1/2 w-[min(100vw-2rem,84rem)] -translate-x-1/2">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[15rem_minmax(0,1fr)]">
           <nav aria-label="Admin sections" className="min-w-0 lg:sticky lg:top-20 lg:self-start">
-            <ul className="flex gap-1 overflow-x-auto pb-2 lg:block lg:space-y-1 lg:overflow-visible lg:pb-0">
-              {link({ href: '/admin', label: 'Overview', show: true })}
-              {groups.map((g) => {
-                const shown = g.tabs.filter((t) => t.show);
-                if (!shown.length) return null;
-                return (
-                  <li key={g.label} className="contents lg:block">
-                    <p className="hidden px-3 pt-4 pb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase lg:block">
-                      {g.label}
-                    </p>
-                    <ul className="contents lg:block lg:space-y-1">{shown.map(link)}</ul>
-                  </li>
-                );
-              })}
-            </ul>
+            <div className="rounded-2xl border border-border bg-surface p-3 shadow-sm">
+              <div className="mb-2 hidden items-center gap-3 rounded-xl bg-gradient-to-br from-primary to-[#8b5cf6] p-3 text-primary-foreground lg:flex">
+                <span className="flex size-9 items-center justify-center rounded-lg bg-white/20">
+                  <AdminIcon name="shield" className="size-5" />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold">Admin console</p>
+                  <p className="truncate text-xs text-white/80">
+                    {o.roles.map((r) => r.replace(/_/g, ' ')).join(', ')}
+                  </p>
+                </div>
+              </div>
+              <ul className="flex gap-1 overflow-x-auto pb-1 lg:block lg:space-y-0.5 lg:overflow-visible lg:pb-0">
+                {link(all[0]!)}
+                {groups.map((g) => {
+                  const shown = g.tabs.filter((t) => t.show);
+                  if (!shown.length) return null;
+                  return (
+                    <li key={g.label} className="contents lg:block">
+                      <p className="hidden px-3 pt-3 pb-1 text-[11px] font-semibold tracking-wider text-muted-foreground/80 uppercase lg:block">
+                        {g.label}
+                      </p>
+                      <ul className="contents lg:block lg:space-y-0.5">{shown.map(link)}</ul>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
           </nav>
-          <div className="min-w-0">{children}</div>
+          <div className="min-w-0 space-y-6">
+            {current && current.href !== '/admin' ? (
+              <div className="flex items-center gap-3">
+                <span className="flex size-10 items-center justify-center rounded-xl bg-primary-soft text-primary">
+                  <AdminIcon name={current.icon} />
+                </span>
+                <div>
+                  <p className="text-xs font-medium text-muted-foreground">
+                    <Link href="/admin" className="hover:text-primary">
+                      Admin
+                    </Link>{' '}
+                    / {groups.find((g) => g.tabs.includes(current))?.label}
+                  </p>
+                  <h1 className="text-xl font-semibold tracking-tight">{current.label}</h1>
+                </div>
+              </div>
+            ) : null}
+            {children}
+          </div>
         </div>
       </div>
     </OverviewContext.Provider>
   );
 }
 
-function AccessProblem({ code }: { code: string }) {
+function AdminSkeleton() {
+  return (
+    <div className="relative left-1/2 w-[min(100vw-2rem,84rem)] -translate-x-1/2" aria-busy>
+      <p className="sr-only">Loading the admin console…</p>
+      <div className="grid gap-6 lg:grid-cols-[15rem_minmax(0,1fr)]">
+        <div className="hidden h-[32rem] animate-pulse rounded-2xl bg-muted lg:block" />
+        <div className="space-y-4">
+          <div className="h-36 animate-pulse rounded-2xl bg-muted" />
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} className="h-32 animate-pulse rounded-2xl bg-muted" />
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function AccessProblem({ code, onRetry }: { code: string; onRetry: () => void }) {
+  if (code === 'NETWORK_ERROR') {
+    return (
+      <Card title={isOffline() ? 'No internet connection' : 'Could not reach NearFeeds'}>
+        <p className="text-sm text-muted-foreground">
+          {isOffline()
+            ? 'Check your Wi-Fi or mobile data, then try again. Nothing you did was lost.'
+            : 'The server did not answer. It may be restarting. Try again in a moment.'}
+        </p>
+        <Button className="mt-4" onClick={onRetry}>
+          Try again
+        </Button>
+      </Card>
+    );
+  }
   if (code === ERROR_CODES.MFA_SETUP_REQUIRED) {
     return (
       <Card title="Turn on two-factor sign-in to use admin tools">

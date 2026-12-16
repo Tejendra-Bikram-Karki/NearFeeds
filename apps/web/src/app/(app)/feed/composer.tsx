@@ -13,7 +13,7 @@ import { Button, cn } from '@nearfeeds/ui';
 import { useRef, useState } from 'react';
 import { Avatar } from '@/components/avatar';
 import { MentionTextarea, useMentions } from '@/components/mention-textarea';
-import { ApiError, api } from '@/lib/api-client';
+import { api, ApiError, friendlyError } from '@/lib/api-client';
 import { shrinkImage } from '@/lib/image';
 import type { FeedPost, Place } from '@/lib/types';
 import { uploadDocument } from '@/lib/upload';
@@ -71,7 +71,7 @@ export function Composer({
       } catch (e) {
         URL.revokeObjectURL(preview);
         setPhotos((prev) => prev.filter((p) => p.key !== key));
-        setError(e instanceof Error ? e.message : 'A photo could not be uploaded.');
+        setError(friendlyError(e, 'A photo could not be uploaded.'));
       }
     }
     if (fileInput.current) fileInput.current.value = '';

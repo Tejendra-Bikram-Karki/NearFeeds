@@ -3,7 +3,7 @@
 import { Alert, Button, Card, Field, Input } from '@nearfeeds/ui';
 import Link from 'next/link';
 import { useState } from 'react';
-import { api } from '../../../lib/api-client';
+import { api, friendlyError } from '../../../lib/api-client';
 import { openDocument } from '../../../lib/upload';
 import { useApi } from '../../../lib/use-api';
 import { useAdminOverview } from './admin-shell';
@@ -97,7 +97,7 @@ function QueueCard({
       });
       onDecided(`${o.name} was ${decision === 'approved' ? 'verified' : 'declined'}.`);
     } catch (e) {
-      onError(e instanceof Error ? e.message : 'Could not save the decision.');
+      onError(friendlyError(e, 'Could not save the decision.'));
       setPending(false);
     }
   };

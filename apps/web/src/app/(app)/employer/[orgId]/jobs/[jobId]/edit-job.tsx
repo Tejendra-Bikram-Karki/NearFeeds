@@ -7,7 +7,7 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { JobForm } from '../../../../../../components/job-form';
-import { api } from '../../../../../../lib/api-client';
+import { api, friendlyError } from '../../../../../../lib/api-client';
 import type { EmployerJob } from '../../../../../../lib/types';
 import { useApi } from '../../../../../../lib/use-api';
 import { BoostOffer, PayToPublish } from '../../billing/post-billing';
@@ -70,7 +70,7 @@ export function EditJob() {
     } catch (e) {
       setMessage({
         tone: 'danger',
-        text: e instanceof Error ? e.message : 'Something went wrong.',
+        text: friendlyError(e, 'Something went wrong.'),
       });
     }
   };

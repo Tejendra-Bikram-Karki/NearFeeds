@@ -149,6 +149,11 @@ export class DiscoveryService {
     private readonly settings: SettingsService,
   ) {}
 
+  /** A requested radius, no farther than the admin's search limit. */
+  private async withinLimit(radiusKm: number): Promise<number> {
+    return Math.min(radiusKm, await this.settings.maxSearchRadiusKm());
+  }
+
   /** What matching knows about a user's profile, or null without one. */
   async candidateFacts(userId: string): Promise<
     | (CandidateFacts & {
@@ -204,7 +209,9 @@ export class DiscoveryService {
 
   // --- Jobs near a place ----------------------------------------------------
 
-  async discoverJobs(query: JobQuery, userId: string | null, meta: RequestMeta) {
+  async discoverJobs(input: JobQuery, userId: string | null, meta: RequestMeta) {
+    // Custom distances stop at the limit an admin set.
+    const query = { ...input, radiusKm: await this.withinLimit(input.radiusKm) };
     await this.rateLimits.consume(
       'discovery:ip',
       meta.ip ?? 'unknown',
@@ -502,10 +509,11 @@ export class DiscoveryService {
 
   async discoverCandidates(
     orgId: string,
-    query: CandidateQuery,
+    input: CandidateQuery,
     userId: string,
     meta: RequestMeta,
   ) {
+    const query = { ...input, radiusKm: await this.withinLimit(input.radiusKm) };
     await this.rateLimits.consume(
       'discovery:candidates',
       orgId,

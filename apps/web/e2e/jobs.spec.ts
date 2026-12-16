@@ -55,3 +55,16 @@ test('an employer posts a job and a visitor finds it near Kathmandu', async ({ p
   expect(errors).toEqual([]);
   await other.close();
 });
+
+test('a visitor searches farther than 100 km with a custom distance', async ({ page }) => {
+  await page.goto('/jobs');
+  await expect(page.getByText(/within 5 km/)).toBeVisible();
+  await page.getByRole('button', { name: 'Custom…' }).click();
+  await page.getByLabel('Custom distance (km)').fill('300');
+  await page.getByRole('button', { name: 'Search this far' }).click();
+  await expect(page.getByText(/within 300 km/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Custom: 300 km' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+});

@@ -17,7 +17,7 @@ describe('nextRadiusStop', () => {
 describe('clampRadiusKm', () => {
   it('keeps values inside the supported range', () => {
     expect(clampRadiusKm(0.2)).toBe(MIN_RADIUS_KM);
-    expect(clampRadiusKm(500)).toBe(MAX_RADIUS_KM);
+    expect(clampRadiusKm(5000)).toBe(MAX_RADIUS_KM);
     expect(clampRadiusKm(12.5)).toBe(12.5);
   });
 

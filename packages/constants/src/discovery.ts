@@ -2,9 +2,15 @@
 export const RADIUS_STOPS_KM = [1, 2, 5, 10, 15, 25, 50, 100] as const;
 export type RadiusStopKm = (typeof RADIUS_STOPS_KM)[number];
 
-/** Bounds for a custom radius, in kilometres. */
+/**
+ * Bounds for a custom radius, in kilometres. Searches can go past the last stop
+ * with a custom distance; admins set the working limit (`discovery.max_radius_km`)
+ * at or below this hard cap.
+ */
 export const MIN_RADIUS_KM = 1;
-export const MAX_RADIUS_KM = 100;
+export const MAX_RADIUS_KM = 1000;
+/** The custom-distance limit until an admin changes it. */
+export const DEFAULT_MAX_SEARCH_RADIUS_KM = 500;
 
 /** Below this many results, discovery suggests the next radius stop. */
 export const RADIUS_EXPANSION_THRESHOLD = 10;

@@ -8,6 +8,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { SESSION_ENDED_EVENT, api, type CurrentUser } from '../lib/api-client';
 import type { Sector } from '../lib/types';
+import { usePlatformConfig } from '../lib/platform';
 import { useApi } from '../lib/use-api';
 import { Avatar, PROFILE_CHANGED } from './avatar';
 import { Logo } from './logo';
@@ -45,6 +46,7 @@ export function AppHeader() {
   const me = useApi<CurrentUser>('/me');
   const sectors = useApi<Sector[]>('/sectors');
   const spaces = openSpaces(sectors.data ?? []);
+  const platform = usePlatformConfig();
   const [menuOpen, setMenuOpen] = useState(false);
   const [headerHeight, setHeaderHeight] = useState(64);
   const headerRef = useRef<HTMLElement>(null);
@@ -107,7 +109,11 @@ export function AppHeader() {
   };
 
   const isAdmin = (me.data?.platformRoles.length ?? 0) > 0;
-  const nav = NAV.filter((item) => item.href !== '/employer' || me.data?.isEmployer);
+  const nav = NAV.filter(
+    (item) =>
+      (item.href !== '/employer' || me.data?.isEmployer) &&
+      (item.href !== '/feed' || platform.modules.feed),
+  );
   const links: NavItem[] = isAdmin
     ? [...nav, { href: '/admin' as Route, label: 'Admin', icon: '🛡️' }]
     : nav;
@@ -125,7 +131,7 @@ export function AppHeader() {
             <SpaceSwitcher active={space} open={spaces} className="hidden md:flex" />
           </div>
           <div className="flex items-center gap-1 sm:gap-3">
-            {me.data ? <MessagesBadge /> : null}
+            {me.data && platform.modules.messages ? <MessagesBadge /> : null}
             {me.data ? <NotificationBell /> : null}
             {me.data ? (
               <Link

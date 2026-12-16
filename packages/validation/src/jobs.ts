@@ -137,9 +137,10 @@ export const jobListQuerySchema = z.object({
     .optional(),
 });
 
+/** Any point on Earth: people search from wherever they are or plan to move to. */
 const latLng = z.object({
-  lat: z.number().min(26.3).max(30.5),
-  lng: z.number().min(80).max(88.3),
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
 });
 
 /**

@@ -11,7 +11,7 @@ import {
 import { Alert, Button, Field, Input, Select, Textarea, cn } from '@nearfeeds/ui';
 import { useEffect, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
-import { api, ApiError } from '../lib/api-client';
+import { api, ApiError, friendlyError } from '../lib/api-client';
 import { applyApiError } from '../lib/forms';
 import { shrinkImage } from '../lib/image';
 import { type Branch, type BusinessListing, listingImageUrl, type Sector } from '../lib/types';
@@ -216,7 +216,7 @@ function ListingFields({
         setImages((cur) => [...cur, doc.id]);
       }
     } catch (e) {
-      setPhotoError(e instanceof Error ? e.message : 'The upload failed. Try again.');
+      setPhotoError(friendlyError(e, 'The upload failed. Try again.'));
     } finally {
       setUploading(false);
     }

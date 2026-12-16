@@ -2,6 +2,7 @@ import { APP_NAME, APP_TAGLINE } from '@nearfeeds/constants';
 import type { Metadata, Viewport } from 'next';
 import { Inter } from 'next/font/google';
 import type { ReactNode } from 'react';
+import { AnnouncementBanner } from '@/components/announcement-banner';
 import { ConnectionBanner } from '@/components/connection-banner';
 import { siteUrl } from '@/lib/seo';
 import './globals.css';
@@ -53,6 +54,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="en" className={inter.variable} suppressHydrationWarning>
       <body className="min-h-dvh font-sans" suppressHydrationWarning>
         <ConnectionBanner />
+        <AnnouncementBanner />
         {children}
       </body>
     </html>

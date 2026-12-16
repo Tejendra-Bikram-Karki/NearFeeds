@@ -7,7 +7,7 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { ListingForm } from '../../../../../../components/listing-form';
-import { api } from '../../../../../../lib/api-client';
+import { api, friendlyError } from '../../../../../../lib/api-client';
 import type { BusinessListing } from '../../../../../../lib/types';
 import { useApi } from '../../../../../../lib/use-api';
 import { JobStatus } from '../../jobs/job-status';
@@ -73,7 +73,7 @@ export function EditListing() {
     } catch (e) {
       setMessage({
         tone: 'danger',
-        text: e instanceof Error ? e.message : 'Something went wrong.',
+        text: friendlyError(e, 'Something went wrong.'),
       });
     }
   };

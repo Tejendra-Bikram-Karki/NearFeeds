@@ -3,7 +3,7 @@
 import { DOCUMENT_RULES, ERROR_CODES } from '@nearfeeds/constants';
 import { Alert, Badge, Button, Card, Field, Textarea } from '@nearfeeds/ui';
 import { useRef, useState } from 'react';
-import { ApiError, api } from '../../../../../lib/api-client';
+import { api, ApiError, friendlyError } from '../../../../../lib/api-client';
 import { openDocument, uploadDocument, type UploadedDocument } from '../../../../../lib/upload';
 import { useApi } from '../../../../../lib/use-api';
 import { PaymentRequired } from '../billing/post-billing';
@@ -53,7 +53,7 @@ export function VerificationPanel() {
         setFiles((f) => [...f, doc]);
       }
     } catch (e) {
-      setMessage({ tone: 'danger', text: e instanceof Error ? e.message : 'The upload failed.' });
+      setMessage({ tone: 'danger', text: friendlyError(e, 'The upload failed.') });
     } finally {
       setBusy(false);
       if (input.current) input.current.value = '';
@@ -80,7 +80,7 @@ export function VerificationPanel() {
       if (e instanceof ApiError && e.code === ERROR_CODES.PAYMENT_REQUIRED) {
         setPaymentNeeded(e.message);
       } else {
-        setMessage({ tone: 'danger', text: e instanceof Error ? e.message : 'Could not submit.' });
+        setMessage({ tone: 'danger', text: friendlyError(e, 'Could not submit.') });
       }
     } finally {
       setBusy(false);

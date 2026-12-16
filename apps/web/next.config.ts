@@ -7,6 +7,31 @@ import type { NextConfig } from 'next';
 const rootEnv = resolve(process.cwd(), '../../.env');
 if (existsSync(rootEnv)) process.loadEnvFile(rootEnv);
 
+const isProd = process.env['NODE_ENV'] === 'production';
+
+/**
+ * Content Security Policy. Scripts and styles come from this site only (inline
+ * is allowed for Next's bootstrap and JSON-LD); images, video and map tiles may
+ * come from any https host, because the files domain and the tile server are set
+ * per deployment. Nothing may frame the site, and plugins are off.
+ */
+const csp = [
+  "default-src 'self'",
+  `script-src 'self' 'unsafe-inline'${isProd ? '' : " 'unsafe-eval'"}`,
+  "style-src 'self' 'unsafe-inline'",
+  `img-src 'self' data: blob: https:${isProd ? '' : ' http:'}`,
+  `media-src 'self' blob: https:${isProd ? '' : ' http:'}`,
+  `connect-src 'self' https:${isProd ? '' : ' http: ws:'}`,
+  "font-src 'self' data:",
+  "worker-src 'self' blob:",
+  "manifest-src 'self'",
+  "frame-ancestors 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "object-src 'none'",
+  ...(isProd ? ['upgrade-insecure-requests'] : []),
+].join('; ');
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   // The production image (see the Dockerfile) runs a self-contained server, traced
@@ -31,13 +56,24 @@ const nextConfig: NextConfig = {
       {
         source: '/:path*',
         headers: [
+          { key: 'Content-Security-Policy', value: csp },
           { key: 'X-Content-Type-Options', value: 'nosniff' },
+          { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
           { key: 'X-Frame-Options', value: 'DENY' },
           { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(self)' },
-          ...(process.env['NODE_ENV'] === 'production'
+          ...(isProd
             ? [{ key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains' }]
             : []),
+        ],
+      },
+      {
+        // The service worker must never be served stale, or fixes would not reach phones.
+        source: '/sw.js',
+        headers: [
+          { key: 'Content-Type', value: 'application/javascript; charset=utf-8' },
+          { key: 'Cache-Control', value: 'no-cache, no-store, must-revalidate' },
+          { key: 'Content-Security-Policy', value: "default-src 'self'; script-src 'self'" },
         ],
       },
     ];

@@ -1,3 +1,4 @@
+import { listOrderSchema } from './common';
 import { EARN_RULES as E, REEL_REPORT_REASONS } from '@nearfeeds/constants';
 import { z } from 'zod';
 import { optionalText } from './organizations';
@@ -12,6 +13,7 @@ export type ReelCreateInput = z.input<typeof reelCreateSchema>;
 export const reelFeedSchema = z.object({
   /** Opaque cursor from the previous page. */
   cursor: z.string().max(200).optional(),
+  order: listOrderSchema,
 });
 
 export const reelCommentSchema = z.object({

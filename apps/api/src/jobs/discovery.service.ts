@@ -301,9 +301,12 @@ export class DiscoveryService {
       return [{ row, meters: Number(m), match, workplace: { lat, lng } }];
     });
 
-    if (query.sort === 'newest') {
+    if (query.sort === 'newest' || query.sort === 'oldest') {
+      const dir = query.sort === 'newest' ? -1 : 1;
       scored.sort(
-        (a, b) => (b.row.publishedAt?.getTime() ?? 0) - (a.row.publishedAt?.getTime() ?? 0),
+        (a, b) =>
+          dir * ((a.row.publishedAt?.getTime() ?? 0) - (b.row.publishedAt?.getTime() ?? 0)) ||
+          a.meters - b.meters,
       );
     } else if (query.sort === 'best' && facts) {
       scored.sort(

@@ -3,13 +3,29 @@ import type { MetadataRoute } from 'next';
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
+    id: '/',
     name: `${APP_NAME} - ${APP_TAGLINE}`,
     short_name: APP_NAME,
     description: 'Find jobs, places and people near you, anywhere in the world.',
-    start_url: '/',
+    start_url: '/dashboard?source=pwa',
+    scope: '/',
     display: 'standalone',
+    display_override: ['window-controls-overlay', 'standalone'],
+    orientation: 'portrait',
     background_color: '#f6f6f8',
     theme_color: '#6629fa',
-    icons: [{ src: '/icon.svg', sizes: 'any', type: 'image/svg+xml' }],
+    categories: ['business', 'social', 'lifestyle', 'travel'],
+    icons: [
+      { src: '/icon.svg', sizes: 'any', type: 'image/svg+xml' },
+      { src: '/pwa-icon/192', sizes: '192x192', type: 'image/png', purpose: 'any' },
+      { src: '/pwa-icon/512', sizes: '512x512', type: 'image/png', purpose: 'any' },
+      { src: '/pwa-icon/maskable', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+    ],
+    shortcuts: [
+      { name: 'Find jobs near me', short_name: 'Jobs', url: '/jobs' },
+      { name: 'Explore nearby', short_name: 'Explore', url: '/explore' },
+      { name: 'Nearby feed', short_name: 'Feed', url: '/feed' },
+      { name: 'Messages', short_name: 'Messages', url: '/messages' },
+    ],
   };
 }

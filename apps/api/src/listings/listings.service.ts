@@ -662,7 +662,13 @@ export class ListingsService {
         JOIN org.organizations o ON o.id = l.organization_id
         WHERE ${where}
         ORDER BY (l.promoted_until IS NOT NULL AND l.promoted_until > now()) DESC,
-                 near.m, l.id
+                 ${
+                   query.sort === 'nearest'
+                     ? Prisma.sql`near.m, l.id`
+                     : query.sort === 'oldest'
+                       ? Prisma.sql`l.published_at ASC, l.id`
+                       : Prisma.sql`l.published_at DESC, l.id DESC`
+                 }
         LIMIT ${size} OFFSET ${offset}`;
       const cards = await this.prisma.listing.findMany({
         where: { id: { in: rows.map((r) => r.id) } },
@@ -695,8 +701,8 @@ export class ListingsService {
         // Boosted first: a past promotedUntil still sorts above, which expireStale clears.
         orderBy: [
           { promotedUntil: { sort: 'desc', nulls: 'last' } },
-          { publishedAt: 'desc' },
-          { id: 'desc' },
+          { publishedAt: query.sort === 'oldest' ? 'asc' : 'desc' },
+          { id: query.sort === 'oldest' ? 'asc' : 'desc' },
         ],
         skip: offset,
         take: size,

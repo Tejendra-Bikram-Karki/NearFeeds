@@ -139,12 +139,13 @@
  * Shared look (the admin-console theme): deep violet heroes with a soft mesh,
  * glassy cards that lift on hover, gradient text and gentle entrance motion.
  */
+/* Inside pages and admin: a deep violet, lighter than near-black, darker than brand violet. */
 @utility nf-hero {
-  background-color: #5b21e6;
+  background-color: #2a1373;
   background-image:
-    radial-gradient(50rem 26rem at 90% -20%, rgb(196 181 253 / 0.55), transparent 60%),
-    radial-gradient(36rem 22rem at 0% 120%, rgb(254 133 2 / 0.35), transparent 60%),
-    linear-gradient(135deg, #4f1ed6 0%, #6629fa 45%, #8b5cf6 100%);
+    radial-gradient(50rem 26rem at 90% -20%, rgb(139 92 246 / 0.6), transparent 60%),
+    radial-gradient(36rem 22rem at 0% 120%, rgb(254 133 2 / 0.28), transparent 60%),
+    linear-gradient(135deg, #1e0d55 0%, #34179a 50%, #5226d6 100%);
   color: #fff;
 }
 /* The landing hero: a light wash that fades into the header above it. */
@@ -177,7 +178,7 @@
   backdrop-filter: blur(14px);
 }
 @utility nf-gradient-text {
-  background-image: linear-gradient(100deg, #ffffff 0%, #ede9fe 45%, #fed7aa 100%);
+  background-image: linear-gradient(100deg, #ddd6fe 0%, #ffffff 45%, #fdba74 100%);
   background-clip: text;
   color: transparent;
 }

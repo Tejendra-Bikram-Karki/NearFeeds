@@ -260,7 +260,7 @@ export class FeedService {
     return (await this.shape([post], user.id, new Map()))[0]!;
   }
 
-  /** Newest first, optionally within a radius of a point and of one kind. */
+  /** Newest first (or oldest first), optionally within a radius of a point and of one kind. */
   async list(viewerId: string, q: FeedQuery) {
     const origin =
       q.lat !== undefined && q.lng !== undefined
@@ -269,7 +269,11 @@ export class FeedService {
     const where = [Prisma.sql`p.status = 'published'`];
     if (q.kind) where.push(Prisma.sql`p.kind = ${q.kind}::social."PostKind"`);
     if (q.authorId) where.push(Prisma.sql`p.author_user_id = ${q.authorId}::uuid`);
-    if (q.before) where.push(Prisma.sql`p.id < ${q.before}::uuid`);
+    const asc = q.order === 'oldest';
+    // Post ids are time-ordered (UUIDv7), so the id is both the sort key and the cursor.
+    if (q.before) {
+      where.push(asc ? Prisma.sql`p.id > ${q.before}::uuid` : Prisma.sql`p.id < ${q.before}::uuid`);
+    }
     if (origin && q.radiusKm) {
       where.push(Prisma.sql`ST_DWithin(l.point, ${origin}, ${q.radiusKm * 1000})`);
     }
@@ -280,13 +284,13 @@ export class FeedService {
       JOIN geo.localities l ON l.id = p.locality_id
       JOIN identity.users u ON u.id = p.author_user_id AND u.status <> 'disabled'
       WHERE ${Prisma.join(where, ' AND ')}
-      ORDER BY p.id DESC
+      ORDER BY ${asc ? Prisma.sql`p.id ASC` : Prisma.sql`p.id DESC`}
       LIMIT ${FEED_PAGE_SIZE + 1}`;
     const page = hits.slice(0, FEED_PAGE_SIZE);
     const rows = await this.prisma.post.findMany({
       where: { id: { in: page.map((h) => h.id) } },
       select: POST_SELECT,
-      orderBy: { id: 'desc' },
+      orderBy: { id: asc ? 'asc' : 'desc' },
     });
     const km = new Map(
       page.map((h) => [h.id, roundKm(h.meters === null ? null : Number(h.meters))]),

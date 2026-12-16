@@ -43,6 +43,8 @@ export const walkNearbySchema = z.object({
   pace: z.enum(WALK_PACES).optional(),
   time: z.enum(WALK_TIMES).optional(),
   purpose: z.enum(WALK_PURPOSES).optional(),
+  /** Recently active walkers first (default) or the closest first. */
+  sort: z.enum(['newest', 'nearest']).default('newest'),
 });
 
 export const walkInviteSchema = z.object({

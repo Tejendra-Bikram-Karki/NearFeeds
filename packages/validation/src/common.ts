@@ -16,6 +16,11 @@ export const coordinatesSchema = z.object({
 });
 export type Coordinates = z.infer<typeof coordinatesSchema>;
 
+/** Newest first (the default everywhere) or oldest first. */
+export const LIST_ORDERS = ['newest', 'oldest'] as const;
+export type ListOrder = (typeof LIST_ORDERS)[number];
+export const listOrderSchema = z.enum(LIST_ORDERS).default('newest');
+
 /** A discovery radius in kilometres, within the supported range. */
 export const radiusKmSchema = z
   .number()

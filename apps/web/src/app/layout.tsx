@@ -4,6 +4,7 @@ import { Inter } from 'next/font/google';
 import type { ReactNode } from 'react';
 import { AnnouncementBanner } from '@/components/announcement-banner';
 import { ConnectionBanner } from '@/components/connection-banner';
+import { ServiceWorker } from '@/components/service-worker';
 import { siteUrl } from '@/lib/seo';
 import './globals.css';
 
@@ -41,10 +42,16 @@ export const metadata: Metadata = {
   },
   twitter: { card: 'summary_large_image' },
   formatDetection: { telephone: false },
+  appleWebApp: { capable: true, title: APP_NAME, statusBarStyle: 'default' },
+  icons: { apple: [{ url: '/pwa-icon/180', sizes: '180x180', type: 'image/png' }] },
 };
 
 export const viewport: Viewport = {
   themeColor: '#6629fa',
+  width: 'device-width',
+  initialScale: 1,
+  // Let pages draw under the notch and home bar; padding uses env(safe-area-inset-*).
+  viewportFit: 'cover',
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
@@ -56,6 +63,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <ConnectionBanner />
         <AnnouncementBanner />
         {children}
+        <ServiceWorker />
       </body>
     </html>
   );

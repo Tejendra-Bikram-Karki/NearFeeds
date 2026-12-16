@@ -210,7 +210,7 @@ export class EarnService {
    * The reel feed, newest first, with one sponsored reel after every few
    * regular ones. The cursor is the id of the last regular reel shown.
    */
-  async feed(user: AuthUser, cursor?: string) {
+  async feed(user: AuthUser, cursor?: string, order: 'newest' | 'oldest' = 'newest') {
     const blocked = await this.blockedIds(user.id);
     const after = cursor && /^[0-9a-f-]{36}$/i.test(cursor) ? cursor : undefined;
     const regular = await this.prisma.reel.findMany({
@@ -218,9 +218,9 @@ export class EarnService {
         status: 'published',
         campaign: null,
         ...(blocked.length ? { authorUserId: { notIn: blocked } } : {}),
-        ...(after ? { id: { lt: after } } : {}),
+        ...(after ? { id: order === 'oldest' ? { gt: after } : { lt: after } } : {}),
       },
-      orderBy: { id: 'desc' },
+      orderBy: { id: order === 'oldest' ? 'asc' : 'desc' },
       take: E.pageSize + 1,
       select: REEL_SELECT,
     });

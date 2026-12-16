@@ -161,7 +161,7 @@ export const jobDiscoverySchema = z.object({
     .max(2)
     .default([]),
   minSalary: optionalInt(0, 10_000_000),
-  sort: z.enum(['best', 'nearest', 'newest']).default('best'),
+  sort: z.enum(['newest', 'oldest', 'best', 'nearest']).default('newest'),
   limit: z.coerce.number().int().min(1).max(50).default(20),
   cursor: z.coerce.number().int().min(0).max(500).optional(),
 });

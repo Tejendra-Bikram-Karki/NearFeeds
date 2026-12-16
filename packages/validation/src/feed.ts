@@ -1,3 +1,4 @@
+import { listOrderSchema } from './common';
 import {
   COMMENT_BODY_MAX,
   POST_BODY_MAX,
@@ -44,14 +45,15 @@ const coord = (min: number, max: number) => z.coerce.number().min(min).max(max);
 
 /** Reading the feed around a place. No radius means everywhere. */
 export const feedQuerySchema = z.object({
-  lat: coord(26, 31).optional(),
-  lng: coord(80, 89).optional(),
+  lat: coord(-90, 90).optional(),
+  lng: coord(-180, 180).optional(),
   radiusKm: z.coerce.number().int().min(1).max(200).optional(),
   kind: z.enum(POST_KINDS).optional(),
   /** Only posts by this person (their profile tab). */
   authorId: z.uuid().optional(),
-  /** Cursor: the last post id of the previous page. */
+  /** Cursor: the last post id of the previous page (whichever way the list runs). */
   before: z.uuid().optional(),
+  order: listOrderSchema,
 });
 export type FeedQuery = z.output<typeof feedQuerySchema>;
 

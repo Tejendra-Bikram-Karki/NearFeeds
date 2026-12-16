@@ -1,5 +1,6 @@
 'use client';
 
+import { SortToggle } from '@/components/sort-toggle';
 import {
   WALK_LABELS,
   WALK_PACES,
@@ -32,7 +33,8 @@ export function NearbyWalkers({
   const [pace, setPace] = useState('');
   const [time, setTime] = useState('');
   const [purpose, setPurpose] = useState('');
-  const q = new URLSearchParams({ radiusKm: String(radiusKm) });
+  const [sort, setSort] = useState<'newest' | 'nearest'>('newest');
+  const q = new URLSearchParams({ radiusKm: String(radiusKm), sort });
   if (pace) q.set('pace', pace);
   if (time) q.set('time', time);
   if (purpose) q.set('purpose', purpose);
@@ -96,6 +98,17 @@ export function NearbyWalkers({
             ))}
           </Select>
         </Field>
+      </div>
+      <div className="flex justify-end">
+        <SortToggle
+          value={sort}
+          onChange={setSort}
+          label="Order"
+          options={[
+            { value: 'newest', label: 'Recently active' },
+            { value: 'nearest', label: 'Nearest' },
+          ]}
+        />
       </div>
 
       {list.error ? <Alert tone="danger">{list.error.message}</Alert> : null}

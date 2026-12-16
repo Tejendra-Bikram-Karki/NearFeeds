@@ -1,5 +1,6 @@
 'use client';
 
+import { NEWEST_OLDEST, SortToggle } from '@/components/sort-toggle';
 import { Button, cn, Input } from '@nearfeeds/ui';
 import { type FormEvent, useMemo, useState } from 'react';
 import { ListingCardView } from '../../../../components/listing-card';
@@ -31,6 +32,7 @@ export function ExploreSearch({
   const [radiusKm, setRadiusKm] = useState(10);
   const { maxSearchRadiusKm } = usePlatformConfig();
   const [items, setItems] = useState<ListingCard[]>(initial.data);
+  const [sort, setSort] = useState<'newest' | 'oldest' | 'nearest'>('newest');
   const [total, setTotal] = useState(initial.total);
   const [page, setPage] = useState(1);
   const [searched, setSearched] = useState(false);
@@ -59,12 +61,13 @@ export function ExploreSearch({
   );
   const mapOrigin = origin?.kind === 'point' ? { lat: origin.lat, lng: origin.lng } : null;
 
-  async function load(next: number, where: Origin | null = origin) {
+  async function load(next: number, where: Origin | null = origin, order: typeof sort = sort) {
     setBusy(true);
     setError(null);
     const params = new URLSearchParams({ page: String(next), radiusKm: String(radiusKm) });
     if (q.trim()) params.set('q', q.trim());
     if (category) params.set('category', category);
+    params.set('sort', order === 'nearest' && where?.kind !== 'point' ? 'newest' : order);
     if (where?.kind === 'point') {
       params.set('lat', String(where.lat));
       params.set('lng', String(where.lng));
@@ -137,9 +140,25 @@ export function ExploreSearch({
               ? 'Nothing matches yet. Try a wider distance or another word.'
               : ''
             : `${total.toLocaleString('en-IN')} ${total === 1 ? 'result' : 'results'}${
-                origin?.kind === 'point' ? `, nearest to ${origin.label} first` : ', newest first'
+                sort === 'nearest' && origin?.kind === 'point'
+                  ? `, nearest to ${origin.label} first`
+                  : sort === 'oldest'
+                    ? ', oldest first'
+                    : ', newest first'
               }`}
         </p>
+        <SortToggle
+          value={sort}
+          options={[
+            ...NEWEST_OLDEST,
+            ...(origin?.kind === 'point' ? [{ value: 'nearest' as const, label: 'Nearest' }] : []),
+          ]}
+          onChange={(v) => {
+            setSort(v);
+            void load(1, origin, v);
+          }}
+          className="ml-auto"
+        />
         {items.length ? (
           <div role="group" aria-label="View" className="flex rounded-full bg-muted p-1 text-sm">
             {(['list', 'map'] as const).map((v) => (

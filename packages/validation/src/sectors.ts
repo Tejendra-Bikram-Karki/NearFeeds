@@ -299,6 +299,8 @@ export const exploreQuerySchema = z.object({
   q: optionalText(100),
   category: optionalText(80),
   page: z.coerce.number().int().min(1).max(200).default(1),
+  /** Newest first by default; "nearest" needs a point. */
+  sort: z.enum(['newest', 'oldest', 'nearest']).default('newest'),
 });
 
 export const listingListQuerySchema = z.object({

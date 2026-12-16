@@ -8,6 +8,7 @@ import { CompanyMark } from '@/components/job-card';
 import { JobMapStatic } from '@/components/map/job-map-static';
 import { SiteFooter } from '@/components/site-footer';
 import { SiteHeader } from '@/components/site-header';
+import { ReportButton } from '@/components/report-button';
 import { VerificationBadge } from '@/components/verification-badge';
 import { jsonLdString, listingJsonLd, siteUrl, summary } from '@/lib/seo';
 import { formatFieldValue } from '@/lib/field-format';
@@ -176,7 +177,14 @@ export default async function ListingPage({ params }: Props) {
                   <div key={d.key} className={d.type === 'long_text' ? 'sm:col-span-2' : undefined}>
                     <dt className="text-xs font-medium text-muted-foreground">{d.label}</dt>
                     <dd className="mt-0.5 whitespace-pre-line text-sm">
-                      {d.type === 'link' ? (
+                      {d.type === 'email' || d.type === 'phone' ? (
+                        <a
+                          href={`${d.type === 'email' ? 'mailto:' : 'tel:'}${String(d.value).replace(/[^\w@.+-]/g, '')}`}
+                          className="text-primary hover:underline"
+                        >
+                          {String(d.value)}
+                        </a>
+                      ) : d.type === 'link' && /^https?:\/\//i.test(String(d.value)) ? (
                         <a
                           href={String(d.value)}
                           rel="nofollow noopener noreferrer"
@@ -307,6 +315,7 @@ export default async function ListingPage({ params }: Props) {
               </>
             )}
           </p>
+          <ReportButton targetType="listing" targetId={l.id} label="Report this listing" />
         </aside>
       </main>
       <SiteFooter />

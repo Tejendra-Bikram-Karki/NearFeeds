@@ -500,8 +500,9 @@ export class BillingService {
     return shapeOrder(order);
   }
 
-  private returnUrl(orderId: string, method: string, outcome = 'return') {
-    return `${this.config.WEB_PUBLIC_URL}/checkout/${orderId}/${outcome}/${method}`;
+  /** Where a provider sends the payer back. No query string: eSewa appends its own "?data=". */
+  private returnUrl(orgId: string, orderId: string, method: string, outcome = 'return') {
+    return `${this.config.WEB_PUBLIC_URL}/employer/${orgId}/billing/orders/${orderId}/${outcome}/${method}`;
   }
 
   /** Starts paying an order with a method. Returns what the browser does next. */
@@ -570,8 +571,8 @@ export class BillingService {
           subtotalMinor: order.subtotalMinor,
           taxMinor: order.taxMinor,
           totalMinor: order.totalMinor,
-          successUrl: this.returnUrl(order.id, 'esewa'),
-          failureUrl: this.returnUrl(order.id, 'esewa', 'cancelled'),
+          successUrl: this.returnUrl(orgId, order.id, 'esewa'),
+          failureUrl: this.returnUrl(orgId, order.id, 'esewa', 'cancelled'),
         });
         return {
           order: await this.getOrder(orgId, orderId),
@@ -587,7 +588,7 @@ export class BillingService {
             orderId: order.id,
             orderName: order.title,
             totalMinor: order.totalMinor,
-            returnUrl: this.returnUrl(order.id, 'khalti'),
+            returnUrl: this.returnUrl(orgId, order.id, 'khalti'),
             websiteUrl: this.config.WEB_PUBLIC_URL,
             customer: { name: user.fullName, email: user.email, phone: user.phone },
           });
@@ -613,8 +614,8 @@ export class BillingService {
             title: order.title,
             totalMinor: order.totalMinor,
             currency: order.currency,
-            successUrl: `${this.returnUrl(order.id, 'stripe')}?session_id={CHECKOUT_SESSION_ID}`,
-            cancelUrl: this.returnUrl(order.id, 'stripe', 'cancelled'),
+            successUrl: `${this.returnUrl(orgId, order.id, 'stripe')}?session_id={CHECKOUT_SESSION_ID}`,
+            cancelUrl: this.returnUrl(orgId, order.id, 'stripe', 'cancelled'),
             email: user.email,
           });
         } catch (error) {

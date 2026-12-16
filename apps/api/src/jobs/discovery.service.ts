@@ -111,6 +111,11 @@ export function jobCard(
     // Workplaces are business addresses, so job distances keep one decimal.
     distanceKm: meters === null ? null : Math.round(meters / 100) / 10,
     match: match ? { score: match.score, reasons: match.reasons, missing: match.missing } : null,
+    /** A paid or staff boost that is running now. */
+    boost:
+      row.promotedUntil && row.promotedUntil > new Date()
+        ? (row.promotionTier ?? 'featured')
+        : null,
   };
 }
 

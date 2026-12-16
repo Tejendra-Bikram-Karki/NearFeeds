@@ -31,7 +31,14 @@ export function JobCardView({
   const salary = formatSalary(job.salaryMin, job.salaryMax, job.currency);
   const distance = formatDistance(job.distanceKm);
   return (
-    <article className="group relative rounded-xl border border-border bg-surface p-4 transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-lg hover:shadow-primary/5">
+    <article
+      className={`group relative rounded-xl border bg-surface p-4 transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-lg hover:shadow-primary/5 ${job.boost === 'premium' ? 'border-accent/60 ring-1 ring-accent/30' : 'border-border'}`}
+    >
+      {job.boost ? (
+        <span className="absolute -top-2.5 right-4 rounded-full bg-accent px-2 py-0.5 text-[11px] font-semibold text-accent-foreground shadow-sm">
+          {job.boost === 'premium' ? 'Premium' : 'Featured'}
+        </span>
+      ) : null}
       <div className="flex items-start gap-3">
         <CompanyMark name={job.organization.name} />
         <div className="min-w-0 flex-1">

@@ -4,13 +4,15 @@ import { ORGANIZATION_PERMISSIONS as O } from '@nearfeeds/constants';
 import { Alert, Button, Card } from '@nearfeeds/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { ListingForm } from '../../../../../../components/listing-form';
 import { api } from '../../../../../../lib/api-client';
 import type { BusinessListing } from '../../../../../../lib/types';
 import { useApi } from '../../../../../../lib/use-api';
 import { JobStatus } from '../../jobs/job-status';
+import { BoostOffer, PayToPublish } from '../../billing/post-billing';
+import { checkoutHref } from '../../billing/billing-types';
 import { useOrg } from '../../org-shell';
 
 type Action = 'publish' | 'pause' | 'resume' | 'close';
@@ -23,6 +25,7 @@ const ACTIONS: Record<string, { action: Action; label: string; primary?: boolean
     { action: 'close', label: 'Close' },
   ],
   pending_approval: [{ action: 'close', label: 'Withdraw and close' }],
+  awaiting_payment: [{ action: 'close', label: 'Withdraw and close' }],
   published: [
     { action: 'pause', label: 'Pause' },
     { action: 'close', label: 'Close' },
@@ -36,6 +39,7 @@ const ACTIONS: Record<string, { action: Action; label: string; primary?: boolean
 
 export function EditListing() {
   const { org, can, readOnly } = useOrg();
+  const router = useRouter();
   const { listingId } = useParams<{ listingId: string }>();
   const listing = useApi<BusinessListing>(`/orgs/${org.id}/listings/${listingId}`);
   const [updated, setUpdated] = useState<BusinessListing | null>(null);
@@ -53,6 +57,10 @@ export function EditListing() {
         { body: { action } },
       );
       setUpdated(res.data);
+      if (res.data.status === 'awaiting_payment') {
+        router.push(checkoutHref(org.id, { kind: 'listing_post', target: res.data.id }) as Route);
+        return;
+      }
       setMessage({
         tone: 'success',
         text:
@@ -105,6 +113,25 @@ export function EditListing() {
               Waiting for approval. People cannot find this listing until NearFeeds approves it,
               usually within a working day. Business Verified businesses publish straight away.
             </Alert>
+          ) : null}
+          {current.status === 'awaiting_payment' ? (
+            <PayToPublish orgId={org.id} kind="listing_post" targetId={current.id} />
+          ) : null}
+          {current.status === 'removed' ? (
+            <Alert tone="danger">
+              NearFeeds removed this listing
+              {current.moderationReason ? `: ${current.moderationReason}` : '.'} Contact support if
+              you think this is a mistake.
+            </Alert>
+          ) : null}
+          {current.displayStatus === 'published' ? (
+            <BoostOffer
+              orgId={org.id}
+              kind="featured_listing"
+              targetId={current.id}
+              promotionTier={current.promotionTier}
+              promotedUntil={current.promotedUntil}
+            />
           ) : null}
           {current.status === 'rejected' && current.moderationReason ? (
             <Alert tone="danger">Not approved: {current.moderationReason}</Alert>

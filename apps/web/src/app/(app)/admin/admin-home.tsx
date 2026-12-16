@@ -57,7 +57,9 @@ export function AdminHome() {
     (o.posts?.walkers ?? 0) +
     (o.posts?.reels ?? 0) +
     (o.posts?.ads ?? 0) +
-    (o.listings?.pending ?? 0);
+    (o.listings?.pending ?? 0) +
+    (o.reports?.open ?? 0) +
+    (o.billing?.awaitingVerification ?? 0);
 
   return (
     <div className="space-y-8">
@@ -86,6 +88,24 @@ export function AdminHome() {
               value={o.listings.pending}
               hint="Places, offers and tours from businesses"
               href={'/admin/listings' as Route}
+              attention
+            />
+          ) : null}
+          {o.reports?.open ? (
+            <Stat
+              label="Open reports"
+              value={o.reports.open}
+              hint="Jobs, listings, organizations and people members reported"
+              href={'/admin/reports' as Route}
+              attention
+            />
+          ) : null}
+          {o.billing?.awaitingVerification ? (
+            <Stat
+              label="Bank payments to check"
+              value={o.billing.awaitingVerification}
+              hint="Confirm the money arrived, then approve"
+              href={'/admin/billing?tab=orders' as Route}
               attention
             />
           ) : null}

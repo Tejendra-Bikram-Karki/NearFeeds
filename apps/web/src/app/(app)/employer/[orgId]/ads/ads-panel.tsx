@@ -4,6 +4,7 @@ import {
   AD_STATUS_LABELS,
   EARN_RULES as E,
   ORGANIZATION_PERMISSIONS as O,
+  ERROR_CODES,
   compactCount,
 } from '@nearfeeds/constants';
 import { Alert, Badge, Button, Card, Field, Input, Progress, Textarea } from '@nearfeeds/ui';
@@ -13,6 +14,7 @@ import { uploadDocument } from '@/lib/upload';
 import { useApi } from '@/lib/use-api';
 import type { Ad } from '../../../earn/ad-types';
 import { VideoPicker } from '../../../earn/video-picker';
+import { PaymentRequired } from '../billing/post-billing';
 import { useOrg } from '../org-shell';
 
 const TONE = {
@@ -185,6 +187,7 @@ function AdForm({
   const [maxViews, setMaxViews] = useState(1000);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [paymentNeeded, setPaymentNeeded] = useState<string | null>(null);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -205,6 +208,10 @@ function AdForm({
       });
       onDone();
     } catch (err) {
+      if (err instanceof ApiError && err.code === ERROR_CODES.PAYMENT_REQUIRED) {
+        setPaymentNeeded(err.message);
+        return;
+      }
       setError(
         err instanceof ApiError && err.fieldErrors.length
           ? err.fieldErrors.map((f) => f.message).join(' ')
@@ -285,9 +292,12 @@ function AdForm({
           </div>
           <p className="rounded-xl bg-muted p-3 text-sm">
             Budget: <strong>{(rewardPoints * maxViews || 0).toLocaleString()} points</strong> given
-            to viewers. Billing for ads is not set up yet, so NearFeeds reviews each ad by hand.
+            to viewers. NearFeeds reviews each ad before it runs.
           </p>
           {error ? <Alert tone="danger">{error}</Alert> : null}
+          {paymentNeeded ? (
+            <PaymentRequired orgId={orgId} kind="sponsored_ad" message={paymentNeeded} />
+          ) : null}
           <div className="flex gap-2">
             <Button type="submit" disabled={busy}>
               {busy ? 'Uploading…' : 'Send for review'}

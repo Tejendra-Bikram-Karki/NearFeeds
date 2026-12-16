@@ -12,6 +12,7 @@ import { badRequest, notFound } from '../common/errors';
 import { ProblemException } from '../common/problem-details';
 import type { RequestMeta } from '../common/request-context';
 import { MfaService } from '../identity/mfa.service';
+import { isPublicHttpsUrl } from '../listings/place-import.service';
 import { PRISMA } from '../infrastructure/database.module';
 import { SettingsService } from './settings.service';
 
@@ -67,6 +68,10 @@ export class PlatformAdminService {
       }
     }
     if (Array.isArray(before) && !Array.isArray(value)) throw badRequest('This setting is a list.');
+    if (key === 'import.overpass_urls' && Array.isArray(value)) {
+      const bad = value.filter((u) => typeof u !== 'string' || !isPublicHttpsUrl(u));
+      if (bad.length) throw badRequest(`Use public https:// addresses only: ${bad.join(', ')}`);
+    }
     if (typeof before === 'string' && typeof value !== 'string') {
       throw badRequest('This setting is text.');
     }

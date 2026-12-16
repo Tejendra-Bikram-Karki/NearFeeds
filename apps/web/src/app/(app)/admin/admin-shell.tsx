@@ -1,6 +1,6 @@
 'use client';
 
-import { ERROR_CODES } from '@nearfeeds/constants';
+import { ERROR_CODES, PLATFORM_PERMISSIONS as P } from '@nearfeeds/constants';
 import { Card, buttonVariants, cn } from '@nearfeeds/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
@@ -18,6 +18,9 @@ export interface AdminOverview {
   posts: { reported: number; walkers?: number; reels?: number; ads?: number } | null;
   sectors: { active: number; total: number } | null;
   listings: { pending: number; live: number } | null;
+  permissions: string[];
+  reports: { open: number } | null;
+  billing: { awaitingVerification: number; paidThisWeek: number } | null;
 }
 
 const OverviewContext = createContext<{ data: AdminOverview; reload: () => void } | null>(null);
@@ -29,6 +32,12 @@ export function useAdminOverview() {
   return value;
 }
 
+/** Whether the signed-in staff member holds a platform permission. */
+export function useCan() {
+  const { data } = useAdminOverview();
+  return (permission: string) => data.permissions.includes(permission);
+}
+
 /** Shell for every admin page: checks access, then shows the section tabs. */
 export function AdminShell({ children }: { children: ReactNode }) {
   const overview = useApi<AdminOverview>('/admin/overview');
@@ -38,44 +47,106 @@ export function AdminShell({ children }: { children: ReactNode }) {
   if (!overview.data) return <p className="text-sm text-muted-foreground">Loading...</p>;
 
   const o = overview.data;
-  const tabs: { href: Route; label: string; count?: number | undefined; show: boolean }[] = [
-    { href: '/admin', label: 'Overview', show: true },
-    { href: '/admin/jobs', label: 'Job reviews', count: o.jobs?.pending, show: Boolean(o.jobs) },
+  const has = (p: string) => o.permissions.includes(p);
+  type Tab = { href: Route; label: string; count?: number | undefined; show: boolean };
+  const groups: { label: string; tabs: Tab[] }[] = [
     {
-      href: '/admin/listings' as Route,
-      label: 'Listing reviews',
-      count: o.listings?.pending,
-      show: Boolean(o.listings),
+      label: 'Content',
+      tabs: [
+        { href: '/admin/jobs', label: 'Jobs', count: o.jobs?.pending, show: Boolean(o.jobs) },
+        {
+          href: '/admin/listings' as Route,
+          label: 'Business listings',
+          count: o.listings?.pending,
+          show: Boolean(o.listings),
+        },
+        {
+          href: '/admin/reports' as Route,
+          label: 'Reports centre',
+          count: o.reports?.open,
+          show: Boolean(o.reports),
+        },
+        {
+          href: '/admin/posts' as Route,
+          label: 'Reported posts',
+          count: o.posts?.reported,
+          show: Boolean(o.posts),
+        },
+        {
+          href: '/admin/walk' as Route,
+          label: 'Walk Together',
+          count: o.posts?.walkers,
+          show: Boolean(o.posts),
+        },
+        {
+          href: '/admin/earn' as Route,
+          label: 'Ads and reels',
+          count: (o.posts?.reels ?? 0) + (o.posts?.ads ?? 0) || undefined,
+          show: Boolean(o.posts) || has(P.ADS_MANAGE),
+        },
+      ],
     },
     {
-      href: '/admin/verification',
-      label: 'Verification',
-      count: o.verification?.pending,
-      show: Boolean(o.verification),
+      label: 'People',
+      tabs: [
+        {
+          href: '/admin/verification',
+          label: 'Verification',
+          count: o.verification?.pending,
+          show: Boolean(o.verification),
+        },
+        { href: '/admin/organizations', label: 'Organizations', show: Boolean(o.organizations) },
+        { href: '/admin/users', label: 'Users and profiles', show: Boolean(o.users) },
+        { href: '/admin/staff' as Route, label: 'Staff and roles', show: has(P.USERS_READ) },
+      ],
     },
     {
-      href: '/admin/posts' as Route,
-      label: 'Reported posts',
-      count: o.posts?.reported,
-      show: Boolean(o.posts),
+      label: 'Money',
+      tabs: [
+        {
+          href: '/admin/billing' as Route,
+          label: 'Billing and payments',
+          count: o.billing?.awaitingVerification,
+          show: Boolean(o.billing),
+        },
+      ],
     },
     {
-      href: '/admin/walk' as Route,
-      label: 'Walk Together reports',
-      count: o.posts?.walkers,
-      show: Boolean(o.posts),
+      label: 'Platform',
+      tabs: [
+        { href: '/admin/sectors' as Route, label: 'Sectors and fields', show: Boolean(o.sectors) },
+        { href: '/admin/import' as Route, label: 'Import places', show: Boolean(o.sectors) },
+        { href: '/admin/pages' as Route, label: 'Pages', show: has(P.CONTENT_MANAGE) },
+        { href: '/admin/settings' as Route, label: 'Settings', show: has(P.SETTINGS_MANAGE) },
+        { href: '/admin/audit' as Route, label: 'Audit log', show: has(P.AUDIT_READ) },
+      ],
     },
-    {
-      href: '/admin/earn' as Route,
-      label: 'Earn ads and reports',
-      count: (o.posts?.reels ?? 0) + (o.posts?.ads ?? 0) || undefined,
-      show: Boolean(o.posts),
-    },
-    { href: '/admin/organizations', label: 'Organizations', show: Boolean(o.organizations) },
-    { href: '/admin/users', label: 'Users and profiles', show: Boolean(o.users) },
-    { href: '/admin/sectors' as Route, label: 'Sectors', show: Boolean(o.sectors) },
-    { href: '/admin/import' as Route, label: 'Import places', show: Boolean(o.sectors) },
   ];
+
+  const link = (t: Tab) => {
+    const active = t.href === '/admin' ? pathname === '/admin' : pathname.startsWith(t.href);
+    return (
+      <li key={t.href}>
+        <Link
+          href={t.href}
+          aria-current={active ? 'page' : undefined}
+          className={cn(
+            'flex items-center justify-between gap-2 rounded-md px-3 py-2 text-sm font-medium whitespace-nowrap',
+            active
+              ? 'bg-primary-soft text-primary'
+              : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+          )}
+        >
+          {t.label}
+          {t.count ? (
+            <span className="rounded-full bg-primary px-2 py-0.5 text-xs text-primary-foreground">
+              {t.count}
+            </span>
+          ) : null}
+        </Link>
+      </li>
+    );
+  };
 
   return (
     <OverviewContext.Provider value={{ data: o, reload: overview.reload }}>
@@ -84,38 +155,26 @@ export function AdminShell({ children }: { children: ReactNode }) {
           <p className="text-sm font-medium text-primary">NearFeeds administration</p>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight">Admin</h1>
         </div>
-        <nav aria-label="Admin sections" className="overflow-x-auto border-b border-border">
-          <ul className="flex gap-1">
-            {tabs
-              .filter((t) => t.show)
-              .map((t) => {
-                const active =
-                  t.href === '/admin' ? pathname === '/admin' : pathname.startsWith(t.href);
+        <div className="grid gap-6 lg:grid-cols-[13rem_minmax(0,1fr)]">
+          <nav aria-label="Admin sections" className="lg:sticky lg:top-20 lg:self-start">
+            <ul className="flex gap-1 overflow-x-auto pb-2 lg:block lg:space-y-1 lg:overflow-visible lg:pb-0">
+              {link({ href: '/admin', label: 'Overview', show: true })}
+              {groups.map((g) => {
+                const shown = g.tabs.filter((t) => t.show);
+                if (!shown.length) return null;
                 return (
-                  <li key={t.href}>
-                    <Link
-                      href={t.href}
-                      aria-current={active ? 'page' : undefined}
-                      className={cn(
-                        'inline-flex items-center gap-2 border-b-2 px-3 py-2.5 text-sm font-medium whitespace-nowrap',
-                        active
-                          ? 'border-primary text-primary'
-                          : 'border-transparent text-muted-foreground hover:text-foreground',
-                      )}
-                    >
-                      {t.label}
-                      {t.count ? (
-                        <span className="rounded-full bg-primary px-2 py-0.5 text-xs text-primary-foreground">
-                          {t.count}
-                        </span>
-                      ) : null}
-                    </Link>
+                  <li key={g.label} className="contents lg:block">
+                    <p className="hidden px-3 pt-4 pb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase lg:block">
+                      {g.label}
+                    </p>
+                    <ul className="contents lg:block lg:space-y-1">{shown.map(link)}</ul>
                   </li>
                 );
               })}
-          </ul>
-        </nav>
-        {children}
+            </ul>
+          </nav>
+          <div className="min-w-0">{children}</div>
+        </div>
       </div>
     </OverviewContext.Provider>
   );

@@ -49,6 +49,11 @@ export function ListingCardView({ listing }: { listing: ListingCard }) {
             {SECTOR_EMOJI[SECTOR_ICON[listing.sector.slug] ?? ''] ?? '📍'}
           </span>
         )}
+        {listing.boost ? (
+          <span className="absolute top-3 right-3 rounded-full bg-accent px-2.5 py-1 text-xs font-bold text-accent-foreground shadow">
+            Featured
+          </span>
+        ) : null}
         {listing.discountPercent ? (
           <span className="absolute top-3 left-3 rounded-full bg-danger px-2.5 py-1 text-xs font-bold text-white shadow">
             {listing.discountPercent}% off

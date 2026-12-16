@@ -85,7 +85,7 @@ export const LISTING_SELECT = {
 type ListingRow = Prisma.ListingGetPayload<{ select: typeof LISTING_SELECT }>;
 
 /** A listing's extra field values with their labels, in the sector's field order. */
-function fieldDetails(config: unknown, values: unknown, onlyCard = false) {
+export function fieldDetails(config: unknown, values: unknown, onlyCard = false) {
   const saved = (values ?? {}) as Record<string, SectorFieldValue>;
   return sectorFields(config)
     .filter((f: SectorField) => saved[f.key] !== undefined && (!onlyCard || f.showOnCard))
@@ -113,6 +113,8 @@ const CARD_SELECT = {
   id: true,
   title: true,
   publishedAt: true,
+  promotionTier: true,
+  promotedUntil: true,
   sector: { select: { slug: true, name: true, config: true } },
   category: { select: { slug: true, name: true } },
   organization: { select: { name: true, slug: true, verification: true } },
@@ -167,6 +169,10 @@ function card(
     distanceKm: meters === null ? null : Math.round(meters / 100) / 10,
     /** Where the place is (its own pin, else its branch), for the explore map. */
     pin,
+    boost:
+      row.promotedUntil && row.promotedUntil > new Date()
+        ? (row.promotionTier ?? 'featured')
+        : null,
   };
 }
 

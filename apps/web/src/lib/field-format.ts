@@ -10,5 +10,13 @@ export function formatFieldValue(type: string, value: SectorFieldValue): string 
       : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
   }
   if (type === 'number' && typeof value === 'number') return value.toLocaleString();
+  if (type === 'multi_choice' && typeof value === 'string') return value.split('; ').join(', ');
+  if (type === 'time' && typeof value === 'string' && /^\d{2}:\d{2}/.test(value)) {
+    const [h, m] = value.split(':').map(Number);
+    return new Date(2000, 0, 1, h, m).toLocaleTimeString(undefined, {
+      hour: 'numeric',
+      minute: '2-digit',
+    });
+  }
   return String(value);
 }

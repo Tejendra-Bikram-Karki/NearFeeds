@@ -10,6 +10,7 @@ import {
   type SectorField,
   type SectorFieldType,
   isBusinessKind,
+  CHOICE_FIELD_TYPES,
 } from '@nearfeeds/constants';
 import { Alert, Button, Card, Field, Input, Select, Textarea } from '@nearfeeds/ui';
 import type { Route } from 'next';
@@ -76,7 +77,9 @@ export function SectorSettings({ slug }: { slug: string }) {
         </div>
       </div>
       <DetailsCard key={`${s.slug}-details`} sector={s} onSaved={refresh} />
-      {business ? <FieldsCard key={`${s.slug}-fields`} sector={s} onSaved={refresh} /> : null}
+      {business || s.slug === 'jobs' ? (
+        <FieldsCard key={`${s.slug}-fields`} sector={s} onSaved={refresh} />
+      ) : null}
       {s.kind !== 'people' && s.kind !== 'media' ? (
         <CategoriesCard sector={s} onSaved={refresh} />
       ) : null}
@@ -340,7 +343,7 @@ function FieldsCard({ sector, onSaved }: { sector: AdminSectorDetail; onSaved: (
 
   return (
     <Card
-      title="Listing fields"
+      title={sector.slug === 'jobs' ? 'Job post fields' : 'Listing fields'}
       description="Extra details businesses fill in for every listing in this sector, on top of name, description, price, photos and location."
     >
       {rows.length ? (
@@ -415,7 +418,7 @@ function FieldsCard({ sector, onSaved }: { sector: AdminSectorDetail; onSaved: (
                         ))}
                       </Select>
                     </Field>
-                    {r.type === 'choice' ? (
+                    {CHOICE_FIELD_TYPES.includes(r.type) ? (
                       <Field
                         id={`f-${i}-options`}
                         label="Choices"

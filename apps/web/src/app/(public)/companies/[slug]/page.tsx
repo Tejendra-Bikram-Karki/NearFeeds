@@ -9,6 +9,7 @@ import { SiteFooter } from '@/components/site-footer';
 import { SiteHeader } from '@/components/site-header';
 import { jsonLdString, siteUrl, summary } from '@/lib/seo';
 import type { JobCard, ListingCard } from '@/lib/types';
+import { ReportButton } from '@/components/report-button';
 import { VerificationBadge } from '@/components/verification-badge';
 
 interface PublicOrganization {
@@ -152,6 +153,13 @@ export default async function CompanyPage({ params }: { params: Promise<{ slug: 
               {org.website.replace(/^https?:\/\//, '')}
             </a>
           ) : null}
+          <div className="mt-3">
+            <ReportButton
+              targetType="organization"
+              targetId={org.id}
+              label="Report this organization"
+            />
+          </div>
         </div>
         {org.description ? (
           <section>

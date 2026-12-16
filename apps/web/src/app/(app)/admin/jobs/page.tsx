@@ -1,10 +1,10 @@
 import { Suspense } from 'react';
-import { JobReviews } from '../job-reviews';
+import { ContentManager } from '../content/content-manager';
 
 export default function AdminJobsPage() {
   return (
     <Suspense>
-      <JobReviews />
+      <ContentManager type="job" />
     </Suspense>
   );
 }

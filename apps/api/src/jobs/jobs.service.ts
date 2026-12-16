@@ -5,6 +5,7 @@ import { checkSectorFieldValues, type jobSchema } from '@nearfeeds/validation';
 import type { z } from 'zod';
 import { AuditService } from '../audit/audit.service';
 import { BillingService } from '../billing/billing.service';
+import { fieldDetails } from '../listings/listings.service';
 import { badRequest, conflict, invalid, notFound } from '../common/errors';
 import { sectorFields } from '../sectors/sectors.service';
 import type { RequestMeta } from '../common/request-context';
@@ -506,6 +507,10 @@ export class JobsService {
     if (!row) throw notFound('This job is not available.');
     const { organization, ...rest } = row;
     const job = shapeJob(rest);
+    const sector = await this.prisma.sector.findUnique({
+      where: { slug: 'jobs' },
+      select: { config: true },
+    });
     let point: { lat: number; lng: number } | null = null;
     if (job.branch) {
       const rows = await this.prisma.$queryRaw<{ lat: number; lng: number }[]>`
@@ -522,6 +527,8 @@ export class JobsService {
       screeningQuestions: publicQuestions(job.screeningQuestions),
       organization,
       workplace: point,
+      /** The admin-defined extra fields, labelled, for the job page. */
+      details: fieldDetails(sector?.config, job.customFields),
     };
   }
 }

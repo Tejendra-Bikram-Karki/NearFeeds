@@ -222,6 +222,8 @@ export interface JobCard {
   currency: string;
   distanceKm: number | null;
   match: MatchSummary | null;
+  /** A boost running now: premium jobs come first and reach farther. */
+  boost?: 'premium' | 'featured' | null;
   /** The workplace (a business address); absent for remote jobs. */
   workplace?: { lat: number; lng: number };
 }
@@ -269,6 +271,11 @@ export interface EmployerJob {
   requiredSkills: { id: string; name: string }[];
   preferredSkills: { id: string; name: string }[];
   screeningQuestions: ScreeningQuestion[];
+  /** Extra fields an admin added to job posts. */
+  customFields?: Record<string, string | number | boolean>;
+  paidAt?: string | null;
+  promotionTier?: 'premium' | 'featured' | null;
+  promotedUntil?: string | null;
 }
 
 /** A screening question; applicants see only id, prompt and kind. */
@@ -308,6 +315,7 @@ export interface PublicJob extends EmployerJob {
     website: string | null;
   };
   workplace: { lat: number; lng: number } | null;
+  details?: FieldDetail[];
 }
 
 /** "NPR 25,000 to 40,000 a month", "From $3,000 a month"... */
@@ -706,6 +714,7 @@ export interface ListingCard {
   distanceKm: number | null;
   /** Where it is, for the map (absent on older API responses). */
   pin?: { lat: number; lng: number } | null;
+  boost?: 'premium' | 'featured' | null;
 }
 
 export interface ListingPage {
@@ -755,6 +764,8 @@ export interface BusinessListing {
   /** "vendor" when a business posted it, "osm" when imported from OpenStreetMap. */
   source: string;
   externalId: string | null;
+  promotionTier?: 'premium' | 'featured' | null;
+  promotedUntil?: string | null;
 }
 
 export interface PublicListing extends Omit<BusinessListing, 'moderationReason'> {

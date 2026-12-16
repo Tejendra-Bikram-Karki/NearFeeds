@@ -25,6 +25,31 @@ export function summary(text: string, max = 160): string {
   return `${(space > max * 0.5 ? cut.slice(0, space) : cut).replace(/[\s,.;:]+$/, '')}…`;
 }
 
+/** schema.org credential categories for our education levels. */
+const EDUCATION: Record<string, string> = {
+  see: 'high school',
+  plus_two: 'high school',
+  diploma: 'associate degree',
+  bachelor: 'bachelor degree',
+  master: 'postgraduate degree',
+  doctorate: 'postgraduate degree',
+};
+
+/** A BreadcrumbList for search results, from (name, path) pairs. */
+export function breadcrumbJsonLd(items: [string, string][]): Record<string, unknown> {
+  const base = siteUrl();
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: items.map(([name, path], i) => ({
+      '@type': 'ListItem',
+      position: i + 1,
+      name,
+      item: `${base}${path}`,
+    })),
+  };
+}
+
 const EMPLOYMENT_TYPE: Record<string, string> = {
   full_time: 'FULL_TIME',
   part_time: 'PART_TIME',
@@ -83,6 +108,13 @@ export function jobPostingJsonLd(job: PublicJob): Record<string, unknown> {
         job.remoteDistrict ??
         job.remoteProvince ??
         (job.remoteCountryCode ? countryName(job.remoteCountryCode) : 'Worldwide'),
+    };
+  }
+  if (job.category) posting['occupationalCategory'] = job.category.name;
+  if (job.educationLevel && EDUCATION[job.educationLevel]) {
+    posting['educationRequirements'] = {
+      '@type': 'EducationalOccupationalCredential',
+      credentialCategory: EDUCATION[job.educationLevel],
     };
   }
   if (job.workMode !== 'remote' || loc) {

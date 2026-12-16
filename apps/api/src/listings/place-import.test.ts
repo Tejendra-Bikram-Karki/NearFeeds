@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   categorySlug,
   describeOutcomes,
+  isPublicHttpsUrl,
   overpassQuery,
   placeFromOsm,
   placeFromRow,
@@ -128,5 +129,19 @@ describe('Overpass', () => {
         { host: 'b.example', outcome: 'slow' },
       ]),
     ).toBe('a.example busy (429), b.example too slow');
+  });
+});
+
+describe('isPublicHttpsUrl', () => {
+  it('keeps public https servers and refuses internal ones', () => {
+    expect(isPublicHttpsUrl('https://overpass.private.coffee/api/interpreter')).toBe(true);
+    expect(isPublicHttpsUrl('http://overpass-api.de/api/interpreter')).toBe(false);
+    expect(isPublicHttpsUrl('https://localhost/api')).toBe(false);
+    expect(isPublicHttpsUrl('https://127.0.0.1/api')).toBe(false);
+    expect(isPublicHttpsUrl('https://169.254.169.254/latest')).toBe(false);
+    expect(isPublicHttpsUrl('https://10.0.0.5/x')).toBe(false);
+    expect(isPublicHttpsUrl('https://[::1]/x')).toBe(false);
+    expect(isPublicHttpsUrl('https://user:pw@example.com/x')).toBe(false);
+    expect(isPublicHttpsUrl('not a url')).toBe(false);
   });
 });

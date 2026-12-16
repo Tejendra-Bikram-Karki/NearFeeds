@@ -9,6 +9,7 @@ import { Avatar, mediaUrl } from '@/components/avatar';
 import { api } from '@/lib/api-client';
 import type { FeedPost, PersonProfile } from '@/lib/types';
 import { useApi } from '@/lib/use-api';
+import { ReportButton } from '@/components/report-button';
 import { PostCard } from '../../feed/post-card';
 
 const monthYear = (iso: string) =>
@@ -292,6 +293,11 @@ export function PersonView({ userId }: { userId: string }) {
           </p>
         </div>
       )}
+      {!p.isMe ? (
+        <div className="flex justify-end">
+          <ReportButton targetType="user" targetId={p.id} label="Report this person" />
+        </div>
+      ) : null}
     </div>
   );
 }

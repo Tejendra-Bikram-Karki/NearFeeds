@@ -272,6 +272,32 @@ const OVERPASS_TRY_MS = 25_000;
 const OVERPASS_BUDGET_MS = 85_000;
 const OVERPASS_QUERY_SECONDS = 25;
 
+/**
+ * Admin-entered servers must be public https addresses, so the setting can never
+ * point the API at an internal host (localhost, private ranges, metadata service).
+ */
+export function isPublicHttpsUrl(value: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return false;
+  }
+  if (url.protocol !== 'https:' || url.username || url.password) return false;
+  const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.internal'))
+    return false;
+  if (/^(10|127|0)\./.test(host) || /^192\.168\./.test(host) || /^169\.254\./.test(host))
+    return false;
+  if (
+    /^172\.(1[6-9]|2\d|3[01])\./.test(host) ||
+    /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(host)
+  )
+    return false;
+  if (host.includes(':')) return false; // IPv6 literals: none of the public mirrors use them.
+  return host.includes('.');
+}
+
 export type OverpassOutcome = 'busy' | 'blocked' | 'slow' | 'unreachable' | 'error';
 
 /** The Overpass query for a sector around a point. */
@@ -319,7 +345,7 @@ export class PlaceImportService {
   private async overpassUrls(): Promise<string[]> {
     const fromAdmin = await this.settings.get<unknown>('import.overpass_urls', []);
     const admin = Array.isArray(fromAdmin)
-      ? fromAdmin.filter((u): u is string => typeof u === 'string' && /^https?:\/\//.test(u))
+      ? fromAdmin.filter((u): u is string => typeof u === 'string' && isPublicHttpsUrl(u))
       : [];
     return [...new Set([...admin, ...this.config.OVERPASS_URL, ...PUBLIC_OVERPASS_URLS])];
   }

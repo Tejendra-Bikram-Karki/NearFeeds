@@ -8,8 +8,10 @@ import { JobMapStatic } from '@/components/map/job-map-static';
 import { SiteHeader } from '@/components/site-header';
 import { VerificationBadge } from '@/components/verification-badge';
 import { areaName, formatSalary, remoteArea } from '@/lib/types';
-import { jobPostingJsonLd, jsonLdString, summary } from '@/lib/seo';
+import { breadcrumbJsonLd, jobPostingJsonLd, jsonLdString, summary } from '@/lib/seo';
 import { SaveJobButton } from '@/components/save-job-button';
+import { ReportButton } from '@/components/report-button';
+import { formatFieldValue } from '@/lib/field-format';
 import { ApplyCard } from './apply-card';
 import { loadPublicJob } from './load';
 import { MatchCard } from './match-card';
@@ -50,7 +52,15 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
       <SiteHeader space="jobs" />
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: jsonLdString(jobPostingJsonLd(job)) }}
+        dangerouslySetInnerHTML={{
+          __html: jsonLdString([
+            jobPostingJsonLd(job),
+            breadcrumbJsonLd([
+              ['Jobs', '/jobs'],
+              [job.title, `/jobs/${job.id}`],
+            ]),
+          ]),
+        }}
       />
       <main className="mx-auto grid w-full max-w-6xl flex-1 gap-8 px-4 py-8 sm:px-6 lg:grid-cols-[1fr_22rem]">
         <article className="space-y-5">
@@ -174,10 +184,28 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
               </ul>
             </section>
           ) : null}
-          <p className="text-sm text-muted-foreground">
-            Posted {new Date(job.publishedAt!).toLocaleDateString('en-GB')} · closes{' '}
-            {new Date(job.expiresAt!).toLocaleDateString('en-GB')}
-          </p>
+          {job.details?.length ? (
+            <section className="rounded-2xl border border-border bg-surface p-6">
+              <h2 className="font-semibold">More details</h2>
+              <dl className="mt-3 grid gap-x-6 gap-y-3 sm:grid-cols-2">
+                {job.details.map((d) => (
+                  <div key={d.key}>
+                    <dt className="text-xs font-medium text-muted-foreground">{d.label}</dt>
+                    <dd className="mt-0.5 text-sm whitespace-pre-line">
+                      {formatFieldValue(d.type, d.value)}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          ) : null}
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <p className="text-sm text-muted-foreground">
+              Posted {new Date(job.publishedAt!).toLocaleDateString('en-GB')} · closes{' '}
+              {new Date(job.expiresAt!).toLocaleDateString('en-GB')}
+            </p>
+            <ReportButton targetType="job" targetId={job.id} label="Report this job" />
+          </div>
         </article>
         <aside id="apply" className="space-y-4 lg:sticky lg:top-6 lg:self-start">
           <ApplyCard

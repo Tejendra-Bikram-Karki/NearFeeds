@@ -4,12 +4,14 @@ import { ORGANIZATION_PERMISSIONS as O } from '@nearfeeds/constants';
 import { Alert, Button, Card } from '@nearfeeds/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { JobForm } from '../../../../../../components/job-form';
 import { api } from '../../../../../../lib/api-client';
 import type { EmployerJob } from '../../../../../../lib/types';
 import { useApi } from '../../../../../../lib/use-api';
+import { BoostOffer, PayToPublish } from '../../billing/post-billing';
+import { checkoutHref } from '../../billing/billing-types';
 import { useOrg } from '../../org-shell';
 import { JobStatus } from '../job-status';
 
@@ -23,6 +25,7 @@ const ACTIONS: Record<string, { action: Action; label: string; primary?: boolean
     { action: 'close', label: 'Close' },
   ],
   pending_approval: [{ action: 'close', label: 'Withdraw and close' }],
+  awaiting_payment: [{ action: 'close', label: 'Withdraw and close' }],
   published: [
     { action: 'pause', label: 'Pause' },
     { action: 'close', label: 'Close' },
@@ -36,6 +39,7 @@ const ACTIONS: Record<string, { action: Action; label: string; primary?: boolean
 
 export function EditJob() {
   const { org, can, readOnly } = useOrg();
+  const router = useRouter();
   const { jobId } = useParams<{ jobId: string }>();
   const job = useApi<EmployerJob>(`/orgs/${org.id}/jobs/${jobId}`);
   const [updated, setUpdated] = useState<EmployerJob | null>(null);
@@ -52,6 +56,10 @@ export function EditJob() {
         body: { action },
       });
       setUpdated(res.data);
+      if (res.data.status === 'awaiting_payment') {
+        router.push(checkoutHref(org.id, { kind: 'job_post', target: res.data.id }) as Route);
+        return;
+      }
       const text =
         res.data.status === 'pending_approval'
           ? 'Sent to NearFeeds for review. It goes live once approved.'
@@ -99,6 +107,25 @@ export function EditJob() {
               Waiting for approval. Job seekers cannot find this job until NearFeeds approves it,
               usually within a working day. Business Verified employers publish straight away.
             </Alert>
+          ) : null}
+          {current.status === 'awaiting_payment' ? (
+            <PayToPublish orgId={org.id} kind="job_post" targetId={current.id} />
+          ) : null}
+          {current.status === 'removed' ? (
+            <Alert tone="danger">
+              NearFeeds removed this job
+              {current.moderationReason ? `: ${current.moderationReason}` : '.'} Contact support if
+              you think this is a mistake.
+            </Alert>
+          ) : null}
+          {current.displayStatus === 'published' ? (
+            <BoostOffer
+              orgId={org.id}
+              kind="premium_job"
+              targetId={current.id}
+              promotionTier={current.promotionTier}
+              promotedUntil={current.promotedUntil}
+            />
           ) : null}
           {current.status === 'rejected' && current.moderationReason ? (
             <Alert tone="danger">Not approved: {current.moderationReason}</Alert>

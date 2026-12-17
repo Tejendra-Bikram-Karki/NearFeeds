@@ -1,6 +1,6 @@
 'use client';
 
-import { ERROR_CODES, PLATFORM_PERMISSIONS as P } from '@nearfeeds/constants';
+import { ERROR_CODES, PLATFORM_PERMISSIONS as P, PLATFORM_ROLES } from '@nearfeeds/constants';
 import { Button, Card, buttonVariants, cn } from '@nearfeeds/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
@@ -105,6 +105,12 @@ export function AdminShell({ children }: { children: ReactNode }) {
           icon: 'walk',
           count: o.posts?.walkers,
           show: Boolean(o.posts),
+        },
+        {
+          href: '/admin/manage' as Route,
+          label: 'Bulk manager',
+          icon: 'check',
+          show: o.roles.includes(PLATFORM_ROLES.SUPER_ADMIN),
         },
         {
           href: '/admin/earn' as Route,

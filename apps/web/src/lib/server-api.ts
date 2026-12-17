@@ -64,6 +64,17 @@ export async function serverData<T>(path: string, opts?: ServerGetOptions): Prom
 }
 
 async function load(url: string, timeoutMs: number): Promise<Answer> {
+  const first = await loadOnce(url, timeoutMs);
+  if (first !== undefined) return first;
+  // One quick second try: a single refused connection or slow first answer (the
+  // API warming up after a restart) should not show visitors an empty page.
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  const second = await loadOnce(url, timeoutMs);
+  if (second === undefined) downUntil = Date.now() + 3000;
+  return second;
+}
+
+async function loadOnce(url: string, timeoutMs: number): Promise<Answer> {
   try {
     const res = await baseFetch(url, {
       headers: { accept: 'application/json' },
@@ -80,7 +91,6 @@ async function load(url: string, timeoutMs: number): Promise<Answer> {
     cache.set(url, { at: Date.now(), body });
     return body;
   } catch {
-    downUntil = Date.now() + 5000;
     return undefined;
   }
 }

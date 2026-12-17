@@ -22,15 +22,21 @@ export async function fetchPlatformStatus(
   fetchImpl: typeof fetch = fetch,
 ): Promise<PlatformStatus> {
   if (!apiBaseUrl) return { state: 'unreachable' };
-  try {
-    const res = await fetchImpl(`${apiBaseUrl.replace(/\/$/, '')}/health/ready`, {
-      cache: 'no-store',
-      signal: AbortSignal.timeout(2_000),
-    });
-    const parsed = readinessSchema.safeParse(await res.json());
-    if (!parsed.success) return { state: 'unreachable' };
-    return { state: parsed.data.data.status, checks: parsed.data.data.checks };
-  } catch {
-    return { state: 'unreachable' };
+  // Two tries with a generous timeout: the first check after a restart can be slow,
+  // and one slow answer is not an outage.
+  for (const timeoutMs of [5_000, 5_000]) {
+    try {
+      const res = await fetchImpl(`${apiBaseUrl.replace(/\/$/, '')}/health/ready`, {
+        cache: 'no-store',
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      const parsed = readinessSchema.safeParse(await res.json());
+      if (parsed.success) {
+        return { state: parsed.data.data.status, checks: parsed.data.data.checks };
+      }
+    } catch {
+      // try again
+    }
   }
+  return { state: 'unreachable' };
 }

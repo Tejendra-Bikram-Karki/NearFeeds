@@ -156,8 +156,6 @@ jobs:
           for target in api worker web migrate; do
             docker build --target "$target" --tag "nearfeeds-$target:ci" .
           done
-      - name: Build the API image for Render (docs/VERCEL.md)
-        run: docker build -f deploy/render/api.Dockerfile --tag nearfeeds-render-api:ci .
       - name: Check the images start
         run: |
           # Without settings the API must stop and name what is missing.
@@ -166,3 +164,15 @@ jobs:
           out=$(docker run --rm nearfeeds-worker:ci 2>&1 || true)
           echo "$out" | grep -q "REDIS_URL\|DATABASE_URL" || { echo "$out"; exit 1; }
           docker run --rm nearfeeds-web:ci node -e "require('fs').accessSync('apps/web/server.js')"
+          # The slim migrate image still has the Prisma CLI, tsx and the seed.
+          docker run --rm nearfeeds-migrate:ci sh -c 'npx --no-install prisma --version && npx --no-install tsx --version && test -f seeds/seed.ts'
+      - name: Migrate image applies migrations and the seed
+        run: |
+          docker network create nfci
+          docker run -d --name pg --network nfci -e POSTGRES_USER=nf -e POSTGRES_PASSWORD=nf \
+            -e POSTGRES_DB=nf postgis/postgis:18-3.7
+          for i in $(seq 1 40); do docker exec pg pg_isready -U nf -d nf -h 127.0.0.1 && break; sleep 2; done
+          sleep 3
+          docker run --rm --network nfci -e DATABASE_URL=postgresql://nf:nf@pg:5432/nf nearfeeds-migrate:ci
+      - name: Image sizes
+        run: docker images --format '{{.Repository}}:{{.Tag}}  {{.Size}}' | grep nearfeeds

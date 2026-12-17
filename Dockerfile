@@ -41,12 +41,23 @@ RUN pnpm install --frozen-lockfile \
   && pnpm db:generate \
   && NODE_ENV=production pnpm build \
   && pnpm --filter @nearfeeds/api deploy --prod --legacy /out/api \
-  && pnpm --filter @nearfeeds/worker deploy --prod --legacy /out/worker
+  && pnpm --filter @nearfeeds/worker deploy --prod --legacy /out/worker \
+  && pnpm --filter @nearfeeds/database deploy --legacy /out/migrate \
+  && cp -r database/prisma database/seeds database/src database/generated \
+    database/prisma7.config.ts database/tsconfig.json /out/migrate/ \
+  && sh deploy/slim-bundle.sh app /out/api \
+  && sh deploy/slim-bundle.sh app /out/worker \
+  && sh deploy/slim-bundle.sh migrate /out/migrate
 
 # Runs database migrations, then the idempotent seed (roles, sectors, categories).
-FROM build AS migrate
+# Only the Prisma CLI, tsx and the seed files: a few hundred MB instead of the
+# whole build. Grant the first admin with:  npm run admin:grant -- you@example.com
+FROM node:${NODE_VERSION}-slim AS migrate
 ENV NODE_ENV=production
-CMD ["sh", "-c", "pnpm db:deploy && pnpm --filter @nearfeeds/database db:seed"]
+WORKDIR /app
+COPY --from=build --chown=node:node /out/migrate ./
+USER node
+CMD ["sh", "-c", "npm run -s db:deploy && npm run -s db:seed"]
 
 FROM node:${NODE_VERSION}-slim AS api
 ENV NODE_ENV=production

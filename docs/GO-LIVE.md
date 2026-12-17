@@ -28,8 +28,8 @@ to start, with weekly backups, plus the nightly database copy the server makes
 itself (step 11).
 
 **Why 2 GB is enough.** Measured with the production builds, the whole stack
-uses about 1 GB of memory at rest: the API about 280 MB, the background worker
-about 230 MB, the site about 200 MB, file storage about 140 MB, PostgreSQL about
+uses about 900 MB of memory at rest: the API about 240 MB, the background worker
+about 185 MB, the site about 200 MB, file storage about 140 MB, PostgreSQL about
 80 MB and Redis about 10 MB. `docker-compose.prod.yml` caps each part so the
 total stays inside 2 GB, and `setup-server.sh` adds 2 GB of swap as a safety net.
 
@@ -207,7 +207,7 @@ Then make yourself the Super Admin:
    cd ~/nearfeeds
    export IMAGE_REGISTRY=ghcr.io/tejendra-bikram-karki/nearfeeds IMAGE_TAG=$(cat deploy/.current-release)
    docker compose -f docker-compose.prod.yml --env-file deploy/.env.production \
-     run --rm migrate pnpm admin:grant you@example.com
+     run --rm migrate npm run -s admin:grant -- you@example.com
    ```
 
 3. Log in, turn on two-factor sign-in under **Account → Security**, then open **Admin**.

@@ -72,7 +72,7 @@ the site keeps working.
 
    ```bash
    docker compose -f docker-compose.prod.yml --env-file deploy/.env.production \
-     run --rm migrate pnpm admin:grant you@example.com
+     run --rm migrate npm run -s admin:grant -- you@example.com
    ```
 
 3. Log in, turn on two-factor sign-in under Account → Security (required for

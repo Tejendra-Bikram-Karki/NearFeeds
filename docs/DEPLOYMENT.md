@@ -14,8 +14,9 @@ serves everything over HTTPS with free, automatically renewed certificates.
 
 ## 1. What you need
 
-- A Linux server with Docker Engine and the Compose plugin: 2 vCPU, 4 GB RAM
-  and 40 GB disk is enough to launch.
+- A Linux server with Docker Engine and the Compose plugin. 1 vCPU, 2 GB RAM
+  and 50 GB disk is enough to launch if the images are built elsewhere (the
+  Deploy workflow does this); building on the server needs 4 GB.
 - Two DNS names pointing at the server, for example
   `nearfeeds.example.com` (the site) and `files.nearfeeds.example.com` (uploads).
 - Ports 80 and 443 open.

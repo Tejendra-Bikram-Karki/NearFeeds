@@ -36,6 +36,9 @@ if ! swapon --show | grep -q /swapfile; then
   swapon /swapfile
   echo '/swapfile none swap sw 0 0' >> /etc/fstab
 fi
+# Use swap only as a safety net, not for everyday work.
+sysctl -w vm.swappiness=10 >/dev/null
+echo 'vm.swappiness=10' > /etc/sysctl.d/99-nearfeeds.conf
 
 echo "==> Automatic security updates"
 dpkg-reconfigure -f noninteractive unattended-upgrades

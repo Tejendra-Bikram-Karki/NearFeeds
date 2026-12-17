@@ -13,18 +13,56 @@ Prices below were checked in December 2026; check the provider's page before you
 
 ## 1. Pick a server
 
-| Provider                           | Plan                       | Price           | Notes                                                                                  |
-| ---------------------------------- | -------------------------- | --------------- | -------------------------------------------------------------------------------------- |
-| **DigitalOcean** (recommended)     | Basic, 2 vCPU, 4 GB, 80 GB | **$24/month**   | Has a **Bangalore** data centre, the closest to Nepal. Simple dashboard, 4 TB traffic. |
-| DigitalOcean, daily backups add-on |                            | +30% ($7.20)    | Snapshot of the whole server every day. Worth it.                                      |
-| Hetzner (cheapest)                 | CX33, 4 vCPU, 8 GB         | about $10/month | Best value, but the servers are in Europe, so pages load slower from Nepal and India.  |
+Start small and grow with traffic. Everything (site, API, background worker,
+database, Redis, file storage and HTTPS) runs on one DigitalOcean droplet.
 
-NearFeeds runs PostgreSQL, Redis, file storage, the API, the site and a
-background worker together, so **4 GB of memory is the minimum**. A 2 GB server
-will run out of memory.
+| Stage                   | Droplet (Basic, Regular)      | Price         | When to move up                                           |
+| ----------------------- | ----------------------------- | ------------- | --------------------------------------------------------- |
+| **Start here**          | **1 vCPU, 2 GB, 50 GB, 2 TB** | **$12/month** | Memory regularly above 80 %, or CPU above 70 % for hours  |
+| Growing                 | 2 vCPU, 4 GB, 80 GB, 4 TB     | $24/month     | Same signals again                                        |
+| Busy                    | 4 vCPU, 8 GB, 160 GB, 5 TB    | $48/month     | Then move the database to DigitalOcean Managed PostgreSQL |
+| Weekly backups (add-on) |                               | +20 % ($2.40) | Turn on from day one                                      |
 
-Sources: [DigitalOcean pricing](https://www.digitalocean.com/pricing/droplets),
-[Hetzner prices from June 2026](https://docs.hetzner.com/general/infrastructure-and-availability/price-adjustment/).
+Pick the **Bangalore (BLR1)** region, the closest to Nepal. So **$14.40 a month**
+to start, with weekly backups, plus the nightly database copy the server makes
+itself (step 11).
+
+**Why 2 GB is enough.** Measured with the production builds, the whole stack
+uses about 1 GB of memory at rest: the API about 280 MB, the background worker
+about 230 MB, the site about 200 MB, file storage about 140 MB, PostgreSQL about
+80 MB and Redis about 10 MB. `docker-compose.prod.yml` caps each part so the
+total stays inside 2 GB, and `setup-server.sh` adds 2 GB of swap as a safety net.
+
+**The one rule on a small server:** never build the images on it. Building
+the site needs more memory than the server has. The Deploy workflow builds
+them on GitHub and the server only downloads them (step 9). Avoid the
+`up --build` command from `docs/DEPLOYMENT.md` on this size.
+
+The $6 (1 GB) droplet is too small: the stack alone needs about 1 GB.
+
+Sources: [DigitalOcean droplet pricing](https://www.digitalocean.com/pricing/droplets).
+
+### Growing later
+
+1. Watch **Graphs** on the droplet page (free). Add an alert under
+   **Monitoring → Create alert policy**: memory above 85 % for 10 minutes.
+2. To grow: **Power off** the droplet, then **Resize → CPU and RAM only** (keep
+   this choice, so you can shrink back later), pick the next size and power on.
+   It takes about a minute.
+3. After resizing, give the parts more room in `deploy/.env.production`, then
+   re-run the last Deploy in GitHub:
+
+   | Setting              | 2 GB (default) | 4 GB  | 8 GB  |
+   | -------------------- | -------------- | ----- | ----- |
+   | `API_HEAP_MB`        | 384            | 768   | 1536  |
+   | `WEB_HEAP_MB`        | 320            | 512   | 1024  |
+   | `WORKER_HEAP_MB`     | 192            | 256   | 512   |
+   | `PG_SHARED_BUFFERS`  | 128MB          | 1GB   | 2GB   |
+   | `PG_EFFECTIVE_CACHE` | 512MB          | 2GB   | 4GB   |
+   | `REDIS_MAXMEMORY`    | 128mb          | 256mb | 512mb |
+
+4. Past that, move the database to Managed PostgreSQL and uploads to Spaces or
+   Cloudflare R2 (see "Using managed services instead" in `docs/DEPLOYMENT.md`).
 
 ## 2. What else you need
 
@@ -60,9 +98,9 @@ On DigitalOcean: **Create → Droplets**.
 
 1. Region: **Bangalore** (BLR1).
 2. Image: **Ubuntu 24.04 LTS**.
-3. Size: **Basic → Regular → 2 vCPU / 4 GB / 80 GB ($24)**.
+3. Size: **Basic → Regular → 1 vCPU / 2 GB / 50 GB ($12)**.
 4. Authentication: **SSH key → New SSH key**, paste `nearfeeds_admin.pub`.
-5. Turn on **Backups** (daily) and **Monitoring**.
+5. Turn on **Backups** (weekly is enough to start) and **Monitoring**.
 6. Create it and copy its **IPv4 address**.
 
 ## 5. Point your domain at the server
@@ -200,7 +238,7 @@ for that (below).
 
 Three layers:
 
-1. **DigitalOcean daily backups** of the whole server (turned on in step 4).
+1. **DigitalOcean weekly backups** of the whole server (turned on in step 4).
 2. **A database copy before every release**, made by `deploy/deploy.sh`.
 3. **A nightly copy of the database and uploads.** On the server, as `deploy`,
    run `crontab -e` and add:

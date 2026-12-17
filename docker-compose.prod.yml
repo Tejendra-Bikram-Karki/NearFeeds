@@ -14,6 +14,18 @@ services:
   postgres:
     image: postgis/postgis:18-3.7
     restart: unless-stopped
+    # Sized for a 2 GB server. Raise PG_SHARED_BUFFERS (about a quarter of RAM)
+    # and PG_EFFECTIVE_CACHE (about half) in deploy/.env.production when you resize.
+    command:
+      - postgres
+      - -c
+      - shared_buffers=${PG_SHARED_BUFFERS:-128MB}
+      - -c
+      - effective_cache_size=${PG_EFFECTIVE_CACHE:-512MB}
+      - -c
+      - work_mem=${PG_WORK_MEM:-4MB}
+      - -c
+      - max_connections=${PG_MAX_CONNECTIONS:-60}
     environment:
       POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
@@ -29,7 +41,16 @@ services:
   redis:
     image: redis:8.12-alpine
     restart: unless-stopped
-    command: ['redis-server', '--appendonly', 'yes', '--maxmemory-policy', 'noeviction']
+    command:
+      [
+        'redis-server',
+        '--appendonly',
+        'yes',
+        '--maxmemory',
+        '${REDIS_MAXMEMORY:-128mb}',
+        '--maxmemory-policy',
+        'noeviction',
+      ]
     volumes:
       - redis-data:/data
     healthcheck:
@@ -70,6 +91,10 @@ services:
 
   api:
     <<: *app-env
+    environment:
+      NODE_ENV: production
+      # Node heap caps keep the whole stack inside a 2 GB server; raise them when you resize.
+      NODE_OPTIONS: --max-old-space-size=${API_HEAP_MB:-384}
     image: ${IMAGE_REGISTRY:-nearfeeds}/api:${IMAGE_TAG:-latest}
     build: { context: ., target: api }
     depends_on:
@@ -80,6 +105,9 @@ services:
   # Sends notification emails and runs housekeeping. Not reachable from outside.
   worker:
     <<: *app-env
+    environment:
+      NODE_ENV: production
+      NODE_OPTIONS: --max-old-space-size=${WORKER_HEAP_MB:-192}
     image: ${IMAGE_REGISTRY:-nearfeeds}/worker:${IMAGE_TAG:-latest}
     build: { context: ., target: worker }
     depends_on:
@@ -99,6 +127,7 @@ services:
     environment:
       NODE_ENV: production
       API_INTERNAL_URL: http://api:4000/api/v1
+      NODE_OPTIONS: --max-old-space-size=${WEB_HEAP_MB:-320}
     depends_on:
       api: { condition: service_healthy }
 

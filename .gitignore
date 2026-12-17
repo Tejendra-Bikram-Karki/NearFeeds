@@ -43,3 +43,6 @@ apps/web/public/vendor/
 # local Redis snapshots
 *.rdb
 !deploy/.env.production.example
+
+# Written by deploy/deploy.sh on the server
+deploy/.current-release

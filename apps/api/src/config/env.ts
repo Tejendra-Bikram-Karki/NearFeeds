@@ -25,6 +25,12 @@ export const apiEnvSchema = z
     SWAGGER_ENABLED: booleanString.default(false),
     /** Send session cookies over HTTPS only. Defaults to on in production. */
     SESSION_COOKIE_SECURE: booleanString.optional(),
+    /**
+     * Reverse proxies in front of the API in production, so req.ip is the
+     * visitor's address. 1 behind Caddy or a load balancer; 2 when another
+     * proxy (such as Vercel) forwards to a hosted API.
+     */
+    TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(1),
     /** 32 random bytes, base64. Encrypts TOTP secrets at rest (AES-256-GCM). */
     MFA_ENCRYPTION_KEY: z.string().refine((value) => Buffer.from(value, 'base64').length === 32, {
       message: 'must be 32 bytes encoded as base64 (openssl rand -base64 32)',

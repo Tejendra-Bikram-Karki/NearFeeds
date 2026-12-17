@@ -148,7 +148,7 @@ jobs:
   docker:
     name: Production images build
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v7
       - name: Build the api, worker, web and migrate images
@@ -156,6 +156,8 @@ jobs:
           for target in api worker web migrate; do
             docker build --target "$target" --tag "nearfeeds-$target:ci" .
           done
+      - name: Build the API image for Render (docs/VERCEL.md)
+        run: docker build -f deploy/render/api.Dockerfile --tag nearfeeds-render-api:ci .
       - name: Check the images start
         run: |
           # Without settings the API must stop and name what is missing.

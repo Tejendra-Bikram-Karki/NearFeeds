@@ -15,10 +15,10 @@ export function configureApp(app: INestApplication): ApiEnv {
 
   app.useLogger(app.get(Logger));
   app.setGlobalPrefix(API_PREFIX);
-  // Behind one reverse proxy in production (load balancer), so req.ip is the client.
+  // Behind reverse proxies in production (TRUST_PROXY_HOPS), so req.ip is the client.
   (app as NestExpressApplication).set(
     'trust proxy',
-    config.NODE_ENV === 'production' ? 1 : 'loopback',
+    config.NODE_ENV === 'production' ? config.TRUST_PROXY_HOPS : 'loopback',
   );
   app.use(helmet());
   app.use(cookieParser());

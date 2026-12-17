@@ -1,0 +1,125 @@
+name: Deploy
+
+# Every push to main that passes CI is built into images on ghcr.io and rolled
+# out to the server. Nothing deploys until the repository variable
+# DEPLOY_ENABLED is set to "true" (see docs/DEPLOYMENT.md, "Push to deploy").
+# To roll back, open an older successful Deploy run and choose "Re-run all jobs".
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  images:
+    name: Build and push images
+    if: >-
+      vars.DEPLOY_ENABLED == 'true' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      registry: ${{ steps.meta.outputs.registry }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Image names
+        id: meta
+        run: |
+          echo "registry=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+          echo "tag=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Log in to ghcr.io
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Build and push
+        env:
+          REGISTRY: ${{ steps.meta.outputs.registry }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          MAP_TILE_URL: ${{ vars.NEXT_PUBLIC_MAP_TILE_URL }}
+          MAP_ATTRIBUTION: ${{ vars.NEXT_PUBLIC_MAP_ATTRIBUTION }}
+        run: |
+          for target in migrate api worker web; do
+            docker build --target "$target" \
+              --build-arg API_INTERNAL_URL=http://api:4000/api/v1 \
+              --build-arg NEXT_PUBLIC_MAP_TILE_URL="$MAP_TILE_URL" \
+              --build-arg NEXT_PUBLIC_MAP_ATTRIBUTION="$MAP_ATTRIBUTION" \
+              --tag "$REGISTRY/$target:$TAG" --tag "$REGISTRY/$target:latest" .
+            docker push "$REGISTRY/$target:$TAG"
+            docker push "$REGISTRY/$target:latest"
+          done
+
+  deploy:
+    name: Roll out to the server
+    needs: images
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: production
+      url: ${{ vars.PUBLIC_URL }}
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.images.outputs.tag }}
+
+      - name: Set up SSH
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      - name: Copy the compose file and scripts
+        env:
+          TARGET: ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}
+        run: |
+          ssh -i ~/.ssh/deploy_key "$TARGET" 'mkdir -p ~/nearfeeds/deploy'
+          scp -i ~/.ssh/deploy_key docker-compose.prod.yml "$TARGET:nearfeeds/"
+          scp -i ~/.ssh/deploy_key deploy/Caddyfile deploy/deploy.sh deploy/backup.sh \
+            deploy/.env.production.example "$TARGET:nearfeeds/deploy/"
+
+      - name: Deploy
+        env:
+          TARGET: ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}
+          REGISTRY: ${{ needs.images.outputs.registry }}
+          TAG: ${{ needs.images.outputs.tag }}
+        run: |
+          # The short-lived job token lets the server pull the private images once.
+          echo "${{ secrets.GITHUB_TOKEN }}" | ssh -i ~/.ssh/deploy_key "$TARGET" \
+            "cd ~/nearfeeds && chmod +x deploy/*.sh && IMAGE_REGISTRY=$REGISTRY ./deploy/deploy.sh $TAG"
+
+      - name: Check the site answers
+        if: ${{ vars.PUBLIC_URL != '' }}
+        run: |
+          for i in $(seq 1 20); do
+            curl -fsS "${{ vars.PUBLIC_URL }}/api/v1/health/ready" && exit 0
+            sleep 6
+          done
+          echo "The site did not answer at ${{ vars.PUBLIC_URL }}" >&2
+          exit 1
+
+      - name: Remove the SSH key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key

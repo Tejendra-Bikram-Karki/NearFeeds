@@ -1,0 +1,6 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "installCommand": "cd ../.. && npx -y pnpm@12.29.0 install --frozen-lockfile",
+  "buildCommand": "cd ../.. && npx -y pnpm@12.29.0 turbo run build --filter=@nearfeeds/web",
+  "regions": ["sin1"]
+}

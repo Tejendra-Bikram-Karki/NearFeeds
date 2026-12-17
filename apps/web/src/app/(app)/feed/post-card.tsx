@@ -168,7 +168,7 @@ export function PostCard({
   return (
     <article
       aria-labelledby={`post-${post.id}-author`}
-      className="nf-card transition hover:border-primary/25 hover:shadow-lg hover:shadow-primary/5"
+      className="nf-card overflow-visible transition hover:shadow-md hover:shadow-primary/5"
     >
       {plainShare ? (
         <div className="flex items-center gap-1.5 border-b border-border px-4 py-2 text-xs text-muted-foreground sm:px-5">
@@ -198,10 +198,11 @@ export function PostCard({
                   id={post.author.id}
                   name={post.author.name}
                   photoId={post.author.avatarId}
+                  className="size-12 ring-2 ring-primary/10"
                 />
               </Link>
               <div className="min-w-0 flex-1">
-                <p id={`post-${post.id}-author`} className="truncate font-semibold">
+                <p id={`post-${post.id}-author`} className="truncate leading-tight font-semibold">
                   <Link href={`/people/${post.author.id}` as Route} className="hover:underline">
                     {post.author.name}
                   </Link>
@@ -266,19 +267,26 @@ export function PostCard({
 
         {post.reactionCount || post.commentCount || post.repostCount ? (
           <div className="flex items-center justify-between text-sm text-muted-foreground">
-            <span className="flex items-center gap-1">
-              {post.reactions.map((r) => (
-                <span key={r.type} aria-hidden>
-                  {REACTION_EMOJI[r.type]}
+            <span className="flex items-center gap-1.5">
+              {post.reactions.length ? (
+                <span aria-hidden className="flex -space-x-1.5">
+                  {post.reactions.slice(0, 3).map((r) => (
+                    <span
+                      key={r.type}
+                      className="grid size-5 place-items-center rounded-full bg-surface text-xs ring-2 ring-surface"
+                    >
+                      {REACTION_EMOJI[r.type]}
+                    </span>
+                  ))}
                 </span>
-              ))}
+              ) : null}
               {post.reactionCount ? (
                 <span>
                   {post.reactionCount} {post.reactionCount === 1 ? 'reaction' : 'reactions'}
                 </span>
               ) : null}
             </span>
-            <span className="flex gap-3">
+            <span className="flex gap-3 text-xs sm:text-sm">
               {post.commentCount ? (
                 <button
                   type="button"
@@ -298,7 +306,7 @@ export function PostCard({
         ) : null}
       </div>
 
-      <div className="relative grid grid-cols-4 border-t border-border px-1 py-1 text-xs font-medium text-muted-foreground sm:px-2 sm:text-sm">
+      <div className="relative mx-3 grid grid-cols-4 border-t border-border py-1 text-xs font-semibold text-muted-foreground sm:mx-4 sm:text-sm">
         <div
           className="relative flex"
           onMouseEnter={() => setPicker(true)}

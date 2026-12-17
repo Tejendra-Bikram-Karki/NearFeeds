@@ -50,7 +50,7 @@ export function MessagesShell({ children }: { children: ReactNode }) {
   }, [load, pathname]);
 
   return (
-    <div className="grid h-[calc(100dvh-11rem)] min-h-[28rem] overflow-hidden rounded-2xl border border-border bg-surface shadow-sm md:grid-cols-[20rem_minmax(0,1fr)]">
+    <div className="grid h-[calc(100dvh-14.5rem-env(safe-area-inset-bottom))] min-h-[26rem] md:h-[calc(100dvh-11rem)] grid-cols-[minmax(0,1fr)] overflow-hidden rounded-2xl border border-border bg-surface shadow-lg shadow-primary/5 md:grid-cols-[20rem_minmax(0,1fr)] xl:-mx-16 xl:grid-cols-[22rem_minmax(0,1fr)]">
       <aside
         aria-label="Conversations"
         className={cn(
@@ -60,7 +60,7 @@ export function MessagesShell({ children }: { children: ReactNode }) {
       >
         <div className="border-b border-border p-4">
           <div className="flex items-center justify-between gap-2">
-            <h1 className="text-lg font-semibold">Messages</h1>
+            <h1 className="text-lg font-bold tracking-tight">Messages</h1>
             <Link
               href={'/messages/new' as Route}
               className="inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:bg-primary-hover"
@@ -128,11 +128,27 @@ export function MessagesShell({ children }: { children: ReactNode }) {
                   href={`/messages/${c.id}` as Route}
                   aria-current={active ? 'page' : undefined}
                   className={cn(
-                    'flex gap-3 border-b border-border/60 px-4 py-3 transition-colors hover:bg-muted',
+                    'relative flex gap-3 border-b border-border/60 px-4 py-3 transition-colors hover:bg-muted',
                     active && 'bg-primary-soft/60',
                   )}
                 >
-                  <Avatar id={c.person.id} name={c.person.name} photoId={c.person.avatarId} />
+                  {active ? (
+                    <span aria-hidden className="absolute inset-y-0 left-0 w-1 bg-primary" />
+                  ) : null}
+                  <span className="relative shrink-0">
+                    <Avatar
+                      id={c.person.id}
+                      name={c.person.name}
+                      photoId={c.person.avatarId}
+                      className="size-12"
+                    />
+                    {c.unread ? (
+                      <span
+                        aria-hidden
+                        className="absolute -top-0.5 -right-0.5 size-3 rounded-full bg-primary ring-2 ring-surface"
+                      />
+                    ) : null}
+                  </span>
                   <span className="min-w-0 flex-1">
                     <span className="flex items-baseline justify-between gap-2">
                       <span
@@ -169,7 +185,7 @@ export function MessagesShell({ children }: { children: ReactNode }) {
           })}
         </ul>
       </aside>
-      <section className={cn('flex min-h-0 flex-col', atList && 'hidden md:flex')}>
+      <section className={cn('flex min-h-0 min-w-0 flex-col', atList && 'hidden md:flex')}>
         {children}
       </section>
     </div>

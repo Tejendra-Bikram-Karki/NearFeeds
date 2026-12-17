@@ -80,6 +80,12 @@ const nextConfig: NextConfig = {
           { key: 'Content-Security-Policy', value: "default-src 'self'; script-src 'self'" },
         ],
       },
+      {
+        // The map worker (half a megabyte) is loaded with ?v=<MapLibre version>, so
+        // phones keep it for a year and download it again only after an upgrade.
+        source: '/vendor/:file*',
+        headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
+      },
     ];
   },
   async rewrites() {

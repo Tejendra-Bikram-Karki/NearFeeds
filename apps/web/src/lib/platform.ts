@@ -1,10 +1,6 @@
 'use client';
 
-import {
-  DEFAULT_MAX_SEARCH_RADIUS_KM,
-  type PlatformModule,
-  type PublicPlatformConfig,
-} from '@nearfeeds/constants';
+import { DEFAULT_MAX_SEARCH_RADIUS_KM, type PublicPlatformConfig } from '@nearfeeds/constants';
 import { useEffect, useState } from 'react';
 import { api } from './api-client';
 
@@ -62,9 +58,4 @@ export function usePlatformConfig(): PublicPlatformConfig & { loaded: boolean } 
     };
   }, []);
   return { ...state.value, loaded: state.loaded };
-}
-
-/** Whether a switchable part of NearFeeds is on (true until the API says otherwise). */
-export function useModuleEnabled(module: PlatformModule): boolean {
-  return usePlatformConfig().modules[module] !== false;
 }

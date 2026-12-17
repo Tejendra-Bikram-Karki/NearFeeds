@@ -23,6 +23,15 @@ describe('fetchPlatformStatus', () => {
     expect(status.state).toBe('degraded');
   });
 
+  it('tries again once before calling the API unreachable', async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('slow first answer'))
+      .mockResolvedValueOnce(new Response(JSON.stringify(ready)));
+    expect((await fetchPlatformStatus('http://api.test', fetchImpl)).state).toBe('degraded');
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
   it('reports unreachable when the API is down or answers garbage', async () => {
     expect(
       await fetchPlatformStatus('http://api.test', vi.fn().mockRejectedValue(new Error('x'))),

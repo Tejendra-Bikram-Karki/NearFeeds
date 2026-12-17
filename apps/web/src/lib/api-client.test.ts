@@ -55,13 +55,47 @@ describe('api', () => {
     expect(events).toEqual([API_UNREACHABLE_EVENT]);
   });
 
-  it('reports a refused connection as a network error', async () => {
+  it('reports a refused connection as a network error after retrying a read', async () => {
+    vi.useFakeTimers();
     const events: string[] = [];
     vi.stubGlobal('window', { dispatchEvent: (e: Event) => events.push(e.type) });
-    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('fetch failed')));
+    const fetchMock = vi.fn().mockRejectedValue(new TypeError('fetch failed'));
+    vi.stubGlobal('fetch', fetchMock);
 
-    await expect(api('/me')).rejects.toMatchObject({ status: 0, code: 'NETWORK_ERROR' });
+    const result = expect(api('/me')).rejects.toMatchObject({ status: 0, code: 'NETWORK_ERROR' });
+    await vi.runAllTimersAsync();
+    await result;
+    expect(fetchMock).toHaveBeenCalledTimes(4);
     expect(events).toEqual([API_UNREACHABLE_EVENT]);
+    vi.useRealTimers();
+  });
+
+  it('rides out a brief outage on reads without showing the banner', async () => {
+    vi.useFakeTimers();
+    const events: string[] = [];
+    vi.stubGlobal('window', { dispatchEvent: (e: Event) => events.push(e.type) });
+    const fetchMock = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError('fetch failed'))
+      .mockResolvedValueOnce(new Response('Bad gateway', { status: 502 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ data: 'me' }), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = api('/me');
+    await vi.runAllTimersAsync();
+    await expect(result).resolves.toEqual({ data: 'me' });
+    expect(events).toEqual([]);
+    vi.useRealTimers();
+  });
+
+  it('never repeats a write that could not be sent', async () => {
+    vi.stubGlobal('document', { cookie: 'nf_csrf=t' });
+    vi.stubGlobal('window', { dispatchEvent: () => true });
+    const fetchMock = vi.fn().mockRejectedValue(new TypeError('fetch failed'));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(api('/feed/posts', { body: {} })).rejects.toMatchObject({ code: 'NETWORK_ERROR' });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
 

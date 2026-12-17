@@ -20,6 +20,7 @@ import { placeLabel } from '@/lib/geo';
 import { AreaPicker, useFeedArea } from './area-picker';
 import { Composer } from './composer';
 import { KIND_STYLE } from './kind-style';
+import { FeedProfileCard, FeedShortcuts } from './feed-sidebar';
 import { PostCard } from './post-card';
 
 type Radius = number | 'all';
@@ -97,9 +98,20 @@ export function FeedView() {
   const radiusLabel = radius === 'all' ? 'Everywhere' : `Within ${radius} km`;
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
-      <div className="space-y-4">
-        <div className="nf-hero relative overflow-hidden rounded-3xl p-6 shadow-xl shadow-primary/10">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_18rem] xl:-mx-16 xl:grid-cols-[14.5rem_minmax(0,1fr)_18rem]">
+      <aside
+        aria-label="You"
+        className="hidden space-y-4 xl:sticky xl:top-32 xl:block xl:self-start"
+      >
+        {me.data ? (
+          <>
+            <FeedProfileCard me={me.data} />
+            <FeedShortcuts />
+          </>
+        ) : null}
+      </aside>
+      <div className="min-w-0 space-y-4">
+        <div className="nf-hero relative overflow-hidden rounded-2xl px-5 py-4 shadow-lg shadow-primary/10">
           <div aria-hidden className="nf-hero-grid pointer-events-none absolute inset-0" />
           <div className="relative">
             <p className="flex items-center gap-2 text-xs font-semibold tracking-[0.18em] text-violet-200 uppercase">
@@ -109,11 +121,11 @@ export function FeedView() {
               </span>
               Nearby feed
             </p>
-            <h1 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">
+            <h1 className="mt-1 text-xl font-bold tracking-tight sm:text-2xl">
               What&apos;s happening around{' '}
               <span className="nf-gradient-text">{area?.name ?? '…'}</span>
             </h1>
-            <p className="mt-1 text-sm text-white/75">
+            <p className="mt-0.5 text-sm text-white/75">
               Hiring, people looking for work, questions and local news, from people near you.
             </p>
           </div>
@@ -161,8 +173,9 @@ export function FeedView() {
           </div>
         ) : null}
 
-        <div className="flex items-center justify-between gap-3">
-          <p className="text-sm font-medium text-muted-foreground">
+        <div className="flex items-center gap-3">
+          <span aria-hidden className="h-px flex-1 bg-border" />
+          <p className="text-xs font-medium text-muted-foreground">
             {order === 'newest' ? 'Latest posts first' : 'Oldest posts first'}
           </p>
           <SortToggle value={order} options={NEWEST_OLDEST} onChange={setOrder} label="Order" />
@@ -244,7 +257,7 @@ export function FeedView() {
           <JobsNearby area={area} />
         </div>
         {me.data ? (
-          <section className="hidden nf-card p-4 lg:block">
+          <section className="hidden nf-card p-4 lg:block xl:hidden">
             <div className="flex items-center gap-3">
               <Avatar id={me.data.id} name={me.data.fullName} photoId={me.data.avatarId} />
               <div className="min-w-0">

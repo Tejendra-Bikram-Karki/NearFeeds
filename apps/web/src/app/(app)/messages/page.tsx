@@ -1,14 +1,26 @@
+import type { Route } from 'next';
+import Link from 'next/link';
+
 export default function MessagesHome() {
   return (
-    <div className="flex flex-1 flex-col items-center justify-center p-8 text-center">
-      <p className="text-4xl" aria-hidden>
+    <div className="nf-chat-bg flex flex-1 flex-col items-center justify-center p-8 text-center">
+      <span
+        aria-hidden
+        className="grid size-16 place-items-center rounded-2xl bg-gradient-to-br from-primary to-[#8257ff] text-3xl shadow-lg shadow-primary/30"
+      >
         💬
-      </p>
-      <p className="mt-3 font-semibold">Your messages</p>
+      </span>
+      <p className="mt-4 text-lg font-semibold">Your messages</p>
       <p className="mt-1 max-w-sm text-sm text-muted-foreground">
         Choose a conversation, or message someone from their post in the feed. Your phone number and
         email stay private.
       </p>
+      <Link
+        href={'/messages/new' as Route}
+        className="mt-5 rounded-full border border-primary/40 px-4 py-2 text-sm font-semibold text-primary hover:bg-primary-soft"
+      >
+        Start a conversation
+      </Link>
     </div>
   );
 }

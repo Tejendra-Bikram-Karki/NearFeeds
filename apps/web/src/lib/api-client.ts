@@ -141,15 +141,37 @@ async function send(path: string, method: string, body: unknown): Promise<Respon
     const token = readCookie(CSRF_COOKIE);
     if (token) headers[CSRF_HEADER] = token;
   }
-  try {
-    return await fetch(`/api/v1${path}`, {
+  const request = () =>
+    fetch(`/api/v1${path}`, {
       method,
       headers,
       credentials: 'same-origin',
       ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
     });
-  } catch {
-    reportUnreachable();
-    throw new ApiError(0, 'NETWORK_ERROR', networkMessage());
+  // Reads are retried through a brief blip (the API restarting after a deploy, a
+  // phone switching networks) so people don't see an error for a hiccup.
+  // Writes are sent once: repeating them could post or pay twice.
+  const delays = method === 'GET' ? GET_RETRY_DELAYS_MS : [];
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      const res = await request();
+      if (!isGatewayError(res) || attempt >= delays.length) return res;
+    } catch {
+      if (attempt >= delays.length || isOffline()) {
+        reportUnreachable();
+        throw new ApiError(0, 'NETWORK_ERROR', networkMessage());
+      }
+    }
+    await new Promise((resolve) => setTimeout(resolve, delays[attempt]));
   }
+}
+
+const GET_RETRY_DELAYS_MS = [400, 1200, 2500];
+
+/** A 502/503/504 from the proxy in front of the API, not an answer from the API itself. */
+function isGatewayError(res: Response): boolean {
+  return (
+    (res.status === 502 || res.status === 503 || res.status === 504) &&
+    !(res.headers.get('content-type') ?? '').includes('problem+json')
+  );
 }

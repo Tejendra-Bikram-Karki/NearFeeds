@@ -234,3 +234,10 @@
   background-clip: text;
   color: transparent;
 }
+
+/* Soft dotted backdrop behind chat bubbles. */
+@utility nf-chat-bg {
+  background-color: color-mix(in oklab, var(--color-background) 70%, transparent);
+  background-image: radial-gradient(circle at 1px 1px, rgb(102 41 250 / 0.07) 1px, transparent 0);
+  background-size: 22px 22px;
+}

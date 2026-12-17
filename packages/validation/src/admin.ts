@@ -1,5 +1,7 @@
 import {
   LISTING_STATUSES,
+  MANAGE_ACTIONS_NEEDING_REASON,
+  MANAGE_BULK_MAX,
   MODERATION_CRITERIA,
   PLATFORM_PERMISSIONS,
   REPORT_ACTIONS,
@@ -178,3 +180,43 @@ export const cmsPageSchema = z.object({
 export type CmsPageInput = z.output<typeof cmsPageSchema>;
 
 export const adminRevokeSessionsSchema = z.object({ reason: optionalText(300) });
+
+/** A page of one kind of content in the Super Admin's bulk manager. */
+export const adminManageQuerySchema = z.object({
+  status: z.string().trim().max(30).optional(),
+  q: z.string().trim().max(100).optional(),
+  /** Id of the last row already shown; the next page starts after it. */
+  cursor: z.uuid().optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+});
+export type AdminManageQuery = z.output<typeof adminManageQuerySchema>;
+
+/** One action on up to MANAGE_BULK_MAX items of one kind. */
+export const adminBulkActionSchema = z
+  .object({
+    ids: z
+      .array(z.uuid())
+      .min(1, 'Pick at least one item.')
+      .max(MANAGE_BULK_MAX, `Pick at most ${MANAGE_BULK_MAX} items at a time.`)
+      .transform((ids) => [...new Set(ids)]),
+    action: z.string().trim().min(1).max(30),
+    reason: optionalText(500),
+  })
+  .superRefine((v, ctx) => {
+    if (
+      (MANAGE_ACTIONS_NEEDING_REASON as readonly string[]).includes(v.action) &&
+      (v.reason?.length ?? 0) < 3
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['reason'],
+        message: 'Give a reason; the people affected are told why.',
+      });
+    }
+  });
+export type AdminBulkActionInput = z.output<typeof adminBulkActionSchema>;
+
+/** A Super Admin's correction of a post's text, a reel's caption or a walker's bio. */
+export const adminManageEditSchema = z.object({
+  text: z.string().trim().max(3000),
+});

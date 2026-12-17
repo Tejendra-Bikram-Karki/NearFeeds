@@ -6,7 +6,7 @@ import {
   SetMetadata,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { ERROR_CODES, type PlatformPermission } from '@nearfeeds/constants';
+import { ERROR_CODES, PLATFORM_ROLES, type PlatformPermission } from '@nearfeeds/constants';
 import { ProblemException } from '../common/problem-details';
 import type { AuthedRequest } from '../identity/auth.types';
 import { AccessService, type PlatformAccess } from './access.service';
@@ -23,6 +23,12 @@ const REQUIRES_PLATFORM_ROLE = 'nf:requiresPlatformRole';
 /** The route needs any platform role (what it returns depends on the permissions held). */
 export const RequirePlatformRole = (): MethodDecorator & ClassDecorator =>
   SetMetadata(REQUIRES_PLATFORM_ROLE, true);
+
+const REQUIRES_SUPER_ADMIN = 'nf:requiresSuperAdmin';
+
+/** The route is for Super Admins only, whatever permissions other roles hold. */
+export const RequireSuperAdmin = (): MethodDecorator & ClassDecorator =>
+  SetMetadata(REQUIRES_SUPER_ADMIN, true);
 
 export type AccessRequest = AuthedRequest & { platformAccess?: PlatformAccess };
 
@@ -47,7 +53,11 @@ export class PermissionsGuard implements CanActivate {
       context.getHandler(),
       context.getClass(),
     ]);
-    if (!required?.length && !anyRole) return true;
+    const superOnly = this.reflector.getAllAndOverride<boolean | undefined>(REQUIRES_SUPER_ADMIN, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+    if (!required?.length && !anyRole && !superOnly) return true;
 
     const req = context.switchToHttp().getRequest<AccessRequest>();
     const auth = req.auth;
@@ -61,9 +71,11 @@ export class PermissionsGuard implements CanActivate {
 
     const access = await this.access.platformAccess(auth.user.id);
     req.platformAccess = access;
-    const allowed = required?.length
-      ? required.every((p) => access.permissions.has(p))
-      : access.roles.length > 0;
+    const allowed =
+      (!superOnly || access.roles.includes(PLATFORM_ROLES.SUPER_ADMIN)) &&
+      (required?.length
+        ? required.every((p) => access.permissions.has(p))
+        : access.roles.length > 0);
     if (!allowed) {
       throw new ProblemException(
         HttpStatus.FORBIDDEN,

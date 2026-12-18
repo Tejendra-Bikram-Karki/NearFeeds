@@ -15,6 +15,7 @@ export const PRISMA = Symbol('PRISMA');
       useFactory: (config: ApiEnv): PrismaClient =>
         createPrismaClient({
           connectionString: config.DATABASE_URL,
+          maxConnections: config.DB_POOL_MAX,
           applicationName: 'nearfeeds-api',
         }),
     },

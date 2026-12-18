@@ -41,6 +41,9 @@ const nextConfig: NextConfig = {
     ? { output: 'standalone' as const, outputFileTracingRoot: resolve(process.cwd(), '../..') }
     : {}),
   poweredByHeader: false,
+  // Pages cached with `revalidate` (the sitemap, llms.txt) stay in memory up to
+  // this size and go to disk beyond it. Next's default of 50 MB is a lot on a 1 GB server.
+  cacheMaxMemorySize: 16 * 1024 * 1024,
   // Shared workspace packages ship TypeScript source.
   transpilePackages: ['@nearfeeds/ui'],
   typedRoutes: true,

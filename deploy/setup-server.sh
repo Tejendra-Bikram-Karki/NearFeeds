@@ -28,17 +28,21 @@ ufw allow 443/tcp
 ufw allow 443/udp
 ufw --force enable
 
-echo "==> 2 GB swap, so builds and spikes don't run out of memory"
+# 2 GB by default; on a 1 GB server it is what keeps a spike or a deploy from
+# stopping the site. Override with SWAP_SIZE=4G bash setup-server.sh.
+SWAP_SIZE="${SWAP_SIZE:-2G}"
+echo "==> ${SWAP_SIZE} swap, so spikes and deploys don't run out of memory"
 if ! swapon --show | grep -q /swapfile; then
-  fallocate -l 2G /swapfile
+  fallocate -l "$SWAP_SIZE" /swapfile
   chmod 600 /swapfile
   mkswap /swapfile
   swapon /swapfile
   echo '/swapfile none swap sw 0 0' >> /etc/fstab
 fi
 # Use swap only as a safety net, not for everyday work.
-sysctl -w vm.swappiness=10 >/dev/null
-echo 'vm.swappiness=10' > /etc/sysctl.d/99-nearfeeds.conf
+# Keep the file-system cache a little longer, which helps PostgreSQL on small servers.
+sysctl -w vm.swappiness=10 vm.vfs_cache_pressure=50 >/dev/null
+printf 'vm.swappiness=10\nvm.vfs_cache_pressure=50\n' > /etc/sysctl.d/99-nearfeeds.conf
 
 echo "==> Automatic security updates"
 dpkg-reconfigure -f noninteractive unattended-upgrades

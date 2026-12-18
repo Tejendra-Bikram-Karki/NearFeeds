@@ -12,6 +12,11 @@ export const apiEnvSchema = z
     LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
     API_PORT: z.coerce.number().int().min(1).max(65_535).default(4000),
     DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+    /**
+     * Most database connections this API keeps open. Each one costs PostgreSQL
+     * about 5 to 10 MB, so small servers keep it low (4 on a 1 GB server).
+     */
+    DB_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
     REDIS_URL: z.url({ protocol: /^rediss?$/ }),
     CORS_ORIGINS: z
       .string()

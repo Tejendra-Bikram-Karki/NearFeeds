@@ -18,6 +18,7 @@ database, Redis, file storage and HTTPS) runs on one DigitalOcean droplet.
 
 | Stage                   | Droplet (Basic, Regular)      | Price         | When to move up                                           |
 | ----------------------- | ----------------------------- | ------------- | --------------------------------------------------------- |
+| Cheapest start          | 1 vCPU, 1 GB, 25 GB, 1 TB     | $6/month      | See [HOSTING-1GB.md](HOSTING-1GB.md#when-to-upgrade)      |
 | **Start here**          | **1 vCPU, 2 GB, 50 GB, 2 TB** | **$12/month** | Memory regularly above 80 %, or CPU above 70 % for hours  |
 | Growing                 | 2 vCPU, 4 GB, 80 GB, 4 TB     | $24/month     | Same signals again                                        |
 | Busy                    | 4 vCPU, 8 GB, 160 GB, 5 TB    | $48/month     | Then move the database to DigitalOcean Managed PostgreSQL |
@@ -27,18 +28,21 @@ Pick the **Bangalore (BLR1)** region, the closest to Nepal. So **$14.40 a month*
 to start, with weekly backups, plus the nightly database copy the server makes
 itself (step 11).
 
-**Why 2 GB is enough.** Measured with the production builds, the whole stack
-uses about 900 MB of memory at rest: the API about 240 MB, the background worker
-about 185 MB, the site about 200 MB, file storage about 140 MB, PostgreSQL about
-80 MB and Redis about 10 MB. `docker-compose.prod.yml` caps each part so the
-total stays inside 2 GB, and `setup-server.sh` adds 2 GB of swap as a safety net.
+**Why 2 GB is enough.** Measured with the production images under load, the
+whole stack uses about 500 MB: the site about 170 MB, the API about 130 MB, the
+worker about 95 MB, file storage about 120 MB, PostgreSQL about 50 MB and Redis
+about 10 MB. `docker-compose.prod.yml` gives each part a heap cap and a memory
+limit so the total stays inside 2 GB, and `setup-server.sh` adds 2 GB of swap
+as a safety net.
 
 **The one rule on a small server:** never build the images on it. Building
 the site needs more memory than the server has. The Deploy workflow builds
 them on GitHub and the server only downloads them (step 9). Avoid the
 `up --build` command from `docs/DEPLOYMENT.md` on this size.
 
-The $6 (1 GB) droplet is too small: the stack alone needs about 1 GB.
+**Starting on the $6 (1 GB) droplet** works with tighter settings and swap:
+follow [HOSTING-1GB.md](HOSTING-1GB.md). It also explains the move to $12.
+The example settings file ships the 1 GB values; on 2 GB, delete that block.
 
 Sources: [DigitalOcean droplet pricing](https://www.digitalocean.com/pricing/droplets).
 
@@ -49,8 +53,8 @@ Sources: [DigitalOcean droplet pricing](https://www.digitalocean.com/pricing/dro
 2. To grow: **Power off** the droplet, then **Resize → CPU and RAM only** (keep
    this choice, so you can shrink back later), pick the next size and power on.
    It takes about a minute.
-3. After resizing, give the parts more room in `deploy/.env.production`, then
-   re-run the last Deploy in GitHub:
+3. After resizing, give the parts more room in `deploy/.env.production` (from
+   1 GB, first delete the 1 GB block), then re-run the last Deploy in GitHub:
 
    | Setting              | 2 GB (default) | 4 GB  | 8 GB  |
    | -------------------- | -------------- | ----- | ----- |
@@ -230,8 +234,8 @@ the change live. It takes about 10 to 15 minutes. Before each release the
 server saves a database copy automatically.
 
 **Roll back:** in **Actions → Deploy**, open the last good run and click
-**Re-run all jobs**. The images for every release are kept, so this takes a
-minute or two. A database change is not undone by a rollback; restore a backup
+**Re-run all jobs**. The images for every release stay on GitHub's registry, so
+the server downloads the old one again in a minute or two. A database change is not undone by a rollback; restore a backup
 for that (below).
 
 ## 11. Backups

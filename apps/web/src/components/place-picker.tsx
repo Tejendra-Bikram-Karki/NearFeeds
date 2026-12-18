@@ -3,7 +3,7 @@
 import { Button, Input } from '@nearfeeds/ui';
 import { useEffect, useId, useState } from 'react';
 import { api } from '../lib/api-client';
-import { placeLabel } from '../lib/geo';
+import { nearbyPosition, placeLabel } from '../lib/geo';
 import type { Place } from '../lib/types';
 
 export type Origin =
@@ -17,10 +17,16 @@ export function PlacePicker({
   value,
   onChange,
   allowProfile,
+  busy = false,
+  notice = null,
 }: {
   value: Origin | null;
   onChange: (origin: Origin) => void;
   allowProfile: boolean;
+  /** The page is already asking for the device position. */
+  busy?: boolean;
+  /** Why the search is not around the person, when location was not shared. */
+  notice?: string | null;
 }) {
   const listId = useId();
   const inputId = useId();
@@ -53,23 +59,21 @@ export function PlacePicker({
     }
   };
 
-  const useDevice = () => {
+  const [locating, setLocating] = useState(false);
+  const locateDevice = async () => {
     setError(null);
-    if (!navigator.geolocation) {
-      setError('This browser cannot share its location. Search for a place instead.');
-      return;
+    setLocating(true);
+    const pos = await nearbyPosition();
+    setLocating(false);
+    if (pos.ok) {
+      onChange({ kind: 'point', lat: pos.lat, lng: pos.lng, label: 'Your current location' });
+    } else {
+      setError(
+        pos.reason === 'denied'
+          ? 'Location is off for NearFeeds. Allow it in your browser settings, or search for a place instead.'
+          : 'We could not find your location. Search for a place instead.',
+      );
     }
-    navigator.geolocation.getCurrentPosition(
-      (pos) =>
-        onChange({
-          kind: 'point',
-          lat: pos.coords.latitude,
-          lng: pos.coords.longitude,
-          label: 'Your current location',
-        }),
-      () => setError('Location permission was not given. Search for a place instead.'),
-      { enableHighAccuracy: true, timeout: 10_000 },
-    );
   };
 
   return (
@@ -100,8 +104,8 @@ export function PlacePicker({
             <option key={p.id} value={placeLabel(p)} />
           ))}
         </datalist>
-        <Button variant="outline" onClick={useDevice}>
-          Use my location
+        <Button variant="outline" onClick={() => void locateDevice()} disabled={locating || busy}>
+          {locating || busy ? 'Finding you…' : 'Use my location'}
         </Button>
         {allowProfile ? (
           <Button
@@ -113,7 +117,9 @@ export function PlacePicker({
         ) : null}
       </div>
       <p className="text-sm text-muted-foreground">
-        {value ? (
+        {busy && !value ? (
+          'Finding your location to show what is nearby…'
+        ) : value ? (
           <>
             Searching around <span className="font-medium text-foreground">{value.label}</span>. You
             can also click the map.
@@ -122,7 +128,13 @@ export function PlacePicker({
           'Choose where to search from.'
         )}
       </p>
-      {error ? <p className="text-sm text-danger">{error}</p> : null}
+      {error ? (
+        <p className="text-sm text-danger">{error}</p>
+      ) : notice ? (
+        <p role="status" className="text-sm text-warning">
+          {notice}
+        </p>
+      ) : null}
     </div>
   );
 }

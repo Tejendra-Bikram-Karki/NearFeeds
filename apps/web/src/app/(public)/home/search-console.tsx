@@ -4,7 +4,7 @@ import { cn } from '@nearfeeds/ui';
 import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { browserTimeZone, timeZoneCity } from '@/lib/geo';
+import { browserTimeZone, nearbyPosition, timeZoneCity } from '@/lib/geo';
 
 const CITIES = ['Kathmandu', 'Pokhara', 'Lalitpur', 'London', 'Dubai', 'Sydney', 'Toronto'];
 const POPULAR = ['Cashier', 'Developer', 'Nurse', 'Driver'];
@@ -42,24 +42,18 @@ export function SearchConsole({ places }: { places: { slug: string; name: string
     else router.push((sector ? `/explore/${sector}` : '/explore') as Route);
   };
 
-  const locate = () => {
+  const locate = async () => {
     setHint(null);
-    if (!navigator.geolocation) {
-      setHint('This browser cannot share its location. Type a town instead.');
-      return;
-    }
     setLocating(true);
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setLocating(false);
-        jobs({ lat: pos.coords.latitude.toFixed(4), lng: pos.coords.longitude.toFixed(4) });
-      },
-      () => {
-        setLocating(false);
-        setHint('Location was not shared. Type a town instead.');
-      },
-      { enableHighAccuracy: false, timeout: 10_000, maximumAge: 300_000 },
-    );
+    const pos = await nearbyPosition();
+    setLocating(false);
+    if (pos.ok) jobs({ lat: pos.lat.toFixed(3), lng: pos.lng.toFixed(3) });
+    else
+      setHint(
+        pos.reason === 'denied'
+          ? 'Location is off for NearFeeds. Allow it in your browser, or type a town instead.'
+          : 'We could not find your location. Type a town instead.',
+      );
   };
 
   const tabs: { key: Mode; label: string; icon: string; show: boolean }[] = [
@@ -175,7 +169,7 @@ export function SearchConsole({ places }: { places: { slug: string; name: string
         <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">
           <button
             type="button"
-            onClick={locate}
+            onClick={() => void locate()}
             disabled={locating}
             className="inline-flex items-center gap-1.5 rounded-full bg-accent px-3 py-1.5 font-semibold text-accent-foreground shadow-md shadow-accent/30 transition hover:bg-accent-hover disabled:opacity-60"
           >
@@ -200,7 +194,8 @@ export function SearchConsole({ places }: { places: { slug: string; name: string
         </p>
       ) : (
         <p className="mt-3 text-xs text-muted-foreground">
-          Your location is used for one search only and never stored.
+          Searches start within 5 km of you. Your location is only used to search and is never
+          saved.
         </p>
       )}
     </div>

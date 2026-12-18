@@ -80,6 +80,22 @@ test('a business lists its restaurant and visitors find it nearby', async ({ pag
     await visitor.getByRole('link', { name }).click();
     await expect(visitor).toHaveURL(/\/explore\/restaurants\/[0-9a-f-]{36}$/);
     await expect(visitor.getByRole('link', { name: 'Get directions' })).toBeVisible();
+
+    // A visitor who shares their location sees it without typing anything,
+    // searched within 5 km of them.
+    const nearby = await (
+      await browser.newContext({
+        geolocation: { latitude: 27.7041, longitude: 85.3073 },
+        permissions: ['geolocation'],
+      })
+    ).newPage();
+    await nearby.goto('/explore/restaurants');
+    await expect(nearby.getByText('Your current location')).toBeVisible();
+    await expect(nearby.getByRole('button', { name: '5 km', exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expect(nearby.getByRole('link', { name })).toBeVisible();
   } finally {
     await setSectorActive('restaurants', false);
   }

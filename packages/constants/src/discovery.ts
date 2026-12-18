@@ -2,6 +2,9 @@
 export const RADIUS_STOPS_KM = [1, 2, 5, 10, 15, 25, 50, 100] as const;
 export type RadiusStopKm = (typeof RADIUS_STOPS_KM)[number];
 
+/** Every search (jobs, places, listings) starts this close to the searcher. */
+export const DEFAULT_SEARCH_RADIUS_KM = 5;
+
 /**
  * Bounds for a custom radius, in kilometres. Searches can go past the last stop
  * with a custom distance; admins set the working limit (`discovery.max_radius_km`)

@@ -1,13 +1,20 @@
 'use client';
 
-import { EMPLOYMENT_TYPES, LABELS, MIN_RADIUS_KM, RADIUS_STOPS_KM } from '@nearfeeds/constants';
+import { DEFAULT_SEARCH_RADIUS_KM, EMPLOYMENT_TYPES, LABELS } from '@nearfeeds/constants';
 import { Alert, Button, cn, Input, Select } from '@nearfeeds/ui';
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { DistancePicker } from '../../../components/distance-picker';
 import { JobCardView } from '../../../components/job-card';
 import { JobMap, type MapPin } from '../../../components/map/job-map';
 import { type Origin, PlacePicker } from '../../../components/place-picker';
-import { browserTimeZone, placeLabel, timeZoneCity } from '../../../lib/geo';
+import {
+  browserTimeZone,
+  nearbyPosition,
+  nearbyProblem,
+  placeLabel,
+  timeZoneCity,
+} from '../../../lib/geo';
 import { usePlatformConfig } from '../../../lib/platform';
 import { api, type CurrentUser, friendlyError } from '../../../lib/api-client';
 import type {
@@ -61,7 +68,11 @@ export function JobSearch({
 }) {
   const [me, setMe] = useState<{ signedIn: boolean; hasLocation: boolean } | null>(null);
   const [origin, setOrigin] = useState<Origin | null>(null);
-  const [radiusKm, setRadiusKm] = useState(5);
+  const [radiusKm, setRadiusKm] = useState(DEFAULT_SEARCH_RADIUS_KM);
+  /** Asking the browser for the device position on first load. */
+  const [locating, setLocating] = useState(!initialPlace);
+  const [locationNotice, setLocationNotice] = useState<string | null>(null);
+  const [openCustom, setOpenCustom] = useState<{ km: number; at: number } | null>(null);
   const [filters, setFilters] = useState<Filters>({
     q: initialQuery,
     categoryId: '',
@@ -75,10 +86,6 @@ export function JobSearch({
   const [loading, setLoading] = useState(false);
   const [view, setView] = useState<'list' | 'map'>('list');
   const { maxSearchRadiusKm } = usePlatformConfig();
-  /** The Custom distance box is open (or the radius is not one of the stops). */
-  const [customOpen, setCustomOpen] = useState(false);
-  const [customKm, setCustomKm] = useState('');
-  const isStop = (RADIUS_STOPS_KM as readonly number[]).includes(radiusKm);
   /** Only the newest search may update the page; slower earlier ones are ignored. */
   const latest = useRef(0);
   const lastParams = useRef<Params | null>(null);
@@ -140,31 +147,40 @@ export function JobSearch({
     const first = (params: Params) => {
       if (latest.current === 0) void run(params);
     };
+    // A place in the URL wins; otherwise start around the searcher's own
+    // position (the browser asks them), 5 km out.
     const asked = resolvePlace(initialPlace);
+    const device = initialPlace ? null : nearbyPosition();
+    const deviceOrigin = async (): Promise<Origin | null> => {
+      if (!device) return null;
+      const pos = await device;
+      setLocating(false);
+      if (pos.ok)
+        return { kind: 'point', lat: pos.lat, lng: pos.lng, label: 'Your current location' };
+      setLocationNotice(nearbyProblem(pos.reason));
+      return null;
+    };
+    const start = async (fallback: () => Promise<Origin>) => {
+      const o = (await asked) ?? (await deviceOrigin()) ?? (await fallback());
+      const f = await firstFilters;
+      if (latest.current > 0) return;
+      setOrigin(o);
+      first({ origin: o, radiusKm: DEFAULT_SEARCH_RADIUS_KM, filters: f });
+    };
     api<{ data: CurrentUser }>('/me')
       .then(async () => {
         const profile = await api<{ data: CandidateProfile }>('/candidates/me').catch(() => null);
         const hasLocation = Boolean(profile?.data.location);
         setMe({ signedIn: true, hasLocation });
-        const r = profile?.data.preferredRadiusKm ?? 5;
-        const o: Origin =
-          (await asked) ??
-          (hasLocation
+        await start(async () =>
+          hasLocation
             ? { kind: 'profile', label: 'My profile location' }
-            : ((await timeZoneOrigin()) ?? FALLBACK));
-        const f = await firstFilters;
-        if (latest.current > 0) return;
-        setRadiusKm(r);
-        setOrigin(o);
-        first({ origin: o, radiusKm: r, filters: f });
+            : ((await timeZoneOrigin()) ?? FALLBACK),
+        );
       })
       .catch(async () => {
         setMe({ signedIn: false, hasLocation: false });
-        const o = (await asked) ?? (await timeZoneOrigin()) ?? FALLBACK;
-        const f = await firstFilters;
-        if (latest.current > 0) return;
-        setOrigin(o);
-        first({ origin: o, radiusKm: 5, filters: f });
+        await start(async () => (await timeZoneOrigin()) ?? FALLBACK);
       });
     // Runs once on load.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -172,7 +188,10 @@ export function JobSearch({
 
   const update = (patch: Partial<Omit<Params, 'cursor'>>) => {
     const next = { origin: origin ?? FALLBACK, radiusKm, filters, ...patch };
-    if (patch.origin) setOrigin(patch.origin);
+    if (patch.origin) {
+      setOrigin(patch.origin);
+      setLocationNotice(null);
+    }
     if (patch.radiusKm) setRadiusKm(patch.radiusKm);
     if (patch.filters) setFilters(patch.filters);
     void run(next);
@@ -232,83 +251,14 @@ export function JobSearch({
           value={origin}
           onChange={(o) => update({ origin: o })}
           allowProfile={Boolean(me?.hasLocation)}
+          busy={locating}
+          notice={locationNotice}
         />
-        <div className="space-y-2">
-          <div role="group" aria-label="Distance" className="flex flex-wrap gap-2">
-            {RADIUS_STOPS_KM.map((km) => (
-              <button
-                key={km}
-                type="button"
-                aria-pressed={radiusKm === km && !customOpen}
-                onClick={() => {
-                  setCustomOpen(false);
-                  update({ radiusKm: km });
-                }}
-                className={cn(
-                  'rounded-full border px-3.5 py-1.5 text-sm font-medium transition',
-                  radiusKm === km && !customOpen
-                    ? 'border-transparent bg-gradient-to-r from-primary to-[#9b6bff] text-white shadow-md shadow-primary/30'
-                    : 'border-border hover:border-primary/40 hover:bg-primary/5',
-                )}
-              >
-                {km} km
-              </button>
-            ))}
-            <button
-              type="button"
-              aria-pressed={customOpen || !isStop}
-              aria-expanded={customOpen}
-              onClick={() => {
-                setCustomKm(String(isStop ? Math.min(250, maxSearchRadiusKm) : radiusKm));
-                setCustomOpen((v) => !v);
-              }}
-              className={cn(
-                'rounded-full border px-3.5 py-1.5 text-sm font-medium transition',
-                customOpen || !isStop
-                  ? 'border-transparent bg-gradient-to-r from-primary to-[#9b6bff] text-white shadow-md shadow-primary/30'
-                  : 'border-dashed border-border hover:border-primary/40 hover:bg-primary/5',
-              )}
-            >
-              {!isStop && !customOpen ? `Custom: ${radiusKm} km` : 'Custom…'}
-            </button>
-          </div>
-          {customOpen ? (
-            <form
-              className="flex flex-wrap items-end gap-3 rounded-xl bg-primary/5 p-3"
-              onSubmit={(e) => {
-                e.preventDefault();
-                const km = Math.round(Number(customKm));
-                if (!Number.isFinite(km) || km < MIN_RADIUS_KM) return;
-                const clamped = Math.min(km, maxSearchRadiusKm);
-                setCustomKm(String(clamped));
-                setCustomOpen(false);
-                update({ radiusKm: clamped });
-              }}
-            >
-              <label className="grid gap-1 text-sm">
-                <span className="font-medium">Custom distance (km)</span>
-                <Input
-                  type="number"
-                  inputMode="numeric"
-                  min={MIN_RADIUS_KM}
-                  max={maxSearchRadiusKm}
-                  step={1}
-                  required
-                  value={customKm}
-                  onChange={(e) => setCustomKm(e.target.value)}
-                  className="w-36"
-                />
-              </label>
-              <Button type="submit" size="sm">
-                Search this far
-              </Button>
-              <p className="basis-full text-xs text-muted-foreground">
-                Up to {maxSearchRadiusKm} km. To search around another town or city, change the
-                place above, or click the map to search from that point.
-              </p>
-            </form>
-          ) : null}
-        </div>
+        <DistancePicker
+          value={radiusKm}
+          onChange={(km) => update({ radiusKm: km })}
+          openCustom={openCustom}
+        />
         <form
           className="grid gap-3 sm:grid-cols-[1fr_12rem_10rem_10rem_auto]"
           onSubmit={(e) => {
@@ -398,11 +348,13 @@ export function JobSearch({
 
       <div className="flex items-center justify-between gap-3">
         <p className="text-sm font-medium text-muted-foreground" aria-live="polite">
-          {loading && !jobs.length
-            ? 'Searching...'
-            : meta
-              ? `${meta.total} ${meta.total === 1 ? 'job' : 'jobs'} within ${meta.radiusKm} km`
-              : ''}
+          {locating && !meta
+            ? 'Finding your location...'
+            : loading && !jobs.length
+              ? 'Searching...'
+              : meta
+                ? `${meta.total} ${meta.total === 1 ? 'job' : 'jobs'} within ${meta.radiusKm} km`
+                : ''}
         </p>
         <div role="group" aria-label="View" className="flex gap-1 lg:hidden">
           {(['list', 'map'] as const).map((v) => (
@@ -433,10 +385,10 @@ export function JobSearch({
                     type="button"
                     className="font-medium text-primary underline-offset-4 hover:underline"
                     onClick={() => {
-                      setCustomKm(
-                        String(Math.min(maxSearchRadiusKm, Math.max(150, meta.radiusKm * 2))),
-                      );
-                      setCustomOpen(true);
+                      setOpenCustom({
+                        km: Math.min(maxSearchRadiusKm, Math.max(150, meta.radiusKm * 2)),
+                        at: Date.now(),
+                      });
                       window.scrollTo({ top: 0, behavior: 'smooth' });
                     }}
                   >

@@ -1,20 +1,21 @@
 'use client';
 
 import { NEWEST_OLDEST, SortToggle } from '@/components/sort-toggle';
+import { DEFAULT_SEARCH_RADIUS_KM } from '@nearfeeds/constants';
 import { Button, cn, Input } from '@nearfeeds/ui';
-import { type FormEvent, useMemo, useState } from 'react';
+import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { DistancePicker } from '../../../../components/distance-picker';
 import { ListingCardView } from '../../../../components/listing-card';
 import { JobMap, type MapPin } from '../../../../components/map/job-map';
 import { type Origin, PlacePicker } from '../../../../components/place-picker';
 import { api, friendlyError } from '../../../../lib/api-client';
-import { usePlatformConfig } from '../../../../lib/platform';
+import { nearbyPosition, nearbyProblem } from '../../../../lib/geo';
 import type { ListingCard, ListingPage } from '../../../../lib/types';
 
-const RADII = [2, 5, 10, 25, 50, 100, 250, 500, 1000];
-
 /**
- * Nearby search in one sector. The server renders the newest listings; once
- * someone picks a place, results come from the API, nearest first.
+ * Nearby search in one sector. The server renders the newest listings; the
+ * page then asks for the visitor's location and, if shared, shows what is
+ * within 5 km of them. Picking a place or distance searches again.
  */
 export function ExploreSearch({
   sector,
@@ -29,8 +30,11 @@ export function ExploreSearch({
 }) {
   const [origin, setOrigin] = useState<Origin | null>(null);
   const [q, setQ] = useState('');
-  const [radiusKm, setRadiusKm] = useState(10);
-  const { maxSearchRadiusKm } = usePlatformConfig();
+  const [radiusKm, setRadiusKm] = useState(DEFAULT_SEARCH_RADIUS_KM);
+  const [locating, setLocating] = useState(true);
+  const [locationNotice, setLocationNotice] = useState<string | null>(null);
+  /** Only the newest search may update the page. */
+  const latest = useRef(0);
   const [items, setItems] = useState<ListingCard[]>(initial.data);
   const [sort, setSort] = useState<'newest' | 'oldest' | 'nearest'>('newest');
   const [total, setTotal] = useState(initial.total);
@@ -61,10 +65,16 @@ export function ExploreSearch({
   );
   const mapOrigin = origin?.kind === 'point' ? { lat: origin.lat, lng: origin.lng } : null;
 
-  async function load(next: number, where: Origin | null = origin, order: typeof sort = sort) {
+  async function load(
+    next: number,
+    where: Origin | null = origin,
+    order: typeof sort = sort,
+    km: number = radiusKm,
+  ) {
+    const id = ++latest.current;
     setBusy(true);
     setError(null);
-    const params = new URLSearchParams({ page: String(next), radiusKm: String(radiusKm) });
+    const params = new URLSearchParams({ page: String(next), radiusKm: String(km) });
     if (q.trim()) params.set('q', q.trim());
     if (category) params.set('category', category);
     params.set('sort', order === 'nearest' && where?.kind !== 'point' ? 'newest' : order);
@@ -74,16 +84,41 @@ export function ExploreSearch({
     }
     try {
       const res = await api<ListingPage>(`/explore/${sector}/listings?${params}`);
+      if (id !== latest.current) return;
       setItems((cur) => (next === 1 ? res.data : [...cur, ...res.data]));
       setTotal(res.total);
       setPage(next);
       setSearched(true);
     } catch (e) {
+      if (id !== latest.current) return;
       setError(friendlyError(e, 'Search failed. Try again.'));
     } finally {
-      setBusy(false);
+      if (id === latest.current) setBusy(false);
     }
   }
+
+  // Start around the visitor (the browser asks them). If they already
+  // searched or picked a place, theirs wins.
+  useEffect(() => {
+    void nearbyPosition().then((pos) => {
+      setLocating(false);
+      if (latest.current > 0) return;
+      if (!pos.ok) {
+        setLocationNotice(nearbyProblem(pos.reason));
+        return;
+      }
+      const o: Origin = {
+        kind: 'point',
+        lat: pos.lat,
+        lng: pos.lng,
+        label: 'Your current location',
+      };
+      setOrigin(o);
+      void load(1, o);
+    });
+    // Runs once on load.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -97,10 +132,23 @@ export function ExploreSearch({
           value={origin}
           onChange={(o) => {
             setOrigin(o);
+            setLocationNotice(null);
             void load(1, o);
           }}
           allowProfile={false}
+          busy={locating}
+          notice={locationNotice}
         />
+        {origin?.kind === 'point' ? (
+          <DistancePicker
+            value={radiusKm}
+            onChange={(km) => {
+              setRadiusKm(km);
+              void load(1, origin, sort, km);
+            }}
+            hint="To search around another town, change the place above, or tap the map."
+          />
+        ) : null}
         <div className="flex flex-wrap gap-2">
           <label htmlFor="explore-q" className="sr-only">
             What are you looking for?
@@ -112,21 +160,6 @@ export function ExploreSearch({
             value={q}
             onChange={(e) => setQ(e.target.value)}
           />
-          <label htmlFor="explore-radius" className="sr-only">
-            Distance
-          </label>
-          <select
-            id="explore-radius"
-            value={radiusKm}
-            onChange={(e) => setRadiusKm(Number(e.target.value))}
-            className="h-10 rounded-md border border-input bg-background px-3 text-sm"
-          >
-            {RADII.filter((r) => r <= maxSearchRadiusKm || r === radiusKm).map((r) => (
-              <option key={r} value={r}>
-                Within {r} km
-              </option>
-            ))}
-          </select>
           <Button type="submit" disabled={busy}>
             {busy ? 'Searching...' : 'Search'}
           </Button>

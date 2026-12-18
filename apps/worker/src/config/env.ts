@@ -7,6 +7,8 @@ export const workerEnvSchema = z.object({
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
   REDIS_URL: z.url({ protocol: /^rediss?$/ }),
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+  /** Most database connections the worker keeps open. It handles one job at a time. */
+  WORKER_DB_POOL_MAX: z.coerce.number().int().min(1).max(50).default(3),
   SMTP_HOST: z.string().min(1).default('localhost'),
   SMTP_PORT: z.coerce.number().int().min(1).max(65_535).default(1025),
   SMTP_USER: z.string().optional(),

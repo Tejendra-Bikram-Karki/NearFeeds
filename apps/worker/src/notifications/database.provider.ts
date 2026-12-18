@@ -10,6 +10,7 @@ export const workerPrismaProvider = {
   useFactory: (config: WorkerEnv): PrismaClient =>
     createPrismaClient({
       connectionString: config.DATABASE_URL,
+      maxConnections: config.WORKER_DB_POOL_MAX,
       applicationName: 'nearfeeds-worker',
     }),
 };

@@ -13,6 +13,21 @@ cd "$(dirname "$0")/.."
 export IMAGE_REGISTRY IMAGE_TAG="$TAG"
 compose() { docker compose -f docker-compose.prod.yml --env-file deploy/.env.production "$@"; }
 
+# Memory and disk after a release, with a warning when either is running short.
+report_resources() {
+  local mem_avail disk_use
+  mem_avail="$(awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo)"
+  disk_use="$(df --output=pcent / | tail -1 | tr -dc '0-9')"
+  echo "==> Memory available: ${mem_avail} MB, disk used: ${disk_use}%"
+  docker stats --no-stream --format '    {{.Name}}: {{.MemUsage}}' 2>/dev/null || true
+  if [ "$mem_avail" -lt 150 ]; then
+    echo "WARNING: under 150 MB of memory left. Consider resizing the server (docs/HOSTING-1GB.md)." >&2
+  fi
+  if [ "$disk_use" -ge 85 ]; then
+    echo "WARNING: the disk is ${disk_use}% full. Run: docker system prune -af" >&2
+  fi
+}
+
 if [ ! -f deploy/.env.production ]; then
   echo "deploy/.env.production is missing. Create it from deploy/.env.production.example first." >&2
   exit 1
@@ -41,9 +56,12 @@ echo "==> Waiting for the API to report ready"
 for _ in $(seq 1 60); do
   if compose exec -T api node -e "fetch('http://127.0.0.1:4000/api/v1/health/ready').then(r=>r.json()).then(b=>process.exit(b.status==='ok'?0:1),()=>process.exit(1))" 2>/dev/null; then
     echo "$TAG" > deploy/.current-release
-    docker image prune -f --filter "until=168h" >/dev/null || true
+    # Old releases stay on ghcr.io, so a rollback can pull them again. Keeping
+    # only two days of them here leaves room on a 25 GB disk.
+    docker image prune -af --filter "until=48h" >/dev/null || true
     docker logout ghcr.io >/dev/null 2>&1 || true
     echo "==> NearFeeds $TAG is live"
+    report_resources
     exit 0
   fi
   sleep 5

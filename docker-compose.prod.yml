@@ -2,6 +2,10 @@
 #   Build on the server:  docker compose -f docker-compose.prod.yml --env-file deploy/.env.production up -d --build
 #   Or pull the images GitHub Actions built (deploy/deploy.sh does this): set
 #   IMAGE_REGISTRY=ghcr.io/<owner>/<repo> and IMAGE_TAG=<commit sha>, then pull and up -d --no-build.
+#
+# Memory: every service has a heap cap and a memory limit read from
+# deploy/.env.production. The defaults below fit a 2 GB server; the example env
+# file ships the 1 GB ($6 droplet) values. See docs/HOSTING-1GB.md.
 name: nearfeeds-prod
 
 x-app-env: &app-env
@@ -16,6 +20,8 @@ services:
     restart: unless-stopped
     # Sized for a 2 GB server. Raise PG_SHARED_BUFFERS (about a quarter of RAM)
     # and PG_EFFECTIVE_CACHE (about half) in deploy/.env.production when you resize.
+    # JIT and parallel queries are off: on one or two CPUs they cost memory and
+    # rarely make NearFeeds' short queries faster.
     command:
       - postgres
       - -c
@@ -25,7 +31,19 @@ services:
       - -c
       - work_mem=${PG_WORK_MEM:-4MB}
       - -c
+      - maintenance_work_mem=${PG_MAINTENANCE_WORK_MEM:-64MB}
+      - -c
       - max_connections=${PG_MAX_CONNECTIONS:-60}
+      - -c
+      - jit=off
+      - -c
+      - max_parallel_workers_per_gather=0
+      - -c
+      - max_worker_processes=${PG_MAX_WORKER_PROCESSES:-8}
+      - -c
+      - autovacuum_max_workers=${PG_AUTOVACUUM_WORKERS:-3}
+    mem_limit: ${PG_MEM_LIMIT:-640m}
+    shm_size: 128m
     environment:
       POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
@@ -51,6 +69,8 @@ services:
         '--maxmemory-policy',
         'noeviction',
       ]
+    # Room above maxmemory for the copy Redis makes while it rewrites its log.
+    mem_limit: ${REDIS_MEM_LIMIT:-256m}
     volumes:
       - redis-data:/data
     healthcheck:
@@ -63,7 +83,10 @@ services:
   storage:
     image: chrislusf/seaweedfs:4.57
     restart: unless-stopped
+    mem_limit: ${STORAGE_MEM_LIMIT:-320m}
     environment:
+      # Go returns memory to the server sooner once it nears this soft cap.
+      GOMEMLIMIT: ${STORAGE_GOMEMLIMIT:-256MiB}
       S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?set S3_ACCESS_KEY_ID}
       S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?set S3_SECRET_ACCESS_KEY}
     entrypoint: ['/bin/sh', '-c']
@@ -86,6 +109,9 @@ services:
     image: ${IMAGE_REGISTRY:-nearfeeds}/migrate:${IMAGE_TAG:-latest}
     build: { context: ., target: migrate }
     restart: 'no'
+    environment:
+      NODE_ENV: production
+      NODE_OPTIONS: --max-old-space-size=${MIGRATE_HEAP_MB:-256}
     depends_on:
       postgres: { condition: service_healthy }
 
@@ -95,6 +121,8 @@ services:
       NODE_ENV: production
       # Node heap caps keep the whole stack inside a 2 GB server; raise them when you resize.
       NODE_OPTIONS: --max-old-space-size=${API_HEAP_MB:-384}
+      DB_POOL_MAX: ${API_DB_POOL_MAX:-10}
+    mem_limit: ${API_MEM_LIMIT:-512m}
     image: ${IMAGE_REGISTRY:-nearfeeds}/api:${IMAGE_TAG:-latest}
     build: { context: ., target: api }
     depends_on:
@@ -108,6 +136,8 @@ services:
     environment:
       NODE_ENV: production
       NODE_OPTIONS: --max-old-space-size=${WORKER_HEAP_MB:-192}
+      WORKER_DB_POOL_MAX: ${WORKER_DB_POOL_MAX:-3}
+    mem_limit: ${WORKER_MEM_LIMIT:-288m}
     image: ${IMAGE_REGISTRY:-nearfeeds}/worker:${IMAGE_TAG:-latest}
     build: { context: ., target: worker }
     depends_on:
@@ -128,17 +158,20 @@ services:
       NODE_ENV: production
       API_INTERNAL_URL: http://api:4000/api/v1
       NODE_OPTIONS: --max-old-space-size=${WEB_HEAP_MB:-320}
+    mem_limit: ${WEB_MEM_LIMIT:-448m}
     depends_on:
       api: { condition: service_healthy }
 
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped
+    mem_limit: ${CADDY_MEM_LIMIT:-128m}
     ports:
       - '80:80'
       - '443:443'
       - '443:443/udp'
     environment:
+      GOMEMLIMIT: ${CADDY_GOMEMLIMIT:-96MiB}
       APP_DOMAIN: ${APP_DOMAIN:?set APP_DOMAIN}
       FILES_DOMAIN: ${FILES_DOMAIN:?set FILES_DOMAIN}
     volumes:

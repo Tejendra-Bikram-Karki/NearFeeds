@@ -58,13 +58,41 @@ test('an employer posts a job and a visitor finds it near Kathmandu', async ({ p
 
 test('a visitor searches farther than 100 km with a custom distance', async ({ page }) => {
   await page.goto('/jobs');
-  await expect(page.getByText(/within 5 km/)).toBeVisible();
+  await expect(page.getByText(/^\d+ jobs? within 5 km$/)).toBeVisible();
   await page.getByRole('button', { name: 'Custom…' }).click();
   await page.getByLabel('Custom distance (km)').fill('300');
   await page.getByRole('button', { name: 'Search this far' }).click();
-  await expect(page.getByText(/within 300 km/)).toBeVisible();
+  await expect(page.getByText(/^\d+ jobs? within 300 km$/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Custom: 300 km' })).toHaveAttribute(
     'aria-pressed',
     'true',
   );
+});
+
+test.describe('with location shared', () => {
+  test.use({
+    geolocation: { latitude: 27.7041, longitude: 85.3073 },
+    permissions: ['geolocation'],
+  });
+
+  test('a visitor sees jobs within 5 km of where they are', async ({ page }) => {
+    await page.goto('/jobs');
+    await expect(page.getByText('Your current location')).toBeVisible();
+    await expect(page.getByText(/^\d+ jobs? within 5 km$/)).toBeVisible();
+    await expect(page.getByRole('button', { name: '5 km', exact: true })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await page.getByRole('button', { name: '10 km', exact: true }).click();
+    await expect(page.getByText(/^\d+ jobs? within 10 km$/)).toBeVisible();
+  });
+});
+
+test('a visitor who does not share their location still gets results and a way back', async ({
+  page,
+}) => {
+  await page.goto('/jobs');
+  await expect(page.getByText(/these results are not around you/)).toBeVisible();
+  await expect(page.getByText(/^\d+ jobs? within 5 km$/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Use my location' })).toBeEnabled();
 });

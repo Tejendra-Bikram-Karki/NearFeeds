@@ -84,3 +84,70 @@ export async function nameArea(lat: number, lng: number): Promise<AreaNames> {
     return { municipality: null, district: null, province: null, countryCode: null };
   }
 }
+
+export type NearbyResult =
+  { ok: true; lat: number; lng: number } | { ok: false; reason: 'denied' | 'unavailable' };
+
+/** Where the last shared position is kept, so each search page does not ask again. */
+const NEARBY_KEY = 'nf:nearby';
+/** A shared position is reused for this long (people move, but not that fast). */
+const NEARBY_MAX_AGE_MS = 10 * 60_000;
+
+/**
+ * The searcher's position for a "near me" search. Asks the browser once
+ * (the browser shows its own permission prompt), reuses a recent answer from
+ * this tab, and never waits forever. Coarse accuracy is enough for a 5 km
+ * search and is much faster and lighter on phones than GPS.
+ */
+export async function nearbyPosition(): Promise<NearbyResult> {
+  if (typeof navigator === 'undefined' || !navigator.geolocation) {
+    return { ok: false, reason: 'unavailable' };
+  }
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(NEARBY_KEY) ?? 'null') as {
+      lat: number;
+      lng: number;
+      at: number;
+    } | null;
+    if (saved && Date.now() - saved.at < NEARBY_MAX_AGE_MS) {
+      return { ok: true, lat: saved.lat, lng: saved.lng };
+    }
+  } catch {
+    // Private mode or a bad value: just ask again.
+  }
+  try {
+    // Skip the wait when the person already said no to this site.
+    const state = await navigator.permissions?.query({ name: 'geolocation' });
+    if (state?.state === 'denied') return { ok: false, reason: 'denied' };
+  } catch {
+    // Older browsers have no Permissions API; asking still works.
+  }
+  return new Promise((resolve) => {
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        // Rounded to about 100 m: plenty for a nearby search, kinder to privacy.
+        const lat = Math.round(pos.coords.latitude * 1e3) / 1e3;
+        const lng = Math.round(pos.coords.longitude * 1e3) / 1e3;
+        try {
+          sessionStorage.setItem(NEARBY_KEY, JSON.stringify({ lat, lng, at: Date.now() }));
+        } catch {
+          // Storage is optional.
+        }
+        resolve({ ok: true, lat, lng });
+      },
+      (err) =>
+        resolve({
+          ok: false,
+          reason: err.code === err.PERMISSION_DENIED ? 'denied' : 'unavailable',
+        }),
+      { enableHighAccuracy: false, timeout: 12_000, maximumAge: NEARBY_MAX_AGE_MS },
+    );
+  });
+}
+
+/** A short, kind sentence for why the search is not around the person. */
+export function nearbyProblem(reason: 'denied' | 'unavailable'): string {
+  return reason === 'denied'
+    ? 'Location is off for NearFeeds, so these results are not around you. Allow location in your browser and press "Use my location", or pick a place.'
+    : 'We could not find your location just now, so these results are not around you. Press "Use my location" to try again, or pick a place.';
+}

@@ -157,6 +157,13 @@ export const eventCheckInSchema = z.object({ attended: z.boolean() });
 
 export const eventCheckoutSchema = z.object({
   idempotencyKey: z.string().trim().min(8).max(100),
+  /** The payer's currency; the fee is converted when a rate is known. */
+  currency: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z]{3}$/)
+    .optional(),
 });
 
 export const adminEventsQuerySchema = z.object({

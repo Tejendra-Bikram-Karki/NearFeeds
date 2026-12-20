@@ -20,7 +20,9 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { ApiError, api } from '../../../../lib/api-client';
 import { useApi } from '../../../../lib/use-api';
+import { openDocument } from '../../../../lib/upload';
 import { useAdminOverview, useCan } from '../admin-shell';
+import { Currencies, SectorRules } from './billing-sectors-fx';
 import { STATUS_TONE, TabBar, dateTime, words } from '../admin-ui';
 
 export interface BillingPackage {
@@ -59,6 +61,10 @@ export interface Order {
   targetId: string | null;
   gatewayRef: string | null;
   payerReference: string | null;
+  proofDocumentId: string | null;
+  baseCurrency: string | null;
+  baseSubtotalMinor: number | null;
+  baseTaxMinor: number | null;
   note: string | null;
   failureReason: string | null;
   paidAt: string | null;
@@ -88,6 +94,8 @@ const SECTIONS = [
   { value: 'orders', label: 'Orders and payments' },
   { value: 'packages', label: 'Packages and prices' },
   { value: 'methods', label: 'Payment methods' },
+  { value: 'sectors', label: 'Sectors' },
+  { value: 'currencies', label: 'Currencies' },
   { value: 'wallets', label: 'Wallets and credits' },
 ] as const;
 type Section = (typeof SECTIONS)[number]['value'];
@@ -145,6 +153,8 @@ export function BillingAdmin() {
       {section === 'orders' ? <Orders onChange={overview.reload} /> : null}
       {section === 'packages' ? <Packages /> : null}
       {section === 'methods' ? <Methods /> : null}
+      {section === 'sectors' ? <SectorRules /> : null}
+      {section === 'currencies' ? <Currencies /> : null}
       {section === 'wallets' ? <Wallets /> : null}
     </div>
   );
@@ -260,6 +270,12 @@ function Orders({ onChange }: { onChange: () => void }) {
                       incl. {money(o.taxMinor, o.currency)} tax
                     </p>
                   ) : null}
+                  {o.baseCurrency ? (
+                    <p className="text-xs text-muted-foreground">
+                      priced at{' '}
+                      {money((o.baseSubtotalMinor ?? 0) + (o.baseTaxMinor ?? 0), o.baseCurrency)}
+                    </p>
+                  ) : null}
                   <Badge tone={STATUS_TONE[o.status] ?? 'neutral'}>
                     {ORDER_STATUS_LABELS[o.status]}
                   </Badge>
@@ -288,6 +304,41 @@ function OrderActions({
   const [to, setTo] = useState<'wallet' | 'original'>('wallet');
 
   const buttons = [];
+  if (o.proofDocumentId) {
+    buttons.push(
+      <Button
+        key="receipt"
+        size="sm"
+        variant="outline"
+        onClick={() => void openDocument(o.proofDocumentId!)}
+      >
+        View receipt
+      </Button>,
+    );
+  }
+  if (
+    o.status === 'pending' &&
+    o.method &&
+    !['wallet', 'bank_transfer'].includes(o.method) &&
+    can(P.ORDERS_VERIFY)
+  ) {
+    buttons.push(
+      <Button
+        key="recheck"
+        size="sm"
+        variant="outline"
+        onClick={() =>
+          void act(
+            `/admin/billing/orders/${o.id}/recheck`,
+            {},
+            `${o.number} checked with the provider.`,
+          )
+        }
+      >
+        Check with provider
+      </Button>,
+    );
+  }
   if (o.status === 'awaiting_verification' && can(P.ORDERS_VERIFY)) {
     buttons.push(
       <Button
@@ -331,7 +382,9 @@ function OrderActions({
                 <option value="wallet">Their NearFeeds wallet (instant)</option>
                 <option value="original">
                   The original payment (
-                  {o.method === 'stripe' ? 'card refund now' : 'record it; send the money yourself'}
+                  {o.method === 'stripe' || o.method === 'paypal'
+                    ? 'refunded through the provider now'
+                    : 'record it; send the money yourself'}
                   )
                 </option>
               </Select>
@@ -691,7 +744,7 @@ function PackageEditor({
 /** The fields each method needs. Secret ones are never shown again once saved. */
 const METHOD_FIELDS: Record<
   PaymentMethod,
-  { key: string; label: string; secret?: boolean; hint?: string }[]
+  { key: string; label: string; secret?: boolean; multiline?: boolean; hint?: string }[]
 > = {
   wallet: [],
   esewa: [
@@ -717,12 +770,39 @@ const METHOD_FIELDS: Record<
       hint: 'Point a Stripe webhook for checkout.session.completed at /api/v1/billing/webhooks/stripe.',
     },
   ],
+  connectips: [
+    {
+      key: 'merchantId',
+      label: 'Merchant ID',
+      hint: 'From NCHL when your merchant account opens.',
+    },
+    { key: 'appId', label: 'App ID' },
+    { key: 'appName', label: 'App name' },
+    { key: 'password', label: 'App password', secret: true },
+    {
+      key: 'privateKey',
+      label: 'Private key (PEM from CREDITOR.pfx)',
+      secret: true,
+      multiline: true,
+      hint: 'Export with: openssl pkcs12 -in CREDITOR.pfx -nocerts -nodes. Register /billing/connectips/return and /billing/connectips/cancelled as the success and failure addresses with NCHL.',
+    },
+  ],
+  paypal: [
+    { key: 'clientId', label: 'Client ID' },
+    { key: 'secret', label: 'Secret', secret: true },
+  ],
   bank_transfer: [
     { key: 'bankName', label: 'Bank name' },
     { key: 'accountName', label: 'Account name' },
     { key: 'accountNumber', label: 'Account number' },
     { key: 'branch', label: 'Branch' },
     { key: 'swift', label: 'SWIFT code (international)' },
+    { key: 'iban', label: 'IBAN or routing number (international)' },
+    {
+      key: 'requireReceipt',
+      label: 'Ask for a receipt upload',
+      hint: 'Type "yes" to require a receipt, "no" to make it optional.',
+    },
   ],
 };
 
@@ -845,13 +925,25 @@ function MethodCard({ gateway: g, onSaved }: { gateway: Gateway; onSaved: () => 
                   : f.hint
               }
             >
-              <Input
-                id={`${g.method}-${f.key}`}
-                type={f.secret ? 'password' : 'text'}
-                autoComplete="off"
-                value={values[f.key] ?? ''}
-                onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}
-              />
+              {f.multiline ? (
+                <Textarea
+                  id={`${g.method}-${f.key}`}
+                  rows={3}
+                  autoComplete="off"
+                  spellCheck={false}
+                  className="font-mono text-xs"
+                  value={values[f.key] ?? ''}
+                  onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}
+                />
+              ) : (
+                <Input
+                  id={`${g.method}-${f.key}`}
+                  type={f.secret ? 'password' : 'text'}
+                  autoComplete="off"
+                  value={values[f.key] ?? ''}
+                  onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}
+                />
+              )}
             </Field>
           ))}
           <Field

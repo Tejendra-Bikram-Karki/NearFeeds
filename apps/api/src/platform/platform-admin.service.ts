@@ -26,6 +26,8 @@ import { SettingsService } from './settings.service';
 const NUMBER_RANGES: Record<string, [number, number]> = {
   ...PLATFORM_SETTING_RANGES,
   [BILLING_SETTINGS.TAX_PERCENT]: [0, 50],
+  [BILLING_SETTINGS.FX_MARKUP_PERCENT]: [0, 20],
+  [BILLING_SETTINGS.FX_REFRESH_HOURS]: [1, 168],
   'billing.default_service_charge_percent': [0, 50],
   'listings.auto_pause_reports': [0, 100],
 };
@@ -75,7 +77,10 @@ export class PlatformAdminService {
       }
     }
     if (Array.isArray(before) && !Array.isArray(value)) throw badRequest('This setting is a list.');
-    if (key === 'import.overpass_urls' && Array.isArray(value)) {
+    if (
+      (key === 'import.overpass_urls' || key === BILLING_SETTINGS.FX_SOURCE_URLS) &&
+      Array.isArray(value)
+    ) {
       const bad = value.filter((u) => typeof u !== 'string' || !isPublicHttpsUrl(u));
       if (bad.length) throw badRequest(`Use public https:// addresses only: ${bad.join(', ')}`);
     }

@@ -143,17 +143,39 @@ export const STARTER_GATEWAYS = [
     sortOrder: 30,
   },
   {
+    method: 'connectips',
+    displayName: 'connectIPS',
+    instructions: 'Pay straight from your account at any bank in Nepal.',
+    publicConfig: { merchantId: '', appId: '', appName: '' },
+    sortOrder: 35,
+  },
+  {
     method: 'stripe',
     displayName: 'Card',
     instructions: 'Pay by Visa, Mastercard or another card, from any country.',
     sortOrder: 40,
   },
   {
+    method: 'paypal',
+    displayName: 'PayPal',
+    instructions: 'Pay with your PayPal balance or a card, from any country.',
+    publicConfig: { clientId: '' },
+    sortOrder: 45,
+  },
+  {
     method: 'bank_transfer',
     displayName: 'Bank transfer or deposit',
     instructions:
-      'Transfer the total to the account below, then enter your transfer reference. We confirm it within one working day.',
-    publicConfig: { bankName: '', accountName: '', accountNumber: '', branch: '', swift: '' },
+      'Transfer the total to the account below, then enter your transfer reference and upload the receipt. We confirm it within one working day.',
+    publicConfig: {
+      bankName: '',
+      accountName: '',
+      accountNumber: '',
+      branch: '',
+      swift: '',
+      iban: '',
+      requireReceipt: 'yes',
+    },
     sortOrder: 50,
   },
 ] as const;

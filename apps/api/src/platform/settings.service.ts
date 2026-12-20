@@ -12,6 +12,7 @@ import {
   type GatedKind,
   type PlatformModule,
   type PublicPlatformConfig,
+  type SectorPaymentRule,
 } from '@nearfeeds/constants';
 import type { Prisma, PrismaClient } from '@nearfeeds/database';
 import { PRISMA } from '../infrastructure/database.module';
@@ -111,9 +112,29 @@ export class SettingsService {
     );
   }
 
-  /** Whether this kind must be paid for before it goes ahead. */
-  async paymentRequired(kind: GatedKind): Promise<boolean> {
-    return (await this.paymentsOpen()) && (await this.bool(REQUIRE_PAYMENT_SETTING[kind]));
+  /** Per-sector payment rules: 'required' or 'free' override the kind's switch. */
+  async sectorRules(): Promise<Record<string, SectorPaymentRule>> {
+    const raw = await this.get<unknown>(BILLING_SETTINGS.SECTOR_RULES, {});
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+    return Object.fromEntries(
+      Object.entries(raw as Record<string, unknown>).filter(
+        (e): e is [string, SectorPaymentRule] => e[1] === 'required' || e[1] === 'free',
+      ),
+    );
+  }
+
+  /**
+   * Whether this kind must be paid for before it goes ahead. Jobs and listings
+   * also follow their sector's rule, so an admin can charge restaurants but
+   * keep community posts free.
+   */
+  async paymentRequired(kind: GatedKind, sectorSlug?: string | null): Promise<boolean> {
+    if (!(await this.paymentsOpen())) return false;
+    if (sectorSlug && (kind === 'listing_post' || kind === 'job_post')) {
+      const rule = (await this.sectorRules())[sectorSlug];
+      if (rule) return rule === 'required';
+    }
+    return this.bool(REQUIRE_PAYMENT_SETTING[kind]);
   }
 
   async premiumEnabled(): Promise<boolean> {

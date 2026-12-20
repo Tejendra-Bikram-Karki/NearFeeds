@@ -57,7 +57,8 @@ export class DocumentsService {
         | 'post_image'
         | 'listing_image'
         | 'event_poster'
-        | 'reel_video';
+        | 'reel_video'
+        | 'payment_proof';
       fileName: string;
       contentType: string;
       sizeBytes: number;
@@ -128,6 +129,25 @@ export class DocumentsService {
     if (!doc) throw notFound('Document not found.');
 
     let allowed = doc.ownerUserId === userId;
+    // Payment receipts: finance staff who check orders (audited).
+    if (!allowed && doc.kind === 'payment_proof') {
+      const platform = await this.access.platformAccess(userId);
+      if (
+        platform.permissions.has(PLATFORM_PERMISSIONS.ORDERS_VERIFY) ||
+        platform.permissions.has(PLATFORM_PERMISSIONS.BILLING_READ)
+      ) {
+        allowed = true;
+        await this.audit.record(
+          {
+            action: AUDIT_ACTIONS.ADMIN_DOCUMENT_VIEWED,
+            actorUserId: userId,
+            targetType: 'document',
+            targetId: doc.id,
+          },
+          meta,
+        );
+      }
+    }
     if (!allowed && doc.kind === 'verification' && doc.organizationId) {
       const org = await this.orgAccess.resolve(userId, doc.organizationId);
       allowed = org?.permissions.has(ORGANIZATION_PERMISSIONS.PROFILE_MANAGE) ?? false;

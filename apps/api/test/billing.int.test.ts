@@ -10,6 +10,7 @@ import {
   PLACES,
   platformAdmin,
   signUpAndLogin,
+  uploadDocument,
 } from './support/harness';
 
 /**
@@ -211,20 +212,43 @@ describe('billing, admin moderation and reports', () => {
     await admin.client
       .patch('/admin/billing/gateways/bank_transfer', {
         enabled: true,
-        publicConfig: { bankName: 'Test Bank', accountName: 'NearFeeds', accountNumber: '0011' },
+        publicConfig: {
+          bankName: 'Test Bank',
+          accountName: 'NearFeeds',
+          accountNumber: '0011',
+          requireReceipt: 'yes',
+        },
       })
       .then(expectStatus(200));
     const details = await e.client
       .post(`/orgs/${e.orgId}/billing/orders/${orderId}/pay`, { method: 'bank_transfer' })
       .then(expectStatus(200));
     expect(details.body.data.next.type).toBe('bank_details');
+    expect(details.body.data.next.receiptRequired).toBe(true);
+    const ref = `NIBL-${randomUUID().slice(0, 8)}`;
+    const noReceipt = await e.client.post(`/orgs/${e.orgId}/billing/orders/${orderId}/pay`, {
+      method: 'bank_transfer',
+      payerReference: ref,
+    });
+    expect(noReceipt.status).toBe(400);
+    const receipt = await uploadDocument(e.client, {
+      kind: 'payment_proof',
+      fileName: 'deposit-slip.pdf',
+      contentType: 'application/pdf',
+    });
     const sent = await e.client
       .post(`/orgs/${e.orgId}/billing/orders/${orderId}/pay`, {
         method: 'bank_transfer',
-        payerReference: 'NIBL-123456',
+        payerReference: ref,
+        proofDocumentId: receipt.id,
       })
       .then(expectStatus(200));
     expect(sent.body.data.order.status).toBe('awaiting_verification');
+    expect(sent.body.data.order.proofDocumentId).toBe(receipt.id);
+    // Finance can open the receipt; another member cannot.
+    await admin.client.get(`/documents/${receipt.id}/download-url`).then(expectStatus(200));
+    const stranger = await signUpAndLogin(h, 'stranger');
+    expect((await stranger.client.get(`/documents/${receipt.id}/download-url`)).status).toBe(404);
 
     const queue = await admin.client
       .get('/admin/billing/orders?status=awaiting_verification')
@@ -360,5 +384,66 @@ describe('billing, admin moderation and reports', () => {
     ).toBe(true);
     // A role with people in it cannot be deleted.
     expect((await admin.client.delete(`/admin/roles/${key}`)).status).toBe(409);
+  });
+
+  it('lets a sector stay free while charging is on', async () => {
+    charging(true);
+    overrides.set(BILLING_SETTINGS.SECTOR_RULES, { jobs: 'free' });
+    try {
+      const e = await employer('sector');
+      const jobId = await draftJob(e, 'sector');
+      const published = await e.client
+        .post(`/orgs/${e.orgId}/jobs/${jobId}/actions`, { action: 'publish' })
+        .then(expectStatus(200));
+      expect(published.body.data.status).toBe('pending_approval');
+    } finally {
+      overrides.delete(BILLING_SETTINGS.SECTOR_RULES);
+    }
+  });
+
+  it('prices an order in the payer currency and re-prices it for the wallet', async () => {
+    charging(true);
+    overrides.set(BILLING_SETTINGS.FX_ENABLED, true);
+    overrides.set(BILLING_SETTINGS.FX_RATES, {
+      base: 'USD',
+      rates: { NPR: 125, EUR: 0.9 },
+      fetchedAt: new Date().toISOString(),
+      source: 'test',
+    });
+    try {
+      const rates = await new Client(h.app).get('/billing/fx').then(expectStatus(200));
+      expect(rates.body.data.rates.NPR).toBe(125);
+
+      const e = await employer('fx');
+      const packages = await new Client(h.app).get('/billing/packages').then(expectStatus(200));
+      const single = packages.body.data.find((p: { code: string }) => p.code === 'job-post-single');
+      const order = await e.client
+        .post(`/orgs/${e.orgId}/billing/checkout`, {
+          packageId: single.id,
+          organizationId: e.orgId,
+          currency: 'USD',
+          idempotencyKey: randomUUID(),
+        })
+        .then(expectStatus(201));
+      expect(order.body.data.currency).toBe('USD');
+      expect(order.body.data.baseCurrency).toBe('NPR');
+      expect(order.body.data.subtotalMinor).toBe(Math.round(single.priceMinor / 125));
+
+      await admin.client
+        .post(`/admin/billing/organizations/${e.orgId}/wallet`, {
+          deltaMinor: single.priceMinor * 2,
+          note: 'Test balance',
+        })
+        .then(expectStatus(200));
+      const paid = await e.client
+        .post(`/orgs/${e.orgId}/billing/orders/${order.body.data.id}/pay`, { method: 'wallet' })
+        .then(expectStatus(200));
+      expect(paid.body.data.order.status).toBe('paid');
+      expect(paid.body.data.order.currency).toBe('NPR');
+      expect(paid.body.data.order.subtotalMinor).toBe(single.priceMinor);
+      expect(paid.body.data.order.baseCurrency).toBeNull();
+    } finally {
+      overrides.delete(BILLING_SETTINGS.FX_RATES);
+    }
   });
 });

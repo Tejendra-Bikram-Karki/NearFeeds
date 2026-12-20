@@ -14,6 +14,7 @@ export * from './messages';
 export * from './geo';
 export * from './walk';
 export * from './earn';
+export * from './currency';
 export * from './billing';
 export * from './reports';
 export * from './platform';

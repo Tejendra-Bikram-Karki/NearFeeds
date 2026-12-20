@@ -7,11 +7,13 @@ import {
   ERROR_CODES,
   type GatedKind,
   GATED_KINDS,
+  METHOD_CURRENCIES,
   NOTIFICATION_TYPES as N,
   PAYMENT_METHODS,
   type PaymentMethod,
   PRODUCT_KIND_LABELS,
   type ProductKind,
+  chargeCurrencyFor,
   formatMinor,
   taxOn,
 } from '@nearfeeds/constants';
@@ -42,7 +44,15 @@ import {
   esewaReadCallback,
   esewaStatus,
 } from './gateways/esewa';
+import {
+  type ConnectIpsCreds,
+  connectIpsForm,
+  connectIpsTxnId,
+  connectIpsValidate,
+} from './gateways/connectips';
 import { khaltiInitiate, khaltiLookup } from './gateways/khalti';
+import { paypalCapture, paypalCreateOrder, paypalRefund } from './gateways/paypal';
+import { FxService } from './fx.service';
 import {
   stripeCreateSession,
   stripeGetSession,
@@ -54,9 +64,6 @@ import { PromotionService } from './promotion.service';
 
 type Tx = Prisma.TransactionClient;
 type OrderRow = Prisma.OrderGetPayload<object>;
-
-/** Gateways that only take Nepali rupees. */
-const NPR_ONLY = new Set<PaymentMethod>(['esewa', 'khalti']);
 
 export interface GatewayConfig {
   method: PaymentMethod;
@@ -73,7 +80,12 @@ export type NextStep =
   | { type: 'done' }
   | { type: 'redirect'; url: string }
   | { type: 'form'; url: string; fields: Record<string, string> }
-  | { type: 'bank_details'; details: Record<string, string>; instructions: string | null };
+  | {
+      type: 'bank_details';
+      details: Record<string, string>;
+      instructions: string | null;
+      receiptRequired: boolean;
+    };
 
 const ORDER_SELECT = {
   id: true,
@@ -88,6 +100,10 @@ const ORDER_SELECT = {
   taxMinor: true,
   totalMinor: true,
   currency: true,
+  baseCurrency: true,
+  baseSubtotalMinor: true,
+  baseTaxMinor: true,
+  fxRate: true,
   status: true,
   method: true,
   targetType: true,
@@ -110,6 +126,15 @@ const ORDER_SELECT = {
  * paid by people who host without an organization).
  */
 export type OrderScope = { orgId: string } | { userId: string };
+
+/** What a provider sent back to the return page (checked again with the provider). */
+export interface ConfirmParams {
+  data?: string | undefined;
+  pidx?: string | undefined;
+  session_id?: string | undefined;
+  token?: string | undefined;
+  TXNID?: string | undefined;
+}
 
 const scopeWhere = (scope: OrderScope): Prisma.OrderWhereInput =>
   'orgId' in scope
@@ -140,6 +165,7 @@ export class BillingService {
     private readonly audit: AuditService,
     private readonly notifications: NotificationsService,
     private readonly promotion: PromotionService,
+    private readonly fx: FxService,
   ) {
     // A key just for payment secrets, derived from the server's secret key.
     this.key = Buffer.from(
@@ -192,6 +218,16 @@ export class BillingService {
       case 'khalti':
       case 'stripe':
         return Boolean(g.secrets['secretKey']);
+      case 'paypal':
+        return Boolean(g.publicConfig['clientId'] && g.secrets['secret']);
+      case 'connectips':
+        return Boolean(
+          g.publicConfig['merchantId'] &&
+          g.publicConfig['appId'] &&
+          g.publicConfig['appName'] &&
+          g.secrets['privateKey'] &&
+          g.secrets['password'],
+        );
       case 'bank_transfer':
         return Boolean(g.publicConfig['accountNumber'] || g.instructions);
     }
@@ -204,15 +240,35 @@ export class BillingService {
     return { secretKey, productCode };
   }
 
+  private connectIpsCreds(g: GatewayConfig): ConnectIpsCreds {
+    return {
+      merchantId: g.publicConfig['merchantId'] ?? '',
+      appId: g.publicConfig['appId'] ?? '',
+      appName: g.publicConfig['appName'] ?? '',
+      privateKey: (g.secrets['privateKey'] ?? '').replace(/\\n/g, '\n'),
+      password: g.secrets['password'] ?? '',
+    };
+  }
+
+  private paypalCreds(g: GatewayConfig) {
+    return {
+      mode: g.mode,
+      clientId: g.publicConfig['clientId'] ?? '',
+      secret: g.secrets['secret'] ?? '',
+    };
+  }
+
   /** What the pricing and checkout pages need: switches, tax and usable methods. */
   async publicConfig() {
-    const [paymentsOpen, premiumEnabled, taxPercent, taxLabel, gateways] = await Promise.all([
-      this.settings.paymentsOpen(),
-      this.settings.premiumEnabled(),
-      this.settings.number(BILLING_SETTINGS.TAX_PERCENT),
-      this.settings.get<string>(BILLING_SETTINGS.TAX_LABEL, 'Tax'),
-      this.gateways(),
-    ]);
+    const [paymentsOpen, premiumEnabled, taxPercent, taxLabel, gateways, sectorRules] =
+      await Promise.all([
+        this.settings.paymentsOpen(),
+        this.settings.premiumEnabled(),
+        this.settings.number(BILLING_SETTINGS.TAX_PERCENT),
+        this.settings.get<string>(BILLING_SETTINGS.TAX_LABEL, 'Tax'),
+        this.gateways(),
+        this.settings.sectorRules(),
+      ]);
     const required = Object.fromEntries(
       await Promise.all(GATED_KINDS.map(async (k) => [k, await this.settings.paymentRequired(k)])),
     ) as Record<GatedKind, boolean>;
@@ -220,6 +276,7 @@ export class BillingService {
       paymentsOpen,
       premiumEnabled,
       required,
+      sectorRules,
       taxPercent,
       taxLabel,
       methods: gateways
@@ -229,7 +286,9 @@ export class BillingService {
           displayName: g.displayName,
           instructions: g.instructions,
           mode: g.mode,
-          currencies: NPR_ONLY.has(g.method) ? ['NPR'] : null,
+          currencies: METHOD_CURRENCIES[g.method] ?? null,
+          receiptRequired:
+            g.method === 'bank_transfer' ? g.publicConfig['requireReceipt'] === 'yes' : false,
         })),
     };
   }
@@ -244,20 +303,33 @@ export class BillingService {
   // --- Credits and the publishing gate ----------------------------------------
 
   /** Usable credits of a kind (not expired, some left). */
-  private creditWhere(orgId: string, kind: ProductKind): Prisma.BillingCreditWhereInput {
+  private creditWhere(
+    orgId: string,
+    kind: ProductKind,
+    sectorSlug?: string | null,
+  ): Prisma.BillingCreditWhereInput {
     return {
       organizationId: orgId,
       kind,
       remaining: { gt: 0 },
-      OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
+      AND: [
+        { OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] },
+        // Sector-only credits work in their own sector; general ones everywhere.
+        { OR: [{ sectorSlug: null }, ...(sectorSlug ? [{ sectorSlug }] : [])] },
+      ],
     };
   }
 
   /** Takes one credit, soonest to expire first. Returns it, or null when there is none. */
-  async useCredit(tx: Tx, orgId: string, kind: ProductKind) {
+  async useCredit(tx: Tx, orgId: string, kind: ProductKind, sectorSlug?: string | null) {
     const credits = await tx.billingCredit.findMany({
-      where: this.creditWhere(orgId, kind),
-      orderBy: [{ expiresAt: { sort: 'asc', nulls: 'last' } }, { createdAt: 'asc' }],
+      where: this.creditWhere(orgId, kind, sectorSlug),
+      // Sector-only credits first, so general ones stay free for other sectors.
+      orderBy: [
+        { sectorSlug: { sort: 'asc', nulls: 'last' } },
+        { expiresAt: { sort: 'asc', nulls: 'last' } },
+        { createdAt: 'asc' },
+      ],
       take: 5,
     });
     for (const c of credits) {
@@ -281,12 +353,17 @@ export class BillingService {
     listing: { id: string; paidAt: Date | null; publishedAt: Date | null },
     kind: 'job_post' | 'listing_post',
   ): Promise<'free' | 'covered' | 'payment_required'> {
-    if (!(await this.settings.paymentRequired(kind))) return 'free';
+    const sector = await tx.listing.findUnique({
+      where: { id: listing.id },
+      select: { sector: { select: { slug: true } } },
+    });
+    const sectorSlug = sector?.sector.slug ?? null;
+    if (!(await this.settings.paymentRequired(kind, sectorSlug))) return 'free';
     // Paid and not yet used for a live run (for example declined, then fixed).
     if (listing.paidAt && (!listing.publishedAt || listing.publishedAt < listing.paidAt)) {
       return 'covered';
     }
-    const credit = await this.useCredit(tx, orgId, kind);
+    const credit = await this.useCredit(tx, orgId, kind, sectorSlug);
     if (!credit) return 'payment_required';
     await tx.listing.update({ where: { id: listing.id }, data: { paidAt: new Date() } });
     return 'covered';
@@ -386,6 +463,86 @@ export class BillingService {
 
   // --- Checkout ---------------------------------------------------------------
 
+  /**
+   * The amounts an order is charged in. When the payer's currency differs and
+   * a rate is known, the price is converted and the original kept as the base.
+   */
+  private async priced(subtotal: number, tax: number, currency: string, wanted?: string) {
+    const to = wanted?.toUpperCase();
+    const plain = {
+      subtotalMinor: subtotal,
+      taxMinor: tax,
+      totalMinor: subtotal + tax,
+      currency,
+      baseCurrency: null,
+      baseSubtotalMinor: null,
+      baseTaxMinor: null,
+      fxRate: null,
+    };
+    if (!to || to === currency) return plain;
+    const [s, t] = await Promise.all([
+      this.fx.quote(subtotal, currency, to),
+      this.fx.quote(tax, currency, to),
+    ]);
+    if (!s || !t) return plain;
+    return {
+      subtotalMinor: s.minor,
+      taxMinor: t.minor,
+      totalMinor: s.minor + t.minor,
+      currency: to,
+      baseCurrency: currency,
+      baseSubtotalMinor: subtotal,
+      baseTaxMinor: tax,
+      fxRate: s.rate,
+    };
+  }
+
+  /**
+   * Re-prices an unpaid order into the currency a payment method needs (eSewa
+   * takes rupees only, a wallet holds one currency), always from the original price.
+   */
+  private async requote<
+    O extends Pick<
+      OrderRow,
+      | 'id'
+      | 'currency'
+      | 'subtotalMinor'
+      | 'taxMinor'
+      | 'baseCurrency'
+      | 'baseSubtotalMinor'
+      | 'baseTaxMinor'
+    >,
+  >(order: O, to: string): Promise<O> {
+    if (order.currency === to) return order;
+    const baseCurrency = order.baseCurrency ?? order.currency;
+    const baseSubtotal = order.baseSubtotalMinor ?? order.subtotalMinor;
+    const baseTax = order.baseTaxMinor ?? order.taxMinor;
+    const [s, t] = await Promise.all([
+      this.fx.quote(baseSubtotal, baseCurrency, to, true),
+      this.fx.quote(baseTax, baseCurrency, to, true),
+    ]);
+    if (!s || !t) {
+      throw badRequest(`This method takes ${to} only and no exchange rate is available right now.`);
+    }
+    const back = to === baseCurrency;
+    const data = {
+      currency: to,
+      subtotalMinor: s.minor,
+      taxMinor: t.minor,
+      totalMinor: s.minor + t.minor,
+      baseCurrency: back ? null : baseCurrency,
+      baseSubtotalMinor: back ? null : baseSubtotal,
+      baseTaxMinor: back ? null : baseTax,
+      fxRate: back ? null : s.rate,
+    };
+    const moved = await this.prisma.order.updateMany({
+      where: { id: order.id, status: 'pending' },
+      data,
+    });
+    if (moved.count !== 1) throw conflict('This order can no longer be paid.');
+    return { ...order, ...data };
+  }
+
   /** Creates an order (or returns the one already made with this idempotency key). */
   async checkout(
     user: { id: string },
@@ -409,6 +566,7 @@ export class BillingService {
     let currency: string;
     let quantity = 1;
     let packageId: string | null = null;
+    let packageSector: string | null = null;
     if (input.kind === 'wallet_topup') {
       kind = 'wallet_topup';
       const wallet = await this.prisma.wallet.findUnique({ where: { organizationId: orgId } });
@@ -424,6 +582,7 @@ export class BillingService {
       currency = pkg.currency;
       quantity = pkg.quantity;
       packageId = pkg.id;
+      packageSector = pkg.sectorSlug;
       if (kind === 'wallet_topup') {
         throw badRequest('Top up the wallet with an amount instead.');
       }
@@ -451,6 +610,9 @@ export class BillingService {
         },
       });
       if (!listing) throw notFound('Job or listing not found.');
+      if (packageSector && packageSector !== listing.sector.slug) {
+        throw badRequest('This package is for another sector. Choose one for this listing.');
+      }
       const isJob = Boolean(listing.job);
       const fits = isJob
         ? kind === 'job_post' || kind === 'premium_job'
@@ -463,6 +625,7 @@ export class BillingService {
 
     const taxPercent = await this.settings.number(BILLING_SETTINGS.TAX_PERCENT);
     const tax = kind === 'wallet_topup' ? 0 : taxOn(subtotal, taxPercent);
+    const price = await this.priced(subtotal, tax, currency, input.currency);
     const order = await this.prisma.$transaction(async (tx) => {
       const created = await tx.order.create({
         data: {
@@ -472,10 +635,7 @@ export class BillingService {
           kind,
           title,
           quantity,
-          subtotalMinor: subtotal,
-          taxMinor: tax,
-          totalMinor: subtotal + tax,
-          currency,
+          ...price,
           targetType: input.targetType ?? null,
           targetId: input.targetId ?? null,
           idempotencyKey: `${user.id}:${input.idempotencyKey}`,
@@ -490,7 +650,14 @@ export class BillingService {
           organizationId: orgId,
           targetType: 'order',
           targetId: created.id,
-          metadata: { kind, total: created.totalMinor, currency },
+          metadata: {
+            kind,
+            total: created.totalMinor,
+            currency: created.currency,
+            ...(price.baseCurrency
+              ? { baseCurrency: price.baseCurrency, fxRate: price.fxRate }
+              : {}),
+          },
         },
         meta,
         tx,
@@ -514,6 +681,7 @@ export class BillingService {
     input: { kind: 'event_hosting'; targetType: 'event'; targetId: string; label: string },
     idempotencyKey: string,
     meta: RequestMeta,
+    currency?: string,
   ) {
     if (!(await this.settings.paymentsOpen())) {
       throw conflict('Payments are switched off. Everything on NearFeeds is free right now.');
@@ -546,6 +714,7 @@ export class BillingService {
     if (!pkg) throw conflict('The hosting fee is not on sale right now. Try again later.');
     const taxPercent = await this.settings.number(BILLING_SETTINGS.TAX_PERCENT);
     const tax = taxOn(pkg.priceMinor, taxPercent);
+    const price = await this.priced(pkg.priceMinor, tax, pkg.currency, currency);
     const order = await this.prisma.$transaction(async (tx) => {
       const created = await tx.order.create({
         data: {
@@ -555,10 +724,7 @@ export class BillingService {
           kind: input.kind,
           title: `${pkg.name}: ${input.label}`.slice(0, 150),
           quantity: 1,
-          subtotalMinor: pkg.priceMinor,
-          taxMinor: tax,
-          totalMinor: pkg.priceMinor + tax,
-          currency: pkg.currency,
+          ...price,
           targetType: input.targetType,
           targetId: input.targetId,
           idempotencyKey: key,
@@ -622,7 +788,7 @@ export class BillingService {
   ): Promise<{ order: ReturnType<typeof shapeOrder>; next: NextStep }> {
     if (!(await this.settings.paymentsOpen())) throw conflict('Payments are switched off.');
     const orgId = scopeOrg(scope);
-    const order = await this.prisma.order.findFirst({
+    let order = await this.prisma.order.findFirst({
       where: { id: orderId, ...scopeWhere(scope) },
       select: ORDER_SELECT,
     });
@@ -640,15 +806,23 @@ export class BillingService {
     if (!gateway || !gateway.enabled || !BillingService.ready(gateway)) {
       throw badRequest('This payment method is not available.');
     }
-    if (NPR_ONLY.has(gateway.method) && order.currency !== 'NPR') {
-      throw badRequest(`${gateway.displayName} takes Nepali rupees only.`);
-    }
     if (order.kind === 'wallet_topup' && gateway.method === 'wallet') {
       throw badRequest('Top up the wallet with another method.');
     }
     if (gateway.method === 'wallet' && !orgId) {
       throw badRequest('The wallet belongs to an organization. Choose another way to pay.');
     }
+    // Charge in a currency this method takes: the wallet's own, or rupees for
+    // Nepali gateways, converted from the original price.
+    const walletCurrency =
+      gateway.method === 'wallet'
+        ? ((await this.prisma.wallet.findUnique({ where: { organizationId: orgId! } }))?.currency ??
+          'NPR')
+        : null;
+    order = await this.requote(
+      order,
+      walletCurrency ?? chargeCurrencyFor(gateway.method, order.currency),
+    );
 
     switch (gateway.method) {
       case 'wallet': {
@@ -742,7 +916,54 @@ export class BillingService {
           next: { type: 'redirect', url: session.url },
         };
       }
+      case 'connectips': {
+        const txnId = connectIpsTxnId(order.number);
+        const form = connectIpsForm({
+          mode: gateway.mode,
+          creds: this.connectIpsCreds(gateway),
+          txnId,
+          referenceId: txnId,
+          totalMinor: order.totalMinor,
+          remarks: shapeOrder(order).number,
+          particulars: order.title,
+          gatewayUrl: gateway.publicConfig['gatewayUrl'],
+        });
+        await this.prisma.order.update({
+          where: { id: order.id },
+          data: { method: 'connectips', gatewayRef: txnId },
+        });
+        return {
+          order: await this.getOrder(scope, orderId),
+          next: { type: 'form', url: form.url, fields: form.fields },
+        };
+      }
+      case 'paypal': {
+        let started: { id: string; approveUrl: string };
+        try {
+          started = await paypalCreateOrder({
+            ...this.paypalCreds(gateway),
+            orderId: order.id,
+            title: order.title,
+            totalMinor: order.totalMinor,
+            currency: order.currency,
+            returnUrl: this.returnUrl(scope, order.id, 'paypal'),
+            cancelUrl: this.returnUrl(scope, order.id, 'paypal', 'cancelled'),
+          });
+        } catch (error) {
+          this.logger.warn({ err: error, orderId }, 'PayPal could not start a payment');
+          throw this.gatewayDown('PayPal');
+        }
+        await this.prisma.order.update({
+          where: { id: order.id },
+          data: { method: 'paypal', gatewayRef: started.id },
+        });
+        return {
+          order: await this.getOrder(scope, orderId),
+          next: { type: 'redirect', url: started.approveUrl },
+        };
+      }
       case 'bank_transfer': {
+        const receiptRequired = gateway.publicConfig['requireReceipt'] === 'yes';
         if (!input.payerReference) {
           // First step: show the account details.
           await this.prisma.order.update({
@@ -753,14 +974,27 @@ export class BillingService {
             order: await this.getOrder(scope, orderId),
             next: {
               type: 'bank_details',
-              details: gateway.publicConfig,
+              details: Object.fromEntries(
+                Object.entries(gateway.publicConfig).filter(
+                  ([k, v]) => v && !['requireReceipt'].includes(k),
+                ),
+              ),
               instructions: gateway.instructions,
+              receiptRequired,
             },
           };
         }
+        if (receiptRequired && !input.proofDocumentId) {
+          throw badRequest('Upload a photo or PDF of the receipt or deposit slip.');
+        }
         if (input.proofDocumentId) {
           const doc = await this.prisma.document.findFirst({
-            where: { id: input.proofDocumentId, ownerUserId: user.id },
+            where: {
+              id: input.proofDocumentId,
+              ownerUserId: user.id,
+              kind: 'payment_proof',
+              status: 'ready',
+            },
             select: { id: true },
           });
           if (!doc) throw badRequest('Upload the receipt again.');
@@ -811,15 +1045,7 @@ export class BillingService {
    * Confirms a payment with its provider after the customer comes back. Safe to
    * call again: a paid order stays paid and is fulfilled once.
    */
-  async confirm(
-    scope: OrderScope,
-    orderId: string,
-    params: {
-      data?: string | undefined;
-      pidx?: string | undefined;
-      session_id?: string | undefined;
-    },
-  ) {
+  async confirm(scope: OrderScope, orderId: string, params: ConfirmParams) {
     const orgId = scopeOrg(scope);
     const order = await this.prisma.order.findFirst({
       where: { id: orderId, ...scopeWhere(scope) },
@@ -862,11 +1088,7 @@ export class BillingService {
   private async verifyWithGateway(
     gateway: GatewayConfig,
     order: Pick<OrderRow, 'id' | 'totalMinor' | 'currency' | 'gatewayRef'>,
-    params: {
-      data?: string | undefined;
-      pidx?: string | undefined;
-      session_id?: string | undefined;
-    },
+    params: ConfirmParams,
   ): Promise<{
     paid: boolean;
     failed: boolean;
@@ -964,6 +1186,53 @@ export class BillingService {
           }
           return none;
         }
+        case 'paypal': {
+          const id = order.gatewayRef;
+          if (!id || (params.token && params.token !== id)) return none;
+          const r = await paypalCapture({ ...this.paypalCreds(gateway), paypalOrderId: id });
+          if (
+            r.status === 'COMPLETED' &&
+            r.customId === order.id &&
+            r.amountMinor === order.totalMinor &&
+            r.currency === order.currency
+          ) {
+            return { paid: true, failed: false, ref: id, data: { captureId: r.captureId } };
+          }
+          if (r.status === 'VOIDED') {
+            return {
+              paid: false,
+              failed: true,
+              ref: null,
+              data: {},
+              reason: 'PayPal says VOIDED.',
+            };
+          }
+          return none;
+        }
+        case 'connectips': {
+          const txnId = order.gatewayRef;
+          if (!txnId || (params.TXNID && params.TXNID !== txnId)) return none;
+          const r = await connectIpsValidate({
+            mode: gateway.mode,
+            creds: this.connectIpsCreds(gateway),
+            referenceId: txnId,
+            totalMinor: order.totalMinor,
+            validateUrl: gateway.publicConfig['validateUrl'],
+          });
+          if (r.status === 'SUCCESS') {
+            return { paid: true, failed: false, ref: txnId, data: { statusDesc: r.description } };
+          }
+          if (r.status === 'FAILED') {
+            return {
+              paid: false,
+              failed: true,
+              ref: null,
+              data: {},
+              reason: `connectIPS says ${r.description ?? 'FAILED'}.`,
+            };
+          }
+          return none;
+        }
         default:
           return none;
       }
@@ -1023,6 +1292,8 @@ export class BillingService {
       | 'targetType'
       | 'targetId'
       | 'title'
+      | 'baseCurrency'
+      | 'baseSubtotalMinor'
     >,
     payment: {
       method: string;
@@ -1049,22 +1320,49 @@ export class BillingService {
     const debit = payment.debitAccount ?? `gateway:${payment.method}`;
     if (order.totalMinor > 0) {
       if (order.kind === 'wallet_topup') {
-        const wallet = await this.walletFor(tx, order.organizationId!, order.currency);
-        await this.moveWallet(tx, wallet.id, order.subtotalMinor, 'topup', {
+        // A top-up paid in another currency adds the amount asked for, in the
+        // wallet's own currency; the exchange runs through an FX account.
+        const walletCurrency = order.baseCurrency ?? order.currency;
+        const walletAmount = order.baseSubtotalMinor ?? order.subtotalMinor;
+        const wallet = await this.walletFor(tx, order.organizationId!, walletCurrency);
+        await this.moveWallet(tx, wallet.id, walletAmount, 'topup', {
           orderId: order.id,
           createdById: order.userId,
           note: 'Top-up',
         });
-        await tx.ledgerEntry.create({
-          data: {
-            orderId: order.id,
-            debit,
-            credit: `wallet:${wallet.id}`,
-            amountMinor: order.subtotalMinor,
-            currency: order.currency,
-            memo: order.title.slice(0, 200),
-          },
-        });
+        if (order.baseCurrency) {
+          await tx.ledgerEntry.createMany({
+            data: [
+              {
+                orderId: order.id,
+                debit,
+                credit: `fx:${order.currency}`,
+                amountMinor: order.subtotalMinor,
+                currency: order.currency,
+                memo: order.title.slice(0, 200),
+              },
+              {
+                orderId: order.id,
+                debit: `fx:${order.currency}`,
+                credit: `wallet:${wallet.id}`,
+                amountMinor: walletAmount,
+                currency: walletCurrency,
+                memo: order.title.slice(0, 200),
+              },
+            ],
+          });
+        } else {
+          await tx.ledgerEntry.create({
+            data: {
+              orderId: order.id,
+              debit,
+              credit: `wallet:${wallet.id}`,
+              amountMinor: order.subtotalMinor,
+              currency: order.currency,
+              memo: order.title.slice(0, 200),
+            },
+          });
+        }
       } else {
         if (order.subtotalMinor > 0) {
           await tx.ledgerEntry.create({
@@ -1154,6 +1452,7 @@ export class BillingService {
             kind,
             remaining: order.quantity,
             adViews: pkg?.adViews ?? null,
+            sectorSlug: pkg?.sectorSlug ?? null,
             orderId: order.id,
             expiresAt: pkg?.durationDays
               ? new Date(Date.now() + pkg.durationDays * 86_400_000)
@@ -1359,6 +1658,39 @@ export class BillingService {
     return this.adminOrder(orderId);
   }
 
+  /**
+   * Asks the provider again about an unpaid order, for payers who closed the
+   * tab before coming back. Safe to repeat.
+   */
+  async recheck(orderId: string) {
+    const order = await this.prisma.order.findUnique({
+      where: { id: orderId },
+      select: { organizationId: true, userId: true, status: true, method: true },
+    });
+    if (!order) throw notFound('Order not found.');
+    if (order.status === 'pending' && order.method) {
+      await this.confirm(
+        order.organizationId ? { orgId: order.organizationId } : { userId: order.userId },
+        orderId,
+        {},
+      );
+    }
+    return this.adminOrder(orderId);
+  }
+
+  /**
+   * connectIPS sends payers to one fixed address with ?TXNID=. This finds the
+   * payer's own order so the browser can go on to its usual return page.
+   */
+  async findConnectIpsOrder(userId: string, txnId: string) {
+    const order = await this.prisma.order.findFirst({
+      where: { method: 'connectips', gatewayRef: txnId, userId },
+      select: { id: true, organizationId: true, targetId: true, kind: true },
+    });
+    if (!order) throw notFound('Order not found.');
+    return order;
+  }
+
   async adminOrder(orderId: string) {
     const order = await this.prisma.order.findUnique({
       where: { id: orderId },
@@ -1396,6 +1728,24 @@ export class BillingService {
     if (input.to === 'wallet' && !order.organizationId)
       throw badRequest('This order has no organization.');
 
+    if (input.to === 'original' && order.method === 'paypal') {
+      const gateway = (await this.gateways()).find((g) => g.method === 'paypal');
+      const captureId = (order.gatewayData as { captureId?: string } | null)?.captureId;
+      if (!gateway || !BillingService.ready(gateway) || !captureId)
+        throw conflict('PayPal details for this payment are missing.');
+      try {
+        await paypalRefund({
+          ...this.paypalCreds(gateway),
+          captureId,
+          amountMinor: order.totalMinor,
+          currency: order.currency,
+          orderId: order.id,
+        });
+      } catch (error) {
+        this.logger.warn({ err: error, orderId }, 'PayPal refund failed');
+        throw this.gatewayDown('PayPal');
+      }
+    }
     if (input.to === 'original' && order.method === 'stripe') {
       const gateway = (await this.gateways()).find((g) => g.method === 'stripe');
       const intent = (order.gatewayData as { paymentIntent?: string } | null)?.paymentIntent;
@@ -1422,30 +1772,52 @@ export class BillingService {
       if (claimed.count !== 1) throw conflict('This order was already refunded.');
       if (order.kind === 'wallet_topup') {
         // Take the topped-up money back out of the wallet.
-        const wallet = await this.walletFor(tx, order.organizationId!, order.currency);
-        await this.moveWallet(tx, wallet.id, -order.subtotalMinor, 'refund', {
-          orderId: order.id,
-          createdById: actorId,
-          note: input.note ?? 'Top-up refunded',
-        });
+        const wallet = await this.walletFor(
+          tx,
+          order.organizationId!,
+          order.baseCurrency ?? order.currency,
+        );
+        await this.moveWallet(
+          tx,
+          wallet.id,
+          -(order.baseSubtotalMinor ?? order.subtotalMinor),
+          'refund',
+          {
+            orderId: order.id,
+            createdById: actorId,
+            note: input.note ?? 'Top-up refunded',
+          },
+        );
       }
       let creditAccount = `gateway:${order.method ?? 'manual'}`;
+      let ledgerAmount = order.totalMinor;
+      let ledgerCurrency = order.currency;
       if (input.to === 'wallet') {
-        const wallet = await this.walletFor(tx, order.organizationId!, order.currency);
-        await this.moveWallet(tx, wallet.id, order.totalMinor, 'refund', {
+        // A converted order goes back to the wallet at the price it was set at.
+        const wallet = await this.walletFor(
+          tx,
+          order.organizationId!,
+          order.baseCurrency ?? order.currency,
+        );
+        const back = order.baseCurrency
+          ? (order.baseSubtotalMinor ?? 0) + (order.baseTaxMinor ?? 0)
+          : order.totalMinor;
+        await this.moveWallet(tx, wallet.id, back, 'refund', {
           orderId: order.id,
           createdById: actorId,
           note: input.note ?? `Refund for ${order.title}`,
         });
         creditAccount = `wallet:${wallet.id}`;
+        ledgerAmount = back;
+        ledgerCurrency = wallet.currency;
       }
       await tx.ledgerEntry.create({
         data: {
           orderId: order.id,
           debit: 'refunds',
           credit: creditAccount,
-          amountMinor: order.totalMinor,
-          currency: order.currency,
+          amountMinor: ledgerAmount,
+          currency: ledgerCurrency,
           memo: `Refund: ${order.title}`.slice(0, 200),
           createdById: actorId,
         },
@@ -1476,7 +1848,7 @@ export class BillingService {
           title: 'Refund issued',
           body:
             input.to === 'wallet'
-              ? `${formatMinor(order.totalMinor, order.currency)} for ${order.title} is back in your NearFeeds wallet.`
+              ? `${formatMinor(ledgerAmount, ledgerCurrency)} for ${order.title} is back in your NearFeeds wallet.`
               : `${formatMinor(order.totalMinor, order.currency)} for ${order.title} was refunded to your original payment method.`,
           link: order.organizationId ? `/employer/${order.organizationId}/billing` : null,
           email: true,
@@ -1723,6 +2095,100 @@ export class BillingService {
       );
     });
     return (await this.adminGateways()).find((g) => g.method === method);
+  }
+
+  // --- Sectors and currencies (admin) ------------------------------------------------
+
+  async adminSectorRules() {
+    const [sectors, rules] = await Promise.all([
+      this.prisma.sector.findMany({
+        select: { slug: true, name: true, isActive: true },
+        orderBy: { sortOrder: 'asc' },
+      }),
+      this.settings.sectorRules(),
+    ]);
+    return sectors.map((s) => ({ ...s, rule: rules[s.slug] ?? 'inherit' }));
+  }
+
+  /** 'inherit' removes a sector's rule so it follows the kind's switch again. */
+  async saveSectorRules(
+    actorId: string,
+    rules: Record<string, 'inherit' | 'required' | 'free'>,
+    meta: RequestMeta,
+  ) {
+    const known = new Set(
+      (await this.prisma.sector.findMany({ select: { slug: true } })).map((s) => s.slug),
+    );
+    const before = await this.settings.sectorRules();
+    const after = { ...before };
+    for (const [slug, rule] of Object.entries(rules)) {
+      if (!known.has(slug)) continue;
+      if (rule === 'inherit') delete after[slug];
+      else after[slug] = rule;
+    }
+    await this.prisma.$transaction(async (tx) => {
+      await this.settings.set(BILLING_SETTINGS.SECTOR_RULES, after, tx);
+      await this.audit.record(
+        {
+          action: AUDIT_ACTIONS.SETTING_CHANGED,
+          actorUserId: actorId,
+          targetType: 'setting',
+          targetId: BILLING_SETTINGS.SECTOR_RULES,
+          metadata: { before, after },
+        },
+        meta,
+        tx,
+      );
+    });
+    return this.adminSectorRules();
+  }
+
+  async adminFx() {
+    const [rates, overrides, enabled, markupPercent, currencies] = await Promise.all([
+      this.fx.table(),
+      this.settings.get<Record<string, number>>(BILLING_SETTINGS.FX_OVERRIDES, {}),
+      this.fx.enabled(),
+      this.fx.markupPercent(),
+      this.fx.chargeCurrencies(),
+    ]);
+    return { enabled, markupPercent, currencies, overrides, rates };
+  }
+
+  async saveFxOverrides(
+    actorId: string,
+    overrides: Record<string, number | null>,
+    meta: RequestMeta,
+  ) {
+    const before = await this.settings.get<Record<string, number>>(
+      BILLING_SETTINGS.FX_OVERRIDES,
+      {},
+    );
+    const after: Record<string, number> = { ...before };
+    for (const [k, v] of Object.entries(overrides)) {
+      if (v === null) delete after[k];
+      else after[k] = v;
+    }
+    await this.prisma.$transaction(async (tx) => {
+      await this.settings.set(BILLING_SETTINGS.FX_OVERRIDES, after, tx);
+      await this.audit.record(
+        {
+          action: AUDIT_ACTIONS.SETTING_CHANGED,
+          actorUserId: actorId,
+          targetType: 'setting',
+          targetId: BILLING_SETTINGS.FX_OVERRIDES,
+          metadata: { before, after },
+        },
+        meta,
+        tx,
+      );
+    });
+    return this.adminFx();
+  }
+
+  async refreshFx() {
+    const table = await this.fx.refresh();
+    if (!table) throw this.gatewayDown('Every exchange rate source');
+    return this.adminFx();
   }
 
   /** Orders still waiting for a gateway after their time are closed (worker or admin). */

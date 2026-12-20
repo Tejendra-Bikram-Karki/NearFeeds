@@ -760,6 +760,7 @@ enum DocumentKind {
   listing_image
   reel_video
   event_poster
+  payment_proof
 
   @@schema("talent")
 }
@@ -1977,39 +1978,45 @@ model PaymentGateway {
 /// A purchase. Price, tax and package are copied in, so later price changes
 /// never alter what someone paid (SRS 24.2).
 model Order {
-  id              String      @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  number          BigInt      @unique @default(autoincrement())
-  userId          String      @map("user_id") @db.Uuid
-  organizationId  String?     @map("organization_id") @db.Uuid
-  packageId       String?     @map("package_id") @db.Uuid
-  kind            ProductKind
-  title           String      @db.VarChar(150)
-  quantity        Int         @default(1)
-  subtotalMinor   Int         @map("subtotal_minor")
-  taxMinor        Int         @default(0) @map("tax_minor")
-  totalMinor      Int         @map("total_minor")
-  currency        String      @db.Char(3)
-  status          OrderStatus @default(pending)
-  method          String?     @db.VarChar(20)
+  id                String      @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  number            BigInt      @unique @default(autoincrement())
+  userId            String      @map("user_id") @db.Uuid
+  organizationId    String?     @map("organization_id") @db.Uuid
+  packageId         String?     @map("package_id") @db.Uuid
+  kind              ProductKind
+  title             String      @db.VarChar(150)
+  quantity          Int         @default(1)
+  subtotalMinor     Int         @map("subtotal_minor")
+  taxMinor          Int         @default(0) @map("tax_minor")
+  totalMinor        Int         @map("total_minor")
+  currency          String      @db.Char(3)
+  /// The price as set, before converting into the payer's currency. Null when not converted.
+  baseCurrency      String?     @map("base_currency") @db.Char(3)
+  baseSubtotalMinor Int?        @map("base_subtotal_minor")
+  baseTaxMinor      Int?        @map("base_tax_minor")
+  /// Units of the charged currency per unit of the base currency, markup included.
+  fxRate            Float?      @map("fx_rate")
+  status            OrderStatus @default(pending)
+  method            String?     @db.VarChar(20)
   /// The job, listing or ad this order pays for or boosts.
-  targetType      String?     @map("target_type") @db.VarChar(20)
-  targetId        String?     @map("target_id") @db.Uuid
-  idempotencyKey  String      @unique @map("idempotency_key") @db.VarChar(100)
+  targetType        String?     @map("target_type") @db.VarChar(20)
+  targetId          String?     @map("target_id") @db.Uuid
+  idempotencyKey    String      @unique @map("idempotency_key") @db.VarChar(100)
   /// Provider reference: eSewa transaction code, Khalti pidx, Stripe session.
-  gatewayRef      String?     @map("gateway_ref") @db.VarChar(200)
-  gatewayData     Json        @default("{}") @map("gateway_data")
+  gatewayRef        String?     @map("gateway_ref") @db.VarChar(200)
+  gatewayData       Json        @default("{}") @map("gateway_data")
   /// Bank transfers: the payer's reference and receipt.
-  payerReference  String?     @map("payer_reference") @db.VarChar(100)
-  proofDocumentId String?     @map("proof_document_id") @db.Uuid
-  note            String?     @db.VarChar(500)
-  failureReason   String?     @map("failure_reason") @db.VarChar(500)
-  verifiedById    String?     @map("verified_by_id") @db.Uuid
-  paidAt          DateTime?   @map("paid_at") @db.Timestamptz(3)
-  fulfilledAt     DateTime?   @map("fulfilled_at") @db.Timestamptz(3)
-  refundedAt      DateTime?   @map("refunded_at") @db.Timestamptz(3)
-  expiresAt       DateTime    @map("expires_at") @db.Timestamptz(3)
-  createdAt       DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt       DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  payerReference    String?     @map("payer_reference") @db.VarChar(100)
+  proofDocumentId   String?     @map("proof_document_id") @db.Uuid
+  note              String?     @db.VarChar(500)
+  failureReason     String?     @map("failure_reason") @db.VarChar(500)
+  verifiedById      String?     @map("verified_by_id") @db.Uuid
+  paidAt            DateTime?   @map("paid_at") @db.Timestamptz(3)
+  fulfilledAt       DateTime?   @map("fulfilled_at") @db.Timestamptz(3)
+  refundedAt        DateTime?   @map("refunded_at") @db.Timestamptz(3)
+  expiresAt         DateTime    @map("expires_at") @db.Timestamptz(3)
+  createdAt         DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   organization Organization?   @relation(fields: [organizationId], references: [id], onDelete: SetNull)
   package      BillingPackage? @relation(fields: [packageId], references: [id], onDelete: SetNull)
@@ -2065,6 +2072,8 @@ model BillingCredit {
   remaining      Int
   /// Sponsored ads: rewarded views each credit buys.
   adViews        Int?        @map("ad_views")
+  /// Bought with a sector-only package: usable in that sector only.
+  sectorSlug     String?     @map("sector_slug") @db.VarChar(50)
   orderId        String?     @map("order_id") @db.Uuid
   note           String?     @db.VarChar(300)
   expiresAt      DateTime?   @map("expires_at") @db.Timestamptz(3)

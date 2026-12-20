@@ -235,7 +235,8 @@ export async function uploadDocument(
       | 'post_image'
       | 'listing_image'
       | 'event_poster'
-      | 'reel_video';
+      | 'reel_video'
+      | 'payment_proof';
     fileName: string;
     contentType: string;
     organizationId?: string;

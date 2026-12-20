@@ -23,6 +23,7 @@ export interface BillingConfig {
     'job_post' | 'listing_post' | 'org_verification' | 'sponsored_ad' | 'event_hosting',
     boolean
   >;
+  sectorRules: Record<string, 'required' | 'free'>;
   taxPercent: number;
   taxLabel: string;
   methods: {
@@ -30,7 +31,8 @@ export interface BillingConfig {
     displayName: string;
     instructions: string | null;
     mode: 'test' | 'live';
-    currencies: string[] | null;
+    currencies: readonly string[] | null;
+    receiptRequired: boolean;
   }[];
 }
 
@@ -44,6 +46,10 @@ export interface OrgOrder {
   taxMinor: number;
   totalMinor: number;
   currency: string;
+  baseCurrency: string | null;
+  baseSubtotalMinor: number | null;
+  baseTaxMinor: number | null;
+  fxRate: number | null;
   status: OrderStatus;
   method: PaymentMethod | null;
   targetType: string | null;
@@ -59,7 +65,12 @@ export type NextStep =
   | { type: 'done' }
   | { type: 'redirect'; url: string }
   | { type: 'form'; url: string; fields: Record<string, string> }
-  | { type: 'bank_details'; details: Record<string, string>; instructions: string | null };
+  | {
+      type: 'bank_details';
+      details: Record<string, string>;
+      instructions: string | null;
+      receiptRequired: boolean;
+    };
 
 /** Where to buy something for this organization. */
 export const checkoutHref = (

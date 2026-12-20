@@ -360,7 +360,13 @@ export class EventsService {
   }
 
   /** Starts paying the hosting fee. Only the organizer who created it pays. */
-  async checkout(user: AuthUser, id: string, idempotencyKey: string, meta: RequestMeta) {
+  async checkout(
+    user: AuthUser,
+    id: string,
+    idempotencyKey: string,
+    meta: RequestMeta,
+    currency?: string,
+  ) {
     const e = await this.managed(user.id, id);
     if (e.hostUserId !== user.id) throw forbidden('The organizer who created it pays the fee.');
     if (e.status !== 'awaiting_payment' || e.paidAt) {
@@ -371,6 +377,7 @@ export class EventsService {
       { kind: 'event_hosting', targetType: 'event', targetId: id, label: e.title },
       idempotencyKey,
       meta,
+      currency,
     );
   }
 

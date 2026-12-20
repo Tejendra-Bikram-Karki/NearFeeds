@@ -3,7 +3,6 @@ import {
   APP_NAME,
   PRODUCT_KIND_HINTS,
   PRODUCT_KIND_LABELS,
-  formatMinor,
   toMajor,
   type ProductKind,
 } from '@nearfeeds/constants';
@@ -13,6 +12,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { SiteFooter } from '@/components/site-footer';
 import { SiteHeader } from '@/components/site-header';
+import { CurrencyPicker, LocalPrice } from '@/lib/currency';
 import { jsonLdString, siteUrl } from '@/lib/seo';
 
 interface Package {
@@ -40,7 +40,7 @@ interface Config {
 
 export const metadata: Metadata = {
   title: 'Pricing for employers and businesses',
-  description: `${APP_NAME} prices for job posts, Premium jobs that reach more nearby job seekers, business listings, Featured listings, verification and sponsored ads. Pay with eSewa, Khalti, card or bank transfer.`,
+  description: `${APP_NAME} prices for job posts, Premium jobs that reach more nearby job seekers, business listings, Featured listings, verification and sponsored ads. Pay with eSewa, Khalti, connectIPS, card, PayPal or bank transfer, in your own currency.`,
   alternates: { canonical: `${siteUrl()}/pricing` },
 };
 
@@ -145,6 +145,7 @@ export default async function PricingPage() {
                 </span>
               </p>
             ) : null}
+            <CurrencyPicker className="mt-6 inline-block text-foreground" />
             {groups.length > 1 ? (
               <nav aria-label="Price groups" className="mt-8 flex flex-wrap justify-center gap-2">
                 {groups.map((g) => (
@@ -217,7 +218,7 @@ export default async function PricingPage() {
                       {p.priceMinor === 0 ? (
                         <span className="text-success">Free</span>
                       ) : (
-                        formatMinor(p.priceMinor, p.currency)
+                        <LocalPrice minor={p.priceMinor} currency={p.currency} />
                       )}
                     </p>
                     {config?.taxPercent ? (
@@ -262,8 +263,8 @@ export default async function PricingPage() {
               text: `Pay with ${
                 config?.methods.length
                   ? config.methods.map((m) => m.displayName).join(', ')
-                  : 'eSewa, Khalti, card or bank transfer'
-              }. Every payment is confirmed with the provider before anything is activated.`,
+                  : 'eSewa, Khalti, connectIPS, card, PayPal or bank transfer'
+              }. Prices show in your own currency and every payment is confirmed with the provider before anything is activated.`,
             },
             {
               icon: '👛',
@@ -273,7 +274,7 @@ export default async function PricingPage() {
             {
               icon: '🏦',
               title: 'Bank transfers',
-              text: 'Bank transfers are checked by our team, usually within a working day.',
+              text: 'Upload your deposit slip or transfer receipt and our team confirms it, usually within a working day.',
             },
           ].map((c) => (
             <div key={c.title} className="nf-card p-6">

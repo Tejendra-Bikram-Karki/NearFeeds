@@ -9,7 +9,7 @@ import Link from 'next/link';
 import { useParams, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
-/** Where eSewa, Khalti and Stripe send an organizer back. The server checks with the provider. */
+/** Where eSewa, Khalti, connectIPS, Stripe and PayPal send an organizer back. The server checks with the provider. */
 export function EventPaymentReturn() {
   const { orderId, outcome } = useParams<{ orderId: string; outcome: string; method: string }>();
   const params = useSearchParams();
@@ -23,6 +23,8 @@ export function EventPaymentReturn() {
       data: params.get('data') ?? undefined,
       pidx: params.get('pidx') ?? undefined,
       session_id: params.get('session_id') ?? undefined,
+      token: params.get('token') ?? undefined,
+      TXNID: params.get('TXNID') ?? undefined,
     };
     const path =
       outcome === 'cancelled'

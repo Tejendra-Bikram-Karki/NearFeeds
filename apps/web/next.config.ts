@@ -27,7 +27,8 @@ const csp = [
   "manifest-src 'self'",
   "frame-ancestors 'none'",
   "base-uri 'self'",
-  "form-action 'self'",
+  // eSewa and connectIPS take the payer with a signed form post.
+  "form-action 'self' https://*.esewa.com.np https://esewa.com.np https://*.connectips.com",
   "object-src 'none'",
   ...(isProd ? ['upgrade-insecure-requests'] : []),
 ].join('; ');
@@ -41,6 +42,8 @@ const nextConfig: NextConfig = {
     ? { output: 'standalone' as const, outputFileTracingRoot: resolve(process.cwd(), '../..') }
     : {}),
   poweredByHeader: false,
+  // Smaller production bundles: debug logging is dropped, errors and warnings stay.
+  compiler: isProd ? { removeConsole: { exclude: ['error', 'warn'] } } : {},
   // Pages cached with `revalidate` (the sitemap, llms.txt) stay in memory up to
   // this size and go to disk beyond it. Next's default of 50 MB is a lot on a 1 GB server.
   cacheMaxMemorySize: 16 * 1024 * 1024,

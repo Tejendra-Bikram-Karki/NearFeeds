@@ -268,7 +268,32 @@ docker compose -f docker-compose.prod.yml --env-file deploy/.env.production exec
 
 Try one restore on a spare server before launch, so you know it works.
 
-## 12. Security checklist
+## 12. Switching on payments (when you are ready to charge)
+
+Everything ships free. Every sector and every paid step is wired to payments and
+waits for you to fill in merchant details in **Admin > Billing**:
+
+1. **Payment methods**: open each one you have an account with and paste its codes.
+   - eSewa: merchant (product) code and secret key.
+   - Khalti: public and secret keys.
+   - connectIPS (any Nepali bank): merchant ID, app ID, app name, app password and
+     the private key from `CREDITOR.pfx` (`openssl pkcs12 -in CREDITOR.pfx -nocerts -nodes`).
+     Ask NCHL to register `https://<your domain>/billing/connectips/return` as the
+     success address and `/billing/connectips/cancelled` as the failure address.
+   - Card (Stripe): secret key and webhook secret. Webhook: `/api/v1/billing/webhooks/stripe`.
+   - PayPal: client ID and secret from a PayPal business app.
+   - Bank transfer: bank, account, branch, SWIFT and IBAN. Type `yes` under
+     "Ask for a receipt upload" to make payers attach their deposit slip.
+     Keep **Mode** on Test until a test payment works, then switch to Live.
+2. **Sectors**: choose per sector (restaurants, stays, tours, jobs...) whether a
+   listing always pays, is always free, or follows the main switch.
+3. **Currencies**: visitors see prices in their own currency at a daily exchange
+   rate, fetched automatically. Cards and PayPal charge in that currency; eSewa,
+   Khalti and connectIPS charge rupees. You can set your own rate for any currency.
+4. **Settings > Charging and payments**: turn on "Charging on", "Take payments" and
+   the "pay before" switches you want. Each needs your authenticator code.
+
+## 13. Security checklist
 
 - [ ] Logins to the server use SSH keys only (done by `setup-server.sh`).
 - [ ] `deploy/.env.production` exists only on the server and in your password manager.

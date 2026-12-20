@@ -19,7 +19,10 @@ export interface Package {
 export interface BillingConfig {
   paymentsOpen: boolean;
   premiumEnabled: boolean;
-  required: Record<'job_post' | 'listing_post' | 'org_verification' | 'sponsored_ad', boolean>;
+  required: Record<
+    'job_post' | 'listing_post' | 'org_verification' | 'sponsored_ad' | 'event_hosting',
+    boolean
+  >;
   taxPercent: number;
   taxLabel: string;
   methods: {

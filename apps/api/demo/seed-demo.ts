@@ -972,6 +972,9 @@ async function remove(db: Db): Promise<number> {
       await tx.listing.deleteMany({
         where: { OR: [{ organizationId: { in: orgIds } }, { createdById: { in: ids } }] },
       });
+      await tx.event.deleteMany({
+        where: { OR: [{ organizationId: { in: orgIds } }, { hostUserId: { in: ids } }] },
+      });
       await tx.branch.deleteMany({ where: { organizationId: { in: orgIds } } });
       await tx.organization.deleteMany({ where: { id: { in: orgIds } } });
       await tx.conversation.deleteMany({ where: { members: { some: { userId: { in: ids } } } } });
@@ -1012,7 +1015,9 @@ async function seed(db: Db, password: string, mfaKey: Buffer): Promise<void> {
   // Sectors the sample data lives in are switched on.
   await db.sector.updateMany({
     where: {
-      slug: { in: ['jobs', 'restaurants', 'stays', 'shops', 'offers', 'tours', 'walk', 'earn'] },
+      slug: {
+        in: ['jobs', 'restaurants', 'stays', 'shops', 'offers', 'tours', 'walk', 'earn', 'events'],
+      },
     },
     data: { isActive: true },
   });
@@ -1052,7 +1057,7 @@ async function seed(db: Db, password: string, mfaKey: Buffer): Promise<void> {
 
   async function upload(
     owner: string,
-    kind: 'post_image' | 'listing_image' | 'reel_video',
+    kind: 'post_image' | 'listing_image' | 'reel_video' | 'event_poster',
     file: string,
   ) {
     const body = readFileSync(resolve(MEDIA_DIR, file));
@@ -1560,6 +1565,203 @@ async function seed(db: Db, password: string, mfaKey: Buffer): Promise<void> {
     },
   });
 
+  // Events: live ones nearby, one waiting for review, with sign-ups ------------
+  await db.eventOrganizer.create({
+    data: { userId: id('maya'), decidedById: id('admin'), note: 'Known trek organizer' },
+  });
+  const at = (days: number, hour: number) => {
+    const d = hours(days * 24);
+    d.setUTCHours(hour - 6, 15, 0, 0); // hour in Nepal time (UTC+5:45)
+    return d;
+  };
+  const EVENTS: {
+    by: string;
+    org?: string;
+    type: string;
+    title: string;
+    description: string;
+    audience: string;
+    venue: string;
+    at: keyof typeof SPOTS;
+    start: [number, number];
+    hours: number;
+    fee: number;
+    capacity?: number;
+    facilities: string[];
+    rules?: string;
+    poster: string;
+    status: 'published' | 'pending_review';
+    team: { name: string; role: string }[];
+    going?: string[];
+    interested?: string[];
+  }[] = [
+    {
+      by: 'rohan',
+      org: 'kathmandu-tech-labs',
+      type: 'hackathon',
+      title: 'Valley Civic Hackathon 2027',
+      description:
+        'Two days of building tools that make life in the valley easier: transport, waste, local business. Teams of up to four, mentors on site, prizes for the top three.',
+      audience: 'Developers, designers and students who want to build for their city.',
+      venue: 'Kathmandu Tech Labs, Level 3',
+      at: 'baneshwor',
+      start: [12, 9],
+      hours: 33,
+      fee: 50_000,
+      capacity: 120,
+      facilities: ['Wi-Fi', 'Food and drinks', 'Power outlets', 'Certificate', 'Prizes'],
+      rules: 'Bring your own laptop. Teams of 1 to 4. All code must be written during the event.',
+      poster: 'office.jpg',
+      status: 'published',
+      team: [
+        { name: 'Rohan Maharjan', role: 'Lead organizer' },
+        { name: 'Anisha Karki', role: 'Volunteer coordinator' },
+      ],
+      going: ['anisha', 'suman', 'nisha'],
+      interested: ['bikash'],
+    },
+    {
+      by: 'sita',
+      org: 'himalayan-brew-cafe',
+      type: 'music',
+      title: 'Friday Unplugged: Live Acoustic Night',
+      description:
+        'Local bands play acoustic sets on the rooftop. Free entry, order from the café menu.',
+      audience: 'Anyone who loves live music.',
+      venue: 'Himalayan Brew Café rooftop',
+      at: 'thamel',
+      start: [5, 18],
+      hours: 3,
+      fee: 0,
+      facilities: ['Seating', 'Food and drinks', 'Wi-Fi'],
+      poster: 'cafe.jpg',
+      status: 'published',
+      team: [{ name: 'Sita Gurung', role: 'Host' }],
+      going: ['bikash', 'prakash'],
+      interested: ['anisha', 'nisha', 'suman'],
+    },
+    {
+      by: 'maya',
+      type: 'sports',
+      title: 'Shivapuri Sunrise Trail Run (10 km)',
+      description:
+        'A friendly 10 km trail run through Shivapuri National Park. Water points every 3 km and a breakfast at the finish.',
+      audience: 'Runners of every level, 16 years and older.',
+      venue: 'Budhanilkantha park gate',
+      at: 'maharajgunj',
+      start: [9, 6],
+      hours: 4,
+      fee: 150_000,
+      capacity: 80,
+      facilities: ['Drinking water', 'First aid', 'Medal', 'Breakfast'],
+      rules: 'Wear trail shoes. Park entry ticket is included. Sign the safety form at the start.',
+      poster: 'trek.jpg',
+      status: 'published',
+      team: [
+        { name: 'Maya Tamang', role: 'Race director' },
+        { name: 'Prakash Lama', role: 'Sweeper' },
+      ],
+      going: ['prakash', 'suman'],
+    },
+    {
+      by: 'kiran',
+      org: 'patan-care-hospital',
+      type: 'charity',
+      title: 'Free Health Camp and Blood Donation',
+      description:
+        'Free check-ups for blood pressure, sugar and eyes, plus a blood donation drive with the Red Cross.',
+      audience: 'Everyone. Donors must be 18 to 60 and weigh over 45 kg.',
+      venue: 'Patan Durbar Square, Mangal Bazaar side',
+      at: 'patan',
+      start: [3, 9],
+      hours: 7,
+      fee: 0,
+      facilities: ['First aid', 'Drinking water', 'Seating'],
+      poster: 'clinic.jpg',
+      status: 'published',
+      team: [{ name: 'Kiran Joshi', role: 'Camp lead' }],
+      interested: ['deepa'],
+    },
+    {
+      by: 'bikash',
+      type: 'meetup',
+      title: 'Bhaktapur Street Photography Walk',
+      description:
+        'Meet other photographers and walk the old lanes of Bhaktapur at golden hour. Phones welcome.',
+      audience: 'Beginner and hobby photographers.',
+      venue: 'Bhaktapur Durbar Square, main gate',
+      at: 'bhaktapur',
+      start: [16, 15],
+      hours: 3,
+      fee: 0,
+      capacity: 25,
+      facilities: ['Guide'],
+      poster: 'street.jpg',
+      status: 'pending_review',
+      team: [{ name: 'Bikash Thapa', role: 'Organizer' }],
+    },
+  ];
+  for (const e of EVENTS) {
+    const s = SPOTS[e.at];
+    const host = id(e.by);
+    const posterDocumentId = await upload(host, 'event_poster', e.poster);
+    const startsAt = at(e.start[0], e.start[1]);
+    const going = e.going ?? [];
+    const interested = e.interested ?? [];
+    await db.event.create({
+      data: {
+        hostUserId: host,
+        organizationId: e.org ? orgIds.get(e.org)! : null,
+        type: e.type,
+        title: e.title,
+        description: e.description,
+        audience: e.audience,
+        team: e.team,
+        venueName: e.venue,
+        addressLine: s.address,
+        areaLabel: `${s.municipality}, ${s.district}`,
+        countryCode: 'NP',
+        lat: s.lat,
+        lng: s.lng,
+        startsAt,
+        endsAt: new Date(startsAt.getTime() + e.hours * 3_600_000),
+        entryFeeMinor: e.fee,
+        capacity: e.capacity ?? null,
+        facilities: e.facilities,
+        rules: e.rules ?? null,
+        contactPhone: '+9779800000100',
+        posterDocumentId,
+        status: e.status,
+        submittedAt: hours(-30),
+        paidAt: e.org || e.status === 'pending_review' ? null : hours(-30),
+        publishedAt: e.status === 'published' ? hours(-24) : null,
+        reviewedById: e.status === 'published' && !e.org ? id('admin') : null,
+        reviewedAt: e.status === 'published' && !e.org ? hours(-24) : null,
+        goingCount: going.length,
+        interestedCount: interested.length,
+        attendees: {
+          create: [
+            ...going.map((who, i) => ({
+              userId: id(who),
+              response: 'going' as const,
+              fullName: user.get(who)!.name,
+              phone: `+97798000002${String(i).padStart(2, '0')}`,
+              email: `${who}@${DOMAIN}`,
+              createdAt: hours(-20 + i),
+            })),
+            ...interested.map((who, i) => ({
+              userId: id(who),
+              response: 'interested' as const,
+              fullName: user.get(who)!.name,
+              email: `${who}@${DOMAIN}`,
+              createdAt: hours(-10 + i),
+            })),
+          ],
+        },
+      },
+    });
+  }
+
   // Messages ------------------------------------------------------------------
   const chats: [string, string, [string, string][]][] = [
     [
@@ -1670,7 +1872,7 @@ async function main() {
       await seed(db, password, mfaKey);
       log(
         `Added ${PEOPLE.length} people, ${ORGS.length} organizations, ${ORGS.reduce((n, o) => n + o.jobs.length, 0)} jobs, ` +
-          `${ORGS.reduce((n, o) => n + (o.places?.length ?? 0), 0)} places, offers and tours, ${POSTS.length} posts and ${REELS.length} reels around Kathmandu.`,
+          `${ORGS.reduce((n, o) => n + (o.places?.length ?? 0), 0)} places, offers and tours, ${POSTS.length} posts, ${REELS.length} reels and sample events around Kathmandu.`,
       );
     }
     printLogins(password);

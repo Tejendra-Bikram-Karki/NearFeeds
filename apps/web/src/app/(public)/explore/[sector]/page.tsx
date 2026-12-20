@@ -42,6 +42,7 @@ export default async function SectorPage({ params, searchParams }: Props) {
   if (sector === 'jobs') redirect('/jobs');
   if (sector === 'walk') redirect('/walk');
   if (sector === 'earn') redirect('/earn');
+  if (sector === 'events') redirect('/events');
   const s = await sectorWithCategories(sector);
   if (!s) return missingOrOffline();
   const siblings = ((await openSectors()) ?? []).filter((x) => isBusinessKind(x.kind));

@@ -56,6 +56,7 @@ export class DocumentsService {
         | 'cover'
         | 'post_image'
         | 'listing_image'
+        | 'event_poster'
         | 'reel_video';
       fileName: string;
       contentType: string;

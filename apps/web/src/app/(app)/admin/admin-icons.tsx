@@ -28,6 +28,7 @@ const PATHS = {
   pulse: 'M3 12h4l3-8 4 16 3-8h4',
   pin: 'M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11Zm0-8.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z',
   bell: 'M6 16V11a6 6 0 1 1 12 0v5l2 2H4zm4 4h4',
+  calendar: 'M4 6h16v15H4zM4 10h16M8 3v4m8-4v4M8 14h2m4 0h2m-8 4h2',
   spark: 'M12 3v4m0 10v4M3 12h4m10 0h4M6 6l2.5 2.5m7 7L18 18M6 18l2.5-2.5m7-7L18 6',
 } as const;
 

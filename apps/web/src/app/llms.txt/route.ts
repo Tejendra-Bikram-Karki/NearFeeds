@@ -18,7 +18,7 @@ export async function GET() {
     .slice(0, 20);
   const categories = (index?.categories ?? []).filter((c) => c.jobs > 0).slice(0, 20);
   const explore = (sectors ?? []).filter(
-    (s) => s.slug !== 'jobs' && s.slug !== 'walk' && s.slug !== 'earn',
+    (s) => !['jobs', 'walk', 'earn', 'events'].includes(s.slug),
   );
 
   const lines = [

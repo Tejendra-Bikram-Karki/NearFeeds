@@ -44,7 +44,9 @@ export function SpotPicker({
   value,
   onChange,
   start,
+  hint = 'Tap the map where the entrance is. Customers get directions to this pin.',
 }: {
+  hint?: string;
   value: Spot | null;
   onChange: (spot: Spot | null) => void;
   start?: { lat: number; lng: number } | null;
@@ -103,9 +105,7 @@ export function SpotPicker({
           {busy ? 'Locating…' : "I'm there now"}
         </Button>
       </div>
-      <p className="text-sm text-muted-foreground">
-        Tap the map where the entrance is. Customers get directions to this pin.
-      </p>
+      <p className="text-sm text-muted-foreground">{hint}</p>
       <JobMap
         pins={[]}
         origin={value ? { lat: value.lat, lng: value.lng } : center}

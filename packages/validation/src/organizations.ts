@@ -147,6 +147,7 @@ export const documentUploadSchema = z
       'cover',
       'post_image',
       'listing_image',
+      'event_poster',
       'reel_video',
     ]),
     fileName: z.string().trim().min(1).max(200),

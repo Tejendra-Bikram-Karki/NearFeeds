@@ -12,6 +12,7 @@ export const PRODUCT_KINDS = [
   'featured_listing',
   'org_verification',
   'sponsored_ad',
+  'event_hosting',
   'wallet_topup',
 ] as const;
 export type ProductKind = (typeof PRODUCT_KINDS)[number];
@@ -23,6 +24,7 @@ export const PRODUCT_KIND_LABELS: Record<ProductKind, string> = {
   featured_listing: 'Featured listing boost',
   org_verification: 'Organization verification',
   sponsored_ad: 'Sponsored ad',
+  event_hosting: 'Event hosting',
   wallet_topup: 'Wallet top-up',
 };
 
@@ -34,6 +36,7 @@ export const PRODUCT_KIND_HINTS: Record<ProductKind, string> = {
   featured_listing: 'Shown first on Explore with a Featured badge and a wider reach.',
   org_verification: 'Get your organization checked and earn the Business Verified badge.',
   sponsored_ad: 'Run a sponsored reel on Earn for a number of rewarded views.',
+  event_hosting: 'Host one event on Explore, by yourself or for your organization.',
   wallet_topup: 'Add money to your NearFeeds wallet to pay instantly later.',
 };
 
@@ -46,6 +49,7 @@ export const GATED_KINDS = [
   'listing_post',
   'org_verification',
   'sponsored_ad',
+  'event_hosting',
 ] as const;
 export type GatedKind = (typeof GATED_KINDS)[number];
 
@@ -96,6 +100,7 @@ export const BILLING_SETTINGS = {
   REQUIRE_LISTING_POST: 'billing.require_payment.listing_post',
   REQUIRE_ORG_VERIFICATION: 'billing.require_payment.org_verification',
   REQUIRE_SPONSORED_AD: 'billing.require_payment.sponsored_ad',
+  REQUIRE_EVENT_HOSTING: 'billing.require_payment.event_hosting',
 } as const;
 
 export const REQUIRE_PAYMENT_SETTING: Record<GatedKind, string> = {
@@ -103,6 +108,7 @@ export const REQUIRE_PAYMENT_SETTING: Record<GatedKind, string> = {
   listing_post: BILLING_SETTINGS.REQUIRE_LISTING_POST,
   org_verification: BILLING_SETTINGS.REQUIRE_ORG_VERIFICATION,
   sponsored_ad: BILLING_SETTINGS.REQUIRE_SPONSORED_AD,
+  event_hosting: BILLING_SETTINGS.REQUIRE_EVENT_HOSTING,
 };
 
 /** Switching any of these on starts taking money, so it needs a fresh authenticator code. */

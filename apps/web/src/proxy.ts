@@ -27,5 +27,6 @@ export const config = {
     '/admin/:path*',
     '/walk/:path*',
     '/earn/:path*',
+    '/my-events/:path*',
   ],
 };

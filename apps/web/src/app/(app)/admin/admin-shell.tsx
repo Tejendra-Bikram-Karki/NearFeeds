@@ -20,6 +20,7 @@ export interface AdminOverview {
   posts: { reported: number; walkers?: number; reels?: number; ads?: number } | null;
   sectors: { active: number; total: number } | null;
   listings: { pending: number; live: number } | null;
+  events?: { pending: number; live: number } | null;
   permissions: string[];
   reports: { open: number } | null;
   billing: { awaitingVerification: number; paidThisWeek: number } | null;
@@ -84,6 +85,13 @@ export function AdminShell({ children }: { children: ReactNode }) {
           icon: 'store',
           count: o.listings?.pending,
           show: Boolean(o.listings),
+        },
+        {
+          href: '/admin/events' as Route,
+          label: 'Events',
+          icon: 'calendar',
+          count: o.events?.pending,
+          show: Boolean(o.events),
         },
         {
           href: '/admin/reports' as Route,

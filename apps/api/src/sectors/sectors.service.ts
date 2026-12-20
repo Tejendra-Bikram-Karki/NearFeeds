@@ -231,7 +231,7 @@ export class SectorsService {
       config.kind = input.kind;
     }
     if (input.fields !== undefined) {
-      if (['people', 'media'].includes(config.kind ?? '')) {
+      if (['people', 'media', 'event'].includes(config.kind ?? '')) {
         throw badRequest(
           'Extra fields are for jobs and business sectors (places, offers and tours).',
         );

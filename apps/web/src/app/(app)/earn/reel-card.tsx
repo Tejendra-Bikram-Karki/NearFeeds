@@ -10,7 +10,7 @@ import { ApiError, api } from '@/lib/api-client';
 import { CommentsSheet } from './comments-sheet';
 import { ReportSheet } from './report-sheet';
 import { ShareSheet } from './share-sheet';
-import { Sheet } from './sheet';
+import { Sheet } from '@/components/sheet';
 import { POINTS_CHANGED, type Reel, type ReelCounts, type ViewResult } from './types';
 
 type Toast = (message: string) => void;

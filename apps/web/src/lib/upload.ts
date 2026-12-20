@@ -11,7 +11,14 @@ export interface UploadedDocument {
 export async function uploadDocument(
   file: File,
   kind:
-    'resume' | 'verification' | 'avatar' | 'cover' | 'post_image' | 'listing_image' | 'reel_video',
+    | 'resume'
+    | 'verification'
+    | 'avatar'
+    | 'cover'
+    | 'post_image'
+    | 'listing_image'
+    | 'event_poster'
+    | 'reel_video',
   organizationId?: string,
 ): Promise<UploadedDocument> {
   const created = await api<{

@@ -5,7 +5,7 @@ import { Alert, Button, cn } from '@nearfeeds/ui';
 import { useEffect, useState } from 'react';
 import { Avatar } from '@/components/avatar';
 import { ApiError, api } from '@/lib/api-client';
-import { Sheet } from './sheet';
+import { Sheet } from '@/components/sheet';
 import type { Reel } from './types';
 
 interface Person {

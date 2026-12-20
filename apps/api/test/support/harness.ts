@@ -141,6 +141,22 @@ export class Client {
   get(path: string) {
     return this.send('get', path);
   }
+  /** A GET whose body is a file: returns the bytes as a Buffer in `body`. */
+  async download(path: string): Promise<request.Response> {
+    let req = request(this.app.getHttpServer())
+      .get(`/api/v1${path}`)
+      .set('x-forwarded-for', this.ip)
+      .buffer(true)
+      .parse((res, done) => {
+        const chunks: Buffer[] = [];
+        res.on('data', (c: Buffer) => chunks.push(c));
+        res.on('end', () => done(null, Buffer.concat(chunks)));
+      });
+    if (this.cookies.size) {
+      req = req.set('cookie', [...this.cookies].map(([k, v]) => `${k}=${v}`).join('; '));
+    }
+    return req;
+  }
   post(path: string, body?: object, options?: { csrf?: boolean }) {
     return this.send('post', path, body ?? {}, options);
   }
@@ -218,6 +234,7 @@ export async function uploadDocument(
       | 'cover'
       | 'post_image'
       | 'listing_image'
+      | 'event_poster'
       | 'reel_video';
     fileName: string;
     contentType: string;

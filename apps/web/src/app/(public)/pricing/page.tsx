@@ -57,6 +57,7 @@ const ORDER: ProductKind[] = [
   'listing_post',
   'featured_listing',
   'sponsored_ad',
+  'event_hosting',
 ];
 
 const KIND_ICON: Record<ProductKind, string> = {
@@ -66,6 +67,7 @@ const KIND_ICON: Record<ProductKind, string> = {
   listing_post: '🏪',
   featured_listing: '⭐',
   sponsored_ad: '📣',
+  event_hosting: '📅',
   wallet_topup: '👛',
 };
 

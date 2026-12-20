@@ -93,6 +93,9 @@ model User {
   reelViews            ReelView[]
   reelReports          ReelReport[]
   pointsEntries        PointsEntry[]
+  hostedEvents         Event[]              @relation("EventHost")
+  eventResponses       EventAttendee[]
+  eventOrganizer       EventOrganizer?      @relation("EventOrganizerUser")
 
   @@index([fullName(ops: raw("gin_trgm_ops"))], type: Gin, map: "users_full_name_trgm_idx")
   @@map("users")
@@ -402,6 +405,7 @@ model Organization {
   orders               Order[]
   wallet               Wallet?
   credits              BillingCredit[]
+  events               Event[]
 
   @@map("organizations")
   @@schema("org")
@@ -755,6 +759,7 @@ enum DocumentKind {
   post_image
   listing_image
   reel_video
+  event_poster
 
   @@schema("talent")
 }
@@ -792,6 +797,7 @@ model Document {
   coverOf              User?                         @relation("UserCover")
   sentWithApplications Application[]                 @relation("ApplicationResume")
   verificationRequests VerificationRequestDocument[]
+  eventPosterOf        Event?                        @relation("EventPoster")
 
   @@index([ownerUserId, kind])
   @@map("documents")
@@ -1902,6 +1908,7 @@ enum ProductKind {
   org_verification
   sponsored_ad
   wallet_topup
+  event_hosting
 
   @@schema("billing")
 }
@@ -2087,4 +2094,135 @@ model LedgerEntry {
   @@index([createdAt])
   @@map("ledger_entries")
   @@schema("billing")
+}
+
+// ---------------------------------------------------------------------------
+// Events: things to join near you, hosted by people and organizations
+// ---------------------------------------------------------------------------
+
+enum EventStatus {
+  draft
+  awaiting_payment
+  pending_review
+  published
+  rejected
+  cancelled
+  removed
+
+  @@schema("market")
+}
+
+enum EventResponse {
+  going
+  interested
+  not_interested
+
+  @@schema("market")
+}
+
+enum EventOrganizerStatus {
+  verified
+  revoked
+
+  @@schema("market")
+}
+
+/// An event anyone can host. Unverified organizers wait for a review first.
+model Event {
+  id                 String                                 @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  hostUserId         String                                 @map("host_user_id") @db.Uuid
+  /// Set when it is hosted on behalf of an organization.
+  organizationId     String?                                @map("organization_id") @db.Uuid
+  type               String                                 @db.VarChar(30)
+  title              String                                 @db.VarChar(150)
+  description        String
+  /// Who should come: "potential participants".
+  audience           String?                                @db.VarChar(500)
+  /// [{ name, role }]
+  team               Json                                   @default("[]")
+  venueName          String                                 @map("venue_name") @db.VarChar(150)
+  addressLine        String?                                @map("address_line") @db.VarChar(250)
+  areaLabel          String                                 @map("area_label") @db.VarChar(150)
+  countryCode        String?                                @map("country_code") @db.Char(2)
+  lat                Float
+  lng                Float
+  /// Generated from lat and lng for nearby search.
+  point              Unsupported("geography(Point, 4326)")?
+  startsAt           DateTime                               @map("starts_at") @db.Timestamptz(3)
+  endsAt             DateTime                               @map("ends_at") @db.Timestamptz(3)
+  timezone           String                                 @default("Asia/Kathmandu") @db.VarChar(64)
+  entryFeeMinor      Int                                    @default(0) @map("entry_fee_minor")
+  currency           String                                 @default("NPR") @db.Char(3)
+  feeNote            String?                                @map("fee_note") @db.VarChar(200)
+  capacity           Int?
+  facilities         String[]                               @default([])
+  rules              String?
+  contactPhone       String?                                @map("contact_phone") @db.VarChar(20)
+  contactEmail       String?                                @map("contact_email") @db.VarChar(200)
+  posterDocumentId   String?                                @unique @map("poster_document_id") @db.Uuid
+  /// Extra questions on the sign-up form (same shape as sector fields).
+  formFields         Json                                   @default("[]") @map("form_fields")
+  registrationOpen   Boolean                                @default(true) @map("registration_open")
+  status             EventStatus                            @default(draft)
+  statusReason       String?                                @map("status_reason") @db.VarChar(500)
+  paidAt             DateTime?                              @map("paid_at") @db.Timestamptz(3)
+  submittedAt        DateTime?                              @map("submitted_at") @db.Timestamptz(3)
+  publishedAt        DateTime?                              @map("published_at") @db.Timestamptz(3)
+  reviewedById       String?                                @map("reviewed_by_id") @db.Uuid
+  reviewedAt         DateTime?                              @map("reviewed_at") @db.Timestamptz(3)
+  cancelledAt        DateTime?                              @map("cancelled_at") @db.Timestamptz(3)
+  goingCount         Int                                    @default(0) @map("going_count")
+  interestedCount    Int                                    @default(0) @map("interested_count")
+  notInterestedCount Int                                    @default(0) @map("not_interested_count")
+  createdAt          DateTime                               @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime                               @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  host         User            @relation("EventHost", fields: [hostUserId], references: [id], onDelete: Cascade)
+  organization Organization?   @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  poster       Document?       @relation("EventPoster", fields: [posterDocumentId], references: [id], onDelete: SetNull)
+  attendees    EventAttendee[]
+
+  @@index([status, startsAt])
+  @@index([hostUserId, createdAt(sort: Desc)])
+  @@index([organizationId])
+  @@map("events")
+  @@schema("market")
+}
+
+/// One person's answer to an event, with the details they gave the organizer.
+model EventAttendee {
+  id          String        @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  eventId     String        @map("event_id") @db.Uuid
+  userId      String        @map("user_id") @db.Uuid
+  response    EventResponse
+  fullName    String?       @map("full_name") @db.VarChar(150)
+  phone       String?       @db.VarChar(20)
+  email       String?       @db.VarChar(200)
+  answers     Json          @default("{}")
+  checkedInAt DateTime?     @map("checked_in_at") @db.Timestamptz(3)
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, userId])
+  @@index([eventId, response, createdAt])
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("event_attendees")
+  @@schema("market")
+}
+
+/// A person NearFeeds checked: their events go live without waiting for review.
+model EventOrganizer {
+  userId      String               @id @map("user_id") @db.Uuid
+  status      EventOrganizerStatus @default(verified)
+  note        String?              @db.VarChar(500)
+  decidedById String?              @map("decided_by_id") @db.Uuid
+  decidedAt   DateTime             @default(now()) @map("decided_at") @db.Timestamptz(3)
+
+  user User @relation("EventOrganizerUser", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("event_organizers")
+  @@schema("market")
 }

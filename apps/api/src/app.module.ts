@@ -8,6 +8,7 @@ import { NotificationsModule } from './notifications/notifications.module';
 import { AuditModule } from './audit/audit.module';
 import { FeedModule } from './feed/feed.module';
 import { WalkModule } from './walk/walk.module';
+import { EventsModule } from './events/events.module';
 import { EarnModule } from './earn/earn.module';
 import { MessagesModule } from './messages/messages.module';
 import { PeopleModule } from './people/people.module';
@@ -71,6 +72,7 @@ import { RedisModule } from './infrastructure/redis.module';
     ApplicationsModule,
     FeedModule,
     WalkModule,
+    EventsModule,
     EarnModule,
     MessagesModule,
     PeopleModule,

@@ -655,7 +655,7 @@ export interface Sector {
   icon: string | null;
   isActive: boolean;
   sortOrder: number;
-  kind: 'job' | 'place' | 'offer' | 'tour' | 'people' | 'media';
+  kind: 'job' | 'place' | 'offer' | 'tour' | 'people' | 'media' | 'event';
   /** Extra listing fields a platform admin defined for this sector. */
   fields: SectorField[];
   /** Ships with NearFeeds: can be switched off but not deleted. */

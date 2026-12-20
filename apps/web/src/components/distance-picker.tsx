@@ -14,18 +14,21 @@ export function DistancePicker({
   onChange,
   openCustom,
   hint = 'To search around another town or city, change the place above, or click the map to search from that point.',
+  stops = RADIUS_STOPS_KM,
 }: {
   value: number;
   onChange: (km: number) => void;
   /** Lets a parent open the Custom box, for example from "Search farther". */
   openCustom?: { km: number; at: number } | null;
   hint?: string;
+  /** Preset distances; the shared ones by default. */
+  stops?: readonly number[];
 }) {
   const { maxSearchRadiusKm } = usePlatformConfig();
   const [customOpen, setCustomOpen] = useState(false);
   const [customKm, setCustomKm] = useState('');
   const [seenOpen, setSeenOpen] = useState<number | null>(null);
-  const isStop = (RADIUS_STOPS_KM as readonly number[]).includes(value);
+  const isStop = stops.includes(value);
 
   // A parent asked to open the Custom box with a suggested distance.
   if (openCustom && openCustom.at !== seenOpen) {
@@ -45,20 +48,22 @@ export function DistancePicker({
   return (
     <div className="space-y-2">
       <div role="group" aria-label="Distance" className="flex flex-wrap gap-2">
-        {RADIUS_STOPS_KM.filter((km) => km <= maxSearchRadiusKm).map((km) => (
-          <button
-            key={km}
-            type="button"
-            aria-pressed={value === km && !customOpen}
-            onClick={() => {
-              setCustomOpen(false);
-              onChange(km);
-            }}
-            className={chip(value === km && !customOpen)}
-          >
-            {km} km
-          </button>
-        ))}
+        {stops
+          .filter((km) => km <= maxSearchRadiusKm)
+          .map((km) => (
+            <button
+              key={km}
+              type="button"
+              aria-pressed={value === km && !customOpen}
+              onClick={() => {
+                setCustomOpen(false);
+                onChange(km);
+              }}
+              className={chip(value === km && !customOpen)}
+            >
+              {km} km
+            </button>
+          ))}
         <button
           type="button"
           aria-pressed={customOpen || !isStop}

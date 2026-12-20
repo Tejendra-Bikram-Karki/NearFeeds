@@ -49,6 +49,7 @@ import {
   stripeRefund,
   stripeVerifyWebhook,
 } from './gateways/stripe';
+import { releasePaidEvent } from '../events/event-release';
 import { PromotionService } from './promotion.service';
 
 type Tx = Prisma.TransactionClient;
@@ -103,6 +104,19 @@ const ORDER_SELECT = {
   createdAt: true,
   updatedAt: true,
 } as const;
+
+/**
+ * Whose orders: an organization's, or one person's own (event hosting fees,
+ * paid by people who host without an organization).
+ */
+export type OrderScope = { orgId: string } | { userId: string };
+
+const scopeWhere = (scope: OrderScope): Prisma.OrderWhereInput =>
+  'orgId' in scope
+    ? { organizationId: scope.orgId }
+    : { userId: scope.userId, organizationId: null };
+
+const scopeOrg = (scope: OrderScope): string | null => ('orgId' in scope ? scope.orgId : null);
 
 /** An order as the API returns it (BigInt number as text). */
 export function shapeOrder<T extends { number: bigint }>(o: T) {
@@ -491,9 +505,101 @@ export class BillingService {
     );
   }
 
-  async getOrder(orgId: string, orderId: string) {
+  /**
+   * A person's own order for something they host themselves: the event
+   * hosting fee. Priced from the active event hosting package.
+   */
+  async checkoutPersonal(
+    user: { id: string },
+    input: { kind: 'event_hosting'; targetType: 'event'; targetId: string; label: string },
+    idempotencyKey: string,
+    meta: RequestMeta,
+  ) {
+    if (!(await this.settings.paymentsOpen())) {
+      throw conflict('Payments are switched off. Everything on NearFeeds is free right now.');
+    }
+    const key = `${user.id}:${idempotencyKey}`;
+    const existing = await this.prisma.order.findUnique({
+      where: { idempotencyKey: key },
+      select: ORDER_SELECT,
+    });
+    if (existing) return shapeOrder(existing);
+    // An unpaid order for the same thing is reused instead of piling up.
+    const open = await this.prisma.order.findFirst({
+      where: {
+        userId: user.id,
+        organizationId: null,
+        kind: input.kind,
+        targetType: input.targetType,
+        targetId: input.targetId,
+        status: { in: ['pending', 'awaiting_verification'] },
+        expiresAt: { gt: new Date() },
+      },
+      orderBy: { createdAt: 'desc' },
+      select: ORDER_SELECT,
+    });
+    if (open) return shapeOrder(open);
+    const pkg = await this.prisma.billingPackage.findFirst({
+      where: { kind: input.kind, isActive: true },
+      orderBy: [{ sortOrder: 'asc' }, { priceMinor: 'asc' }],
+    });
+    if (!pkg) throw conflict('The hosting fee is not on sale right now. Try again later.');
+    const taxPercent = await this.settings.number(BILLING_SETTINGS.TAX_PERCENT);
+    const tax = taxOn(pkg.priceMinor, taxPercent);
+    const order = await this.prisma.$transaction(async (tx) => {
+      const created = await tx.order.create({
+        data: {
+          userId: user.id,
+          organizationId: null,
+          packageId: pkg.id,
+          kind: input.kind,
+          title: `${pkg.name}: ${input.label}`.slice(0, 150),
+          quantity: 1,
+          subtotalMinor: pkg.priceMinor,
+          taxMinor: tax,
+          totalMinor: pkg.priceMinor + tax,
+          currency: pkg.currency,
+          targetType: input.targetType,
+          targetId: input.targetId,
+          idempotencyKey: key,
+          expiresAt: new Date(Date.now() + BILLING_RULES.orderTtlMinutes * 60_000),
+        },
+        select: ORDER_SELECT,
+      });
+      await this.audit.record(
+        {
+          action: AUDIT_ACTIONS.BILLING_ORDER_CREATED,
+          actorUserId: user.id,
+          targetType: 'order',
+          targetId: created.id,
+          metadata: { kind: input.kind, total: created.totalMinor, currency: created.currency },
+        },
+        meta,
+        tx,
+      );
+      if (created.totalMinor === 0) {
+        await this.markPaid(tx, created, { method: 'free', ref: null, data: {} });
+      }
+      return created;
+    });
+    return this.getOrder({ userId: user.id }, order.id);
+  }
+
+  /** A person's own orders for one thing, newest first. */
+  personalOrdersFor(userId: string, targetType: string, targetId: string) {
+    return this.prisma.order
+      .findMany({
+        where: { userId, organizationId: null, targetType, targetId },
+        orderBy: { createdAt: 'desc' },
+        take: 10,
+        select: ORDER_SELECT,
+      })
+      .then((rows) => rows.map(shapeOrder));
+  }
+
+  async getOrder(scope: OrderScope, orderId: string) {
     const order = await this.prisma.order.findFirst({
-      where: { id: orderId, organizationId: orgId },
+      where: { id: orderId, ...scopeWhere(scope) },
       select: ORDER_SELECT,
     });
     if (!order) throw notFound('Order not found.');
@@ -501,21 +607,23 @@ export class BillingService {
   }
 
   /** Where a provider sends the payer back. No query string: eSewa appends its own "?data=". */
-  private returnUrl(orgId: string, orderId: string, method: string, outcome = 'return') {
-    return `${this.config.WEB_PUBLIC_URL}/employer/${orgId}/billing/orders/${orderId}/${outcome}/${method}`;
+  private returnUrl(scope: OrderScope, orderId: string, method: string, outcome = 'return') {
+    const base = 'orgId' in scope ? `/employer/${scope.orgId}/billing` : '/my-events';
+    return `${this.config.WEB_PUBLIC_URL}${base}/orders/${orderId}/${outcome}/${method}`;
   }
 
   /** Starts paying an order with a method. Returns what the browser does next. */
   async pay(
     user: { id: string; fullName: string; email: string | null; phone: string | null },
-    orgId: string,
+    scope: OrderScope,
     orderId: string,
     input: PayOrderInput,
     meta: RequestMeta,
   ): Promise<{ order: ReturnType<typeof shapeOrder>; next: NextStep }> {
     if (!(await this.settings.paymentsOpen())) throw conflict('Payments are switched off.');
+    const orgId = scopeOrg(scope);
     const order = await this.prisma.order.findFirst({
-      where: { id: orderId, organizationId: orgId },
+      where: { id: orderId, ...scopeWhere(scope) },
       select: ORDER_SELECT,
     });
     if (!order) throw notFound('Order not found.');
@@ -538,11 +646,14 @@ export class BillingService {
     if (order.kind === 'wallet_topup' && gateway.method === 'wallet') {
       throw badRequest('Top up the wallet with another method.');
     }
+    if (gateway.method === 'wallet' && !orgId) {
+      throw badRequest('The wallet belongs to an organization. Choose another way to pay.');
+    }
 
     switch (gateway.method) {
       case 'wallet': {
         await this.prisma.$transaction(async (tx) => {
-          const wallet = await this.walletFor(tx, orgId, order.currency);
+          const wallet = await this.walletFor(tx, orgId!, order.currency);
           await this.moveWallet(tx, wallet.id, -order.totalMinor, 'purchase', {
             orderId: order.id,
             createdById: user.id,
@@ -556,7 +667,7 @@ export class BillingService {
           });
         });
         await this.notifyPaid(order);
-        return { order: await this.getOrder(orgId, orderId), next: { type: 'done' } };
+        return { order: await this.getOrder(scope, orderId), next: { type: 'done' } };
       }
       case 'esewa': {
         const creds = this.esewaCreds(gateway);
@@ -571,11 +682,11 @@ export class BillingService {
           subtotalMinor: order.subtotalMinor,
           taxMinor: order.taxMinor,
           totalMinor: order.totalMinor,
-          successUrl: this.returnUrl(orgId, order.id, 'esewa'),
-          failureUrl: this.returnUrl(orgId, order.id, 'esewa', 'cancelled'),
+          successUrl: this.returnUrl(scope, order.id, 'esewa'),
+          failureUrl: this.returnUrl(scope, order.id, 'esewa', 'cancelled'),
         });
         return {
-          order: await this.getOrder(orgId, orderId),
+          order: await this.getOrder(scope, orderId),
           next: { type: 'form', url: form.url, fields: form.fields },
         };
       }
@@ -588,7 +699,7 @@ export class BillingService {
             orderId: order.id,
             orderName: order.title,
             totalMinor: order.totalMinor,
-            returnUrl: this.returnUrl(orgId, order.id, 'khalti'),
+            returnUrl: this.returnUrl(scope, order.id, 'khalti'),
             websiteUrl: this.config.WEB_PUBLIC_URL,
             customer: { name: user.fullName, email: user.email, phone: user.phone },
           });
@@ -601,7 +712,7 @@ export class BillingService {
           data: { method: 'khalti', gatewayRef: started.pidx },
         });
         return {
-          order: await this.getOrder(orgId, orderId),
+          order: await this.getOrder(scope, orderId),
           next: { type: 'redirect', url: started.paymentUrl },
         };
       }
@@ -614,8 +725,8 @@ export class BillingService {
             title: order.title,
             totalMinor: order.totalMinor,
             currency: order.currency,
-            successUrl: `${this.returnUrl(orgId, order.id, 'stripe')}?session_id={CHECKOUT_SESSION_ID}`,
-            cancelUrl: this.returnUrl(orgId, order.id, 'stripe', 'cancelled'),
+            successUrl: `${this.returnUrl(scope, order.id, 'stripe')}?session_id={CHECKOUT_SESSION_ID}`,
+            cancelUrl: this.returnUrl(scope, order.id, 'stripe', 'cancelled'),
             email: user.email,
           });
         } catch (error) {
@@ -627,7 +738,7 @@ export class BillingService {
           data: { method: 'stripe', gatewayRef: session.id },
         });
         return {
-          order: await this.getOrder(orgId, orderId),
+          order: await this.getOrder(scope, orderId),
           next: { type: 'redirect', url: session.url },
         };
       }
@@ -639,7 +750,7 @@ export class BillingService {
             data: { method: 'bank_transfer' },
           });
           return {
-            order: await this.getOrder(orgId, orderId),
+            order: await this.getOrder(scope, orderId),
             next: {
               type: 'bank_details',
               details: gateway.publicConfig,
@@ -671,7 +782,7 @@ export class BillingService {
             {
               action: AUDIT_ACTIONS.BILLING_ORDER_CREATED,
               actorUserId: user.id,
-              organizationId: orgId,
+              ...(orgId ? { organizationId: orgId } : {}),
               targetType: 'order',
               targetId: order.id,
               metadata: {
@@ -683,7 +794,7 @@ export class BillingService {
             tx,
           );
         });
-        return { order: await this.getOrder(orgId, orderId), next: { type: 'done' } };
+        return { order: await this.getOrder(scope, orderId), next: { type: 'done' } };
       }
     }
   }
@@ -701,7 +812,7 @@ export class BillingService {
    * call again: a paid order stays paid and is fulfilled once.
    */
   async confirm(
-    orgId: string,
+    scope: OrderScope,
     orderId: string,
     params: {
       data?: string | undefined;
@@ -709,8 +820,9 @@ export class BillingService {
       session_id?: string | undefined;
     },
   ) {
+    const orgId = scopeOrg(scope);
     const order = await this.prisma.order.findFirst({
-      where: { id: orderId, organizationId: orgId },
+      where: { id: orderId, ...scopeWhere(scope) },
       select: ORDER_SELECT,
     });
     if (!order) throw notFound('Order not found.');
@@ -736,7 +848,7 @@ export class BillingService {
         {
           action: AUDIT_ACTIONS.BILLING_ORDER_FAILED,
           actorUserId: order.userId,
-          organizationId: orgId,
+          ...(orgId ? { organizationId: orgId } : {}),
           targetType: 'order',
           targetId: order.id,
           metadata: { method: gateway.method, reason: result.reason ?? null },
@@ -744,7 +856,7 @@ export class BillingService {
         null,
       );
     }
-    return this.getOrder(orgId, orderId);
+    return this.getOrder(scope, orderId);
   }
 
   private async verifyWithGateway(
@@ -879,8 +991,11 @@ export class BillingService {
       where: { id: orderId },
       select: ORDER_SELECT,
     });
-    if (order?.organizationId && order.status === 'pending') {
-      await this.confirm(order.organizationId, order.id, { session_id: event.data?.object?.id });
+    if (order && order.status === 'pending') {
+      const scope: OrderScope = order.organizationId
+        ? { orgId: order.organizationId }
+        : { userId: order.userId };
+      await this.confirm(scope, order.id, { session_id: event.data?.object?.id });
     }
     return { received: true };
   }
@@ -1002,6 +1117,12 @@ export class BillingService {
       'id' | 'organizationId' | 'kind' | 'quantity' | 'packageId' | 'targetType' | 'targetId'
     >,
   ) {
+    if (order.kind === 'event_hosting') {
+      if (order.targetType === 'event' && order.targetId) {
+        await releasePaidEvent(tx, order.targetId);
+      }
+      return;
+    }
     const orgId = order.organizationId;
     if (!orgId) return;
     const pkg = order.packageId
@@ -1010,6 +1131,7 @@ export class BillingService {
     const kind = order.kind as ProductKind;
     switch (kind) {
       case 'wallet_topup':
+      case 'event_hosting':
         return;
       case 'premium_job':
       case 'featured_listing': {
@@ -1062,22 +1184,31 @@ export class BillingService {
   }
 
   private async notifyPaid(
-    order: Pick<OrderRow, 'userId' | 'title' | 'totalMinor' | 'currency' | 'organizationId'>,
+    order: Pick<
+      OrderRow,
+      'userId' | 'title' | 'totalMinor' | 'currency' | 'organizationId' | 'kind' | 'targetId'
+    >,
   ) {
     await this.notifications
       .notify([order.userId], {
         type: N.PAYMENT_RECEIVED,
         title: 'Payment received',
         body: `${formatMinor(order.totalMinor, order.currency)} for ${order.title}. Thank you.`,
-        link: order.organizationId ? `/employer/${order.organizationId}/billing` : null,
+        link:
+          order.kind === 'event_hosting' && order.targetId
+            ? `/my-events/${order.targetId}`
+            : order.organizationId
+              ? `/employer/${order.organizationId}/billing`
+              : null,
         email: true,
       })
       .catch(() => undefined);
   }
 
-  async cancel(orgId: string, orderId: string, userId: string, meta: RequestMeta) {
+  async cancel(scope: OrderScope, orderId: string, userId: string, meta: RequestMeta) {
+    const orgId = scopeOrg(scope);
     const updated = await this.prisma.order.updateMany({
-      where: { id: orderId, organizationId: orgId, status: 'pending' },
+      where: { id: orderId, ...scopeWhere(scope), status: 'pending' },
       data: { status: 'cancelled', failureReason: 'Cancelled by the customer.' },
     });
     if (updated.count === 1) {
@@ -1085,14 +1216,14 @@ export class BillingService {
         {
           action: AUDIT_ACTIONS.BILLING_ORDER_CANCELLED,
           actorUserId: userId,
-          organizationId: orgId,
+          ...(orgId ? { organizationId: orgId } : {}),
           targetType: 'order',
           targetId: orderId,
         },
         meta,
       );
     }
-    return this.getOrder(orgId, orderId);
+    return this.getOrder(scope, orderId);
   }
 
   // --- Admin ---------------------------------------------------------------------

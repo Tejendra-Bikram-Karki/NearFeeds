@@ -54,7 +54,8 @@ export function openSpaces(sectors: { slug: string; kind: string }[]): Space[] {
 }
 
 export function spaceOf(pathname: string): Space | null {
-  if (['/explore', '/walk', '/earn'].some((p) => pathname.startsWith(p))) return 'explore';
+  if (['/explore', '/walk', '/earn', '/events', '/my-events'].some((p) => pathname.startsWith(p)))
+    return 'explore';
   if (pathname.startsWith('/jobs') || pathname.startsWith('/applications')) return 'jobs';
   return null;
 }

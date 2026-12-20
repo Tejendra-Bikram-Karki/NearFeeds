@@ -64,6 +64,12 @@ export const PHASE_1_SYSTEM_SETTINGS: ReadonlyArray<{
     description: 'Organizations pay before a sponsored reel goes to review. Off in Phase 1.',
   },
   {
+    key: 'billing.require_payment.event_hosting',
+    value: true,
+    description:
+      'Organizers pay the event hosting fee (Rs 300 to start) before an event goes to review or live. Only charged once charging and payment collection are on.',
+  },
+  {
     key: 'listings.auto_pause_reports',
     value: 3,
     description: 'Open reports from different people that pause a job or listing until reviewed.',

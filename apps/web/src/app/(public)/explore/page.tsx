@@ -58,7 +58,7 @@ export default async function ExplorePage() {
                 href={
                   (s.slug === 'jobs'
                     ? '/jobs'
-                    : s.slug === 'walk' || s.slug === 'earn'
+                    : s.slug === 'walk' || s.slug === 'earn' || s.slug === 'events'
                       ? `/${s.slug}`
                       : `/explore/${s.slug}`) as Route
                 }

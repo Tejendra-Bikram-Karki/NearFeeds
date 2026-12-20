@@ -157,7 +157,7 @@ export default async function HomePage() {
   const openMore = (sectors ?? []).filter((x) => x.slug !== 'jobs');
   const openSlugs = new Set(openMore.map((x) => x.slug));
   const soon = PLANNED_SECTORS.filter((x) => !openSlugs.has(x.slug));
-  const businessSectors = openMore.filter((x) => !['walk', 'earn'].includes(x.slug));
+  const businessSectors = openMore.filter((x) => !['walk', 'earn', 'events'].includes(x.slug));
   const places = await latestPlaces(businessSectors.map((x) => x.slug));
   const pulse = stats?.community?.recent ?? [];
   const categories = (stats?.categories ?? [])

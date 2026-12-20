@@ -76,8 +76,9 @@ export const SECTORS = [
     name: 'Events',
     icon: 'calendar',
     isActive: false,
-    description: 'What is on near you.',
-    kind: 'tour',
+    description:
+      'Hackathons, meetups, matches, gigs and classes near you. Host your own or join one.',
+    kind: 'event',
   },
   {
     slug: 'education',

@@ -46,6 +46,7 @@ const NAMES: Record<string, string> = {
   [BILLING_SETTINGS.REQUIRE_JOB_POST]: 'Employers pay before a job goes live',
   [BILLING_SETTINGS.REQUIRE_LISTING_POST]: 'Businesses pay before a listing goes live',
   [BILLING_SETTINGS.REQUIRE_ORG_VERIFICATION]: 'Organizations pay for verification',
+  [BILLING_SETTINGS.REQUIRE_EVENT_HOSTING]: 'Organizers pay the event hosting fee',
   [BILLING_SETTINGS.REQUIRE_SPONSORED_AD]: 'Organizations pay before running a sponsored ad',
   'listings.auto_pause_reports': 'Reports that pause a job or listing automatically',
   'import.overpass_urls': 'OpenStreetMap (Overpass) servers to try first, one per line',

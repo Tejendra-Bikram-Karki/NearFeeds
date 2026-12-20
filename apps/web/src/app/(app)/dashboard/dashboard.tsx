@@ -101,6 +101,13 @@ const SPACE_CARDS = [
     text: 'Find people nearby who want company on a walk.',
   },
   {
+    key: 'events',
+    href: '/events',
+    icon: '📅',
+    title: 'Events',
+    text: 'Hackathons, meetups, matches and gigs near you. Host your own.',
+  },
+  {
     key: 'earn',
     href: '/earn',
     icon: '🎬',
@@ -112,7 +119,8 @@ const SPACE_CARDS = [
 /** Which home cards the open sectors make available. */
 function openCards(sectors: Sector[]): string[] {
   const keys = openSpaces(sectors) as string[];
-  for (const slug of ['walk', 'earn']) if (sectors.some((s) => s.slug === slug)) keys.push(slug);
+  for (const slug of ['walk', 'events', 'earn'])
+    if (sectors.some((s) => s.slug === slug)) keys.push(slug);
   return keys;
 }
 

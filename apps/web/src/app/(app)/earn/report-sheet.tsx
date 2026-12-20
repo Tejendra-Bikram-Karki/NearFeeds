@@ -8,7 +8,7 @@ import {
 import { Alert, Button, cn } from '@nearfeeds/ui';
 import { useState } from 'react';
 import { ApiError, api } from '@/lib/api-client';
-import { Sheet } from './sheet';
+import { Sheet } from '@/components/sheet';
 
 export function ReportSheet({
   reelId,

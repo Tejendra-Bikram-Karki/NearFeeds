@@ -105,6 +105,20 @@ export const STARTER_PACKAGES = [
     perks: ['1,000 rewarded views', 'Link button to your site'],
     sortOrder: 80,
   },
+  {
+    code: 'event-hosting',
+    kind: 'event_hosting',
+    name: 'Event hosting',
+    description:
+      'Host one event on Explore: a hackathon, meetup, match, gig, class or anything else.',
+    priceMinor: 30_000,
+    perks: [
+      'Listed on Explore for people nearby',
+      'Interested, Joining and sign-up form',
+      'Participant list with Excel export',
+    ],
+    sortOrder: 90,
+  },
 ] as const;
 
 export const STARTER_GATEWAYS = [

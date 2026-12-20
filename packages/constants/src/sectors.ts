@@ -22,9 +22,10 @@ export type SectorSlug = (typeof SECTOR_SLUGS)[keyof typeof SECTOR_SLUGS];
 /**
  * What a sector lists: jobs, places (shops, restaurants, stays), offers, tours,
  * people (Walk Together: members who opted in, never businesses), or media
- * (Earn: short videos and sponsored reels).
+ * (Earn: short videos and sponsored reels), or event (Events: things to join
+ * near you, hosted by people and organizations).
  */
-export const SECTOR_KINDS = ['job', 'place', 'offer', 'tour', 'people', 'media'] as const;
+export const SECTOR_KINDS = ['job', 'place', 'offer', 'tour', 'people', 'media', 'event'] as const;
 export type SectorKind = (typeof SECTOR_KINDS)[number];
 
 /** Emoji per sector icon name, for the web. */

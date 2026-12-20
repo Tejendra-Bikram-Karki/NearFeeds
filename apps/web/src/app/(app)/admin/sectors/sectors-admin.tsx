@@ -18,6 +18,7 @@ const KIND_LABELS: Record<AdminSector['kind'], string> = {
   tour: 'Tours and trips',
   people: 'People who opt in',
   media: 'Short videos and sponsored reels',
+  event: 'Events people host and join',
 };
 
 /** "Car rentals" -> "car-rentals". */
@@ -182,7 +183,7 @@ export function SectorsAdmin() {
                     {s.name}
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    {s.kind === 'people' || s.kind === 'media'
+                    {s.kind === 'people' || s.kind === 'media' || s.kind === 'event'
                       ? KIND_LABELS[s.kind]
                       : `${KIND_LABELS[s.kind]} · ${s.categories} categories · ${s.liveListings} live`}
                   </p>
@@ -199,6 +200,18 @@ export function SectorsAdmin() {
                       reports pause a walker at once.{' '}
                       <Link href="/admin/walk" className="text-primary hover:underline">
                         Review reports
+                      </Link>
+                    </p>
+                  ) : null}
+                  {s.kind === 'event' ? (
+                    <p className="mt-2 text-xs text-muted-foreground">
+                      Anyone can host. Events from organizers you have not verified wait for your
+                      review, and the hosting fee applies once charging is on.{' '}
+                      <Link
+                        href={'/admin/events' as Route}
+                        className="text-primary hover:underline"
+                      >
+                        Review events
                       </Link>
                     </p>
                   ) : null}

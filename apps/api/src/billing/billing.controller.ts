@@ -36,6 +36,8 @@ const BUYERS: Record<ProductKind, OrganizationPermission[]> = {
   featured_listing: [O.BILLING_MANAGE, O.JOBS_PUBLISH],
   org_verification: [O.BILLING_MANAGE, O.PROFILE_MANAGE],
   sponsored_ad: [O.BILLING_MANAGE, O.PROFILE_MANAGE],
+  // Hosting fees are paid by the organizer from Events, not from the pricing page.
+  event_hosting: [],
   wallet_topup: [O.BILLING_MANAGE],
 };
 
@@ -103,7 +105,7 @@ export class BillingController {
   @Get('orgs/:orgId/billing/orders/:orderId')
   @RequireOrgPermissions()
   async order(@Param('orgId', uuid) orgId: string, @Param('orderId', uuid) orderId: string) {
-    return { data: await this.billing.getOrder(orgId, orderId) };
+    return { data: await this.billing.getOrder({ orgId }, orderId) };
   }
 
   @Post('orgs/:orgId/billing/orders/:orderId/pay')
@@ -117,7 +119,7 @@ export class BillingController {
     @Req() req: OrgRequest,
   ) {
     await this.limits.consume('pay', auth.user.id, [30, 600]);
-    return { data: await this.billing.pay(auth.user, orgId, orderId, body, requestMeta(req)) };
+    return { data: await this.billing.pay(auth.user, { orgId }, orderId, body, requestMeta(req)) };
   }
 
   /** The return page sends what the provider gave it; the server checks with the provider. */
@@ -131,7 +133,7 @@ export class BillingController {
     @Body(new ZodPipe(confirmOrderSchema)) body: z.output<typeof confirmOrderSchema>,
   ) {
     await this.limits.consume('confirm', auth.user.id, [60, 600]);
-    return { data: await this.billing.confirm(orgId, orderId, body) };
+    return { data: await this.billing.confirm({ orgId }, orderId, body) };
   }
 
   @Post('orgs/:orgId/billing/orders/:orderId/cancel')
@@ -143,6 +145,6 @@ export class BillingController {
     @Param('orderId', uuid) orderId: string,
     @Req() req: OrgRequest,
   ) {
-    return { data: await this.billing.cancel(orgId, orderId, auth.user.id, requestMeta(req)) };
+    return { data: await this.billing.cancel({ orgId }, orderId, auth.user.id, requestMeta(req)) };
   }
 }

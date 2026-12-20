@@ -80,7 +80,7 @@ export function SectorSettings({ slug }: { slug: string }) {
       {business || s.slug === 'jobs' ? (
         <FieldsCard key={`${s.slug}-fields`} sector={s} onSaved={refresh} />
       ) : null}
-      {s.kind !== 'people' && s.kind !== 'media' ? (
+      {s.kind !== 'people' && s.kind !== 'media' && s.kind !== 'event' ? (
         <CategoriesCard sector={s} onSaved={refresh} />
       ) : null}
       {!s.isBuiltIn ? <DeleteCard sector={s} onDeleted={reloadOverview} /> : null}

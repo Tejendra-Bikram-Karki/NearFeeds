@@ -131,6 +131,12 @@ export class AdminService {
             ]).then(([pending, live]) => ({ pending, live }))
           : null,
       ]);
+    const events = can(P.LISTINGS_READ)
+      ? await Promise.all([
+          this.prisma.event.count({ where: { status: 'pending_review' } }),
+          this.prisma.event.count({ where: { status: 'published', endsAt: { gt: now } } }),
+        ]).then(([pending, live]) => ({ pending, live }))
+      : null;
     const [reports, billing] = await Promise.all([
       can(P.REPORTS_READ)
         ? this.prisma.contentReport
@@ -178,6 +184,7 @@ export class AdminService {
       posts,
       sectors,
       listings,
+      events,
       reports,
       billing,
     };

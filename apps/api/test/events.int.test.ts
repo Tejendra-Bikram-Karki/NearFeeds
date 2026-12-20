@@ -385,7 +385,12 @@ describe('Events', () => {
     await admin.client
       .patch('/admin/billing/gateways/bank_transfer', {
         enabled: true,
-        publicConfig: { bankName: 'Test Bank', accountName: 'NearFeeds', accountNumber: '0011' },
+        publicConfig: {
+          bankName: 'Test Bank',
+          accountName: 'NearFeeds',
+          accountNumber: '0011',
+          requireReceipt: 'no',
+        },
       })
       .then(expectStatus(200));
     const sent = await host.client

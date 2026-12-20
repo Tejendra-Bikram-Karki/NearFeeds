@@ -1,30 +1,23 @@
 'use client';
 
+import { OrderTotals, PayOrder } from '@/components/pay-order';
+import { CurrencyPicker, LocalPrice, useLocalCurrency } from '@/lib/currency';
 import {
   BILLING_RULES,
-  PAYMENT_METHOD_LABELS,
   PRODUCT_KIND_HINTS,
   PRODUCT_KIND_LABELS,
-  formatMinor,
   toMinor,
-  type PaymentMethod,
   type ProductKind,
 } from '@nearfeeds/constants';
 import { Alert, Badge, Button, Card, Field, Input, cn } from '@nearfeeds/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { ApiError, api } from '../../../../../../lib/api-client';
 import { useApi } from '../../../../../../lib/use-api';
 import { useOrg } from '../../org-shell';
-import {
-  type BillingConfig,
-  type NextStep,
-  type OrgOrder,
-  type Package,
-  submitForm,
-} from '../billing-types';
+import { type BillingConfig, type OrgOrder, type Package } from '../billing-types';
 
 const TARGET_TYPE: Partial<Record<ProductKind, 'listing' | 'ad'>> = {
   job_post: 'listing',
@@ -36,12 +29,11 @@ const TARGET_TYPE: Partial<Record<ProductKind, 'listing' | 'ad'>> = {
 
 /**
  * Buy a package (optionally for one job, listing or ad), or add money to the
- * wallet, then pay with the wallet, eSewa, Khalti, a card or a bank transfer.
+ * wallet, then pay with the wallet, Nepali gateways, a card, PayPal or a bank transfer.
  */
 export function Checkout() {
   const { org } = useOrg();
   const params = useSearchParams();
-  const router = useRouter();
   const kind = params.get('kind') as ProductKind | null;
   const target = params.get('target');
   const config = useApi<BillingConfig>('/billing/config');
@@ -53,11 +45,10 @@ export function Checkout() {
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [topup, setTopup] = useState('1000');
-  const [bank, setBank] = useState<Extract<NextStep, { type: 'bank_details' }> | null>(null);
-  const [reference, setReference] = useState('');
   // One key per visit: a double click or a retry returns the same order.
   const idempotencyKey = useRef<string | null>(null);
   const current = order ?? existing.data;
+  const local = useLocalCurrency();
 
   const fail = (e: unknown, fallback: string) => {
     setError(e instanceof ApiError ? e.message : fallback);
@@ -72,6 +63,7 @@ export function Checkout() {
       const res = await api<{ data: OrgOrder }>(`/orgs/${org.id}/billing/checkout`, {
         body: {
           ...body,
+          ...(local.currency ? { currency: local.currency } : {}),
           organizationId: org.id,
           idempotencyKey: `${idempotencyKey.current}:${JSON.stringify(body)}`.slice(0, 100),
         },
@@ -80,32 +72,6 @@ export function Checkout() {
       setPending(false);
     } catch (e) {
       fail(e, 'Could not start the order.');
-    }
-  };
-
-  const pay = async (method: PaymentMethod, payerReference?: string) => {
-    if (!current) return;
-    setPending(true);
-    setError(null);
-    try {
-      const res = await api<{ data: { order: OrgOrder; next: NextStep } }>(
-        `/orgs/${org.id}/billing/orders/${current.id}/pay`,
-        { body: { method, payerReference } },
-      );
-      const next = res.data.next;
-      if (next.type === 'done') {
-        router.push(`/employer/${org.id}/billing/orders/${current.id}/return/${method}` as Route);
-      } else if (next.type === 'redirect') {
-        if (!/^https:\/\//.test(next.url)) throw new Error('Unexpected payment address.');
-        window.location.assign(next.url);
-      } else if (next.type === 'form') {
-        submitForm(next.url, next.fields);
-      } else {
-        setBank(next);
-        setPending(false);
-      }
-    } catch (e) {
-      fail(e, 'Could not start the payment.');
     }
   };
 
@@ -126,110 +92,19 @@ export function Checkout() {
 
   // Step 2: pay for the order.
   if (current) {
-    const methods = c.methods.filter(
-      (m) =>
-        (!m.currencies || m.currencies.includes(current.currency)) &&
-        !(m.method === 'wallet' && current.kind === 'wallet_topup'),
-    );
     return (
       <div className="mx-auto max-w-2xl space-y-5">
         <Card title={`Order ${current.number}`} description={current.title}>
-          <dl className="space-y-1 text-sm">
-            <div className="flex justify-between">
-              <dt className="text-muted-foreground">Price</dt>
-              <dd>{formatMinor(current.subtotalMinor, current.currency)}</dd>
-            </div>
-            {current.taxMinor ? (
-              <div className="flex justify-between">
-                <dt className="text-muted-foreground">
-                  {c.taxLabel} ({c.taxPercent}%)
-                </dt>
-                <dd>{formatMinor(current.taxMinor, current.currency)}</dd>
-              </div>
-            ) : null}
-            <div className="flex justify-between border-t border-border pt-2 text-base font-semibold">
-              <dt>Total</dt>
-              <dd>{formatMinor(current.totalMinor, current.currency)}</dd>
-            </div>
-          </dl>
+          <OrderTotals order={current} taxLabel={c.taxLabel} taxPercent={c.taxPercent} />
         </Card>
-        {error ? <Alert tone="danger">{error}</Alert> : null}
-        {current.status !== 'pending' ? (
-          <Alert tone="info">This order is {current.status.replace('_', ' ')}.</Alert>
-        ) : bank ? (
-          <Card title="Pay by bank transfer or deposit">
-            <dl className="grid gap-1 text-sm sm:grid-cols-2">
-              {Object.entries(bank.details)
-                .filter(([, v]) => v)
-                .map(([k, v]) => (
-                  <div key={k}>
-                    <dt className="text-muted-foreground">
-                      {k.replace(/([A-Z])/g, ' $1').toLowerCase()}
-                    </dt>
-                    <dd className="font-medium">{v}</dd>
-                  </div>
-                ))}
-            </dl>
-            {bank.instructions ? (
-              <p className="mt-3 text-sm whitespace-pre-line">{bank.instructions}</p>
-            ) : null}
-            <p className="mt-3 text-sm">
-              Write <strong>{current.number}</strong> in the transfer remarks. Then enter the
-              bank&apos;s reference below and NearFeeds will confirm it, usually within a working
-              day.
-            </p>
-            <div className="mt-3 flex flex-wrap items-end gap-2">
-              <Field id="ref" label="Transfer or voucher reference" className="flex-1">
-                <Input id="ref" value={reference} onChange={(e) => setReference(e.target.value)} />
-              </Field>
-              <Button
-                disabled={pending || reference.trim().length < 3}
-                onClick={() => void pay('bank_transfer', reference.trim())}
-              >
-                I have paid
-              </Button>
-            </div>
-          </Card>
-        ) : (
-          <Card title="Choose how to pay">
-            <ul className="space-y-2">
-              {methods.map((m) => (
-                <li key={m.method}>
-                  <button
-                    type="button"
-                    disabled={pending}
-                    onClick={() => void pay(m.method)}
-                    className="flex w-full items-center justify-between rounded-lg border border-border p-4 text-left hover:border-primary disabled:opacity-50"
-                  >
-                    <span>
-                      <span className="font-medium">{m.displayName}</span>
-                      <span className="block text-sm text-muted-foreground">
-                        {m.instructions ?? PAYMENT_METHOD_LABELS[m.method]}
-                      </span>
-                    </span>
-                    {m.mode === 'test' && m.method !== 'wallet' && m.method !== 'bank_transfer' ? (
-                      <Badge tone="warning">Test</Badge>
-                    ) : null}
-                  </button>
-                </li>
-              ))}
-              {methods.length === 0 ? (
-                <li className="text-sm text-muted-foreground">
-                  No payment method takes {current.currency} yet.
-                </li>
-              ) : null}
-            </ul>
-            <p className="mt-3 text-xs text-muted-foreground">
-              Payments are confirmed with the provider before anything is activated. The order
-              closes{' '}
-              {new Date(current.expiresAt).toLocaleTimeString('en-GB', {
-                hour: '2-digit',
-                minute: '2-digit',
-              })}{' '}
-              if unpaid.
-            </p>
-          </Card>
-        )}
+        <PayOrder
+          order={current}
+          config={c}
+          payPath={`/orgs/${org.id}/billing/orders/${current.id}/pay`}
+          returnBase={`/employer/${org.id}/billing/orders/${current.id}`}
+          allowWallet
+          onOrder={(o) => setOrder(o as OrgOrder)}
+        />
       </div>
     );
   }
@@ -255,6 +130,9 @@ export function Checkout() {
               onChange={(e) => setTopup(e.target.value)}
             />
           </Field>
+          <p className="mt-2 text-sm text-muted-foreground">
+            You pay <LocalPrice minor={toMinor(Number(topup) || 0, 'NPR')} currency="NPR" />
+          </p>
           {error ? (
             <Alert tone="danger" className="mt-3">
               {error}
@@ -284,6 +162,7 @@ export function Checkout() {
           {kind ? PRODUCT_KIND_LABELS[kind] : 'Choose a package'}
         </h2>
         {kind ? <p className="text-sm text-muted-foreground">{PRODUCT_KIND_HINTS[kind]}</p> : null}
+        <CurrencyPicker className="mt-2 inline-block" />
       </div>
       {error ? <Alert tone="danger">{error}</Alert> : null}
       {shown.length === 0 ? (
@@ -307,7 +186,11 @@ export function Checkout() {
                 <p className="text-sm text-muted-foreground">{PRODUCT_KIND_LABELS[p.kind]}</p>
               </div>
               <p className="text-2xl font-semibold">
-                {p.priceMinor === 0 ? 'Free' : formatMinor(p.priceMinor, p.currency)}
+                {p.priceMinor === 0 ? (
+                  'Free'
+                ) : (
+                  <LocalPrice minor={p.priceMinor} currency={p.currency} />
+                )}
               </p>
               {p.description ? <p className="text-sm">{p.description}</p> : null}
               <ul className="flex-1 space-y-1 text-sm">

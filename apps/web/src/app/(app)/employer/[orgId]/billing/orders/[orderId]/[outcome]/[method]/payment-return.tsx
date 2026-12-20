@@ -11,7 +11,7 @@ import { useOrg } from '../../../../../org-shell';
 import type { OrgOrder } from '../../../../billing-types';
 
 /**
- * Where eSewa, Khalti and Stripe send the payer back. The server checks the
+ * Where eSewa, Khalti, connectIPS, Stripe and PayPal send the payer back. The server checks the
  * payment with the provider; what the address says is never trusted alone.
  */
 export function PaymentReturn() {
@@ -28,6 +28,8 @@ export function PaymentReturn() {
       data: params.get('data') ?? undefined,
       pidx: params.get('pidx') ?? undefined,
       session_id: params.get('session_id') ?? undefined,
+      token: params.get('token') ?? undefined,
+      TXNID: params.get('TXNID') ?? undefined,
     };
     const path =
       outcome === 'cancelled'

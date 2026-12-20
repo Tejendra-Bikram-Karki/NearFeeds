@@ -149,6 +149,7 @@ export const documentUploadSchema = z
       'listing_image',
       'event_poster',
       'reel_video',
+      'payment_proof',
     ]),
     fileName: z.string().trim().min(1).max(200),
     contentType: z.string().trim().min(1).max(100),
@@ -164,8 +165,8 @@ export const documentUploadSchema = z
         message:
           d.kind === 'resume'
             ? 'Upload a PDF or Word file.'
-            : d.kind === 'verification'
-              ? 'Upload a PDF, JPG or PNG file.'
+            : d.kind === 'verification' || d.kind === 'payment_proof'
+              ? 'Upload a PDF, JPG, PNG or WebP file.'
               : d.kind === 'reel_video'
                 ? 'Upload an MP4, WebM or MOV video.'
                 : 'Upload a JPG, PNG or WebP image.',

@@ -42,6 +42,11 @@ export const DOCUMENT_RULES = {
     maxBytes: 8 * 1024 * 1024,
     contentTypes: ['image/jpeg', 'image/png', 'image/webp'],
   },
+  /** A receipt or deposit slip for a bank transfer or other manual payment. */
+  payment_proof: {
+    maxBytes: 8 * 1024 * 1024,
+    contentTypes: ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'],
+  },
   /** A short vertical video for Earn. */
   reel_video: {
     maxBytes: 100 * 1024 * 1024,

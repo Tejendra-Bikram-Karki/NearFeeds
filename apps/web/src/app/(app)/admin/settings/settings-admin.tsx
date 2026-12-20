@@ -39,7 +39,8 @@ interface Flag {
 /** Plain names for the switches people use most. Others show their key. */
 const NAMES: Record<string, string> = {
   [BILLING_SETTINGS.CHARGING_ENABLED]: 'Charging on (prices above zero apply)',
-  [BILLING_SETTINGS.PAYMENT_COLLECTION_ENABLED]: 'Take payments (eSewa, Khalti, card, bank)',
+  [BILLING_SETTINGS.PAYMENT_COLLECTION_ENABLED]:
+    'Take payments (eSewa, Khalti, connectIPS, card, PayPal, bank)',
   [BILLING_SETTINGS.PREMIUM_ENABLED]: 'Premium jobs and featured listings',
   [BILLING_SETTINGS.TAX_PERCENT]: 'Tax added at checkout (%)',
   [BILLING_SETTINGS.TAX_LABEL]: 'Tax name on receipts',
@@ -48,6 +49,11 @@ const NAMES: Record<string, string> = {
   [BILLING_SETTINGS.REQUIRE_ORG_VERIFICATION]: 'Organizations pay for verification',
   [BILLING_SETTINGS.REQUIRE_EVENT_HOSTING]: 'Organizers pay the event hosting fee',
   [BILLING_SETTINGS.REQUIRE_SPONSORED_AD]: 'Organizations pay before running a sponsored ad',
+  [BILLING_SETTINGS.FX_ENABLED]: 'Show and charge prices in each visitor’s currency',
+  [BILLING_SETTINGS.FX_MARKUP_PERCENT]: 'Currency conversion markup (%)',
+  [BILLING_SETTINGS.FX_REFRESH_HOURS]: 'Fetch exchange rates every … hours',
+  [BILLING_SETTINGS.FX_CHARGE_CURRENCIES]: 'Currencies payers can be charged in',
+  [BILLING_SETTINGS.FX_SOURCE_URLS]: 'Extra exchange rate sources',
   'listings.auto_pause_reports': 'Reports that pause a job or listing automatically',
   'import.overpass_urls': 'OpenStreetMap (Overpass) servers to try first, one per line',
   [PS.MAX_SEARCH_RADIUS_KM]: 'Longest custom search distance (km)',
@@ -106,7 +112,12 @@ export function SettingsAdmin() {
   const grouped = GROUPS.map((g) => {
     const rows = (settings.data ?? []).filter(
       // sectors.active is a legacy copy: sectors open and close on the Sectors page.
-      (s) => s.key !== 'sectors.active' && !seen.has(s.key) && g.match(s.key),
+      // Structured values (rates, sector rules) have their own pages in Billing.
+      (s) =>
+        s.key !== 'sectors.active' &&
+        !(s.value && typeof s.value === 'object' && !Array.isArray(s.value)) &&
+        !seen.has(s.key) &&
+        g.match(s.key),
     );
     rows.forEach((s) => seen.add(s.key));
     return { ...g, rows };

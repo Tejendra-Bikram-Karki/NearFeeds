@@ -61,6 +61,23 @@ export const billingPackageUpdateSchema = z.object({
   sortOrder: z.coerce.number().int().min(0).max(10_000).optional(),
 });
 
+/** Per-sector payment rules and local currency settings (admin). */
+export const sectorRulesSchema = z.object({
+  rules: z.record(z.string().trim().min(1).max(50), z.enum(['inherit', 'required', 'free'])),
+});
+
+export const fxSettingsSchema = z.object({
+  /** Units per 1 USD that win over fetched rates. Empty clears an override. */
+  overrides: z.record(
+    z
+      .string()
+      .trim()
+      .toUpperCase()
+      .regex(/^[A-Z]{3}$/),
+    z.coerce.number().positive().max(1e9).nullable(),
+  ),
+});
+
 /** A payment method's settings. Secret fields left blank keep the saved secret. */
 export const paymentGatewaySchema = z.object({
   enabled: z.boolean().optional(),
@@ -69,7 +86,8 @@ export const paymentGatewaySchema = z.object({
   instructions: z.string().trim().max(2000).nullable().optional(),
   sortOrder: z.coerce.number().int().min(0).max(10_000).optional(),
   publicConfig: z.record(z.string().max(60), z.string().trim().max(300)).optional(),
-  secrets: z.record(z.string().max(60), z.string().trim().max(500)).optional(),
+  // connectIPS private keys are PEM blocks of a few kilobytes.
+  secrets: z.record(z.string().max(60), z.string().trim().max(8000)).optional(),
 });
 
 /** Start paying for a package, optionally for one job, listing or ad. */
@@ -87,6 +105,13 @@ export const checkoutSchema = z
     organizationId: z.uuid(),
     targetType: z.enum(['listing', 'ad']).optional(),
     targetId: z.uuid().optional(),
+    /** The payer's currency; prices are converted when a rate is known. */
+    currency: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .regex(/^[A-Z]{3}$/)
+      .optional(),
     /** Sent again on retries so a double click never makes two orders. */
     idempotencyKey: z.string().trim().min(8).max(100),
   })
@@ -115,6 +140,10 @@ export const confirmOrderSchema = z.object({
   data: z.string().max(5000).optional(),
   pidx: z.string().max(100).optional(),
   session_id: z.string().max(300).optional(),
+  /** PayPal sends its order id back as ?token=. */
+  token: z.string().max(100).optional(),
+  /** connectIPS sends ?TXNID=. */
+  TXNID: z.string().max(40).optional(),
 });
 
 export const adminOrdersQuerySchema = z.object({

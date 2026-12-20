@@ -25,6 +25,7 @@ import type { AuthContext } from '../identity/auth.types';
 import { Auth, Public } from '../identity/decorators';
 import { type OrgRequest, RequireOrgPermissions } from '../organizations/org-permissions.guard';
 import { BillingService } from './billing.service';
+import { FxService } from './fx.service';
 
 const uuid = new ParseUUIDPipe();
 
@@ -46,6 +47,7 @@ const BUYERS: Record<ProductKind, OrganizationPermission[]> = {
 export class BillingController {
   constructor(
     private readonly billing: BillingService,
+    private readonly fx: FxService,
     private readonly limits: RateLimitService,
   ) {}
 
@@ -54,6 +56,19 @@ export class BillingController {
   @Get('billing/config')
   async config() {
     return { data: await this.billing.publicConfig() };
+  }
+
+  /** Exchange rates and the visitor's likely currency, for local prices. */
+  @Public()
+  @Get('billing/fx')
+  async rates(@Req() req: { headers: Record<string, string | string[] | undefined> }) {
+    return { data: await this.fx.publicRates(req.headers) };
+  }
+
+  /** connectIPS returns payers to one fixed address: find which order it was. */
+  @Get('billing/connectips/:txnId')
+  async connectIps(@Auth() auth: AuthContext, @Param('txnId') txnId: string) {
+    return { data: await this.billing.findConnectIpsOrder(auth.user.id, txnId.slice(0, 40)) };
   }
 
   @Public()

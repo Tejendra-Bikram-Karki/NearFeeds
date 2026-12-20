@@ -20,7 +20,9 @@ import {
   billingPackageSchema,
   billingPackageUpdateSchema,
   creditGrantSchema,
+  fxSettingsSchema,
   paymentGatewaySchema,
+  sectorRulesSchema,
   refundSchema,
   walletAdjustSchema,
 } from '@nearfeeds/validation';
@@ -105,6 +107,56 @@ export class AdminBillingController {
         requestMeta(req),
       ),
     };
+  }
+
+  @Get('sectors')
+  @RequirePermissions(P.BILLING_READ)
+  async sectors() {
+    return { data: await this.billing.adminSectorRules() };
+  }
+
+  /** Charging a sector only applies once charging and payments are switched on. */
+  @Patch('sectors')
+  @RequirePermissions(P.BILLING_ACTIVATE)
+  async saveSectors(
+    @Auth() auth: AuthContext,
+    @Body(new ZodPipe(sectorRulesSchema)) body: z.output<typeof sectorRulesSchema>,
+    @Req() req: AuthedRequest,
+  ) {
+    return { data: await this.billing.saveSectorRules(auth.user.id, body.rules, requestMeta(req)) };
+  }
+
+  @Get('fx')
+  @RequirePermissions(P.BILLING_READ)
+  async fx() {
+    return { data: await this.billing.adminFx() };
+  }
+
+  @Patch('fx')
+  @RequirePermissions(P.BILLING_MANAGE)
+  async saveFx(
+    @Auth() auth: AuthContext,
+    @Body(new ZodPipe(fxSettingsSchema)) body: z.output<typeof fxSettingsSchema>,
+    @Req() req: AuthedRequest,
+  ) {
+    return {
+      data: await this.billing.saveFxOverrides(auth.user.id, body.overrides, requestMeta(req)),
+    };
+  }
+
+  @Post('fx/refresh')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions(P.BILLING_MANAGE)
+  async refreshFx() {
+    return { data: await this.billing.refreshFx() };
+  }
+
+  /** Asks the provider again about an unpaid order. */
+  @Post('orders/:id/recheck')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions(P.ORDERS_VERIFY)
+  async recheck(@Param('id', uuid) id: string) {
+    return { data: await this.billing.recheck(id) };
   }
 
   @Get('orders')

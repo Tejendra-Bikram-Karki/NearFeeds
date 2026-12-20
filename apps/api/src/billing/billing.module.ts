@@ -4,6 +4,7 @@ import { OrgAccessService } from '../organizations/org-access.service';
 import { AdminBillingController } from './admin-billing.controller';
 import { BillingController } from './billing.controller';
 import { BillingService } from './billing.service';
+import { FxService } from './fx.service';
 import { PromotionService } from './promotion.service';
 
 /** Packages, payments, wallets and boosts. Global so publishing can check the payment gate. */
@@ -11,7 +12,7 @@ import { PromotionService } from './promotion.service';
 @Module({
   imports: [IdentityModule],
   controllers: [BillingController, AdminBillingController],
-  providers: [BillingService, PromotionService, OrgAccessService],
-  exports: [BillingService, PromotionService],
+  providers: [BillingService, PromotionService, FxService, OrgAccessService],
+  exports: [BillingService, PromotionService, FxService],
 })
 export class BillingModule {}

@@ -1,4 +1,4 @@
-import { createHmac } from 'node:crypto';
+import { createHmac, createVerify, generateKeyPairSync } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import {
   ESEWA_SANDBOX,
@@ -9,7 +9,9 @@ import {
   esewaSign,
   esewaStatus,
 } from './esewa';
+import { connectIpsDate, connectIpsForm, connectIpsTxnId } from './connectips';
 import { khaltiLookup } from './khalti';
+import { paypalAmount, paypalCapture } from './paypal';
 import { stripeVerifyWebhook } from './stripe';
 
 describe('eSewa', () => {
@@ -114,5 +116,82 @@ describe('Stripe webhooks', () => {
     expect(stripeVerifyWebhook('{"id":"evt_2"}', sign(1000), secret, 1010)).toBe(false);
     expect(stripeVerifyWebhook(body, sign(1000), secret, 2000)).toBe(false);
     expect(stripeVerifyWebhook(body, undefined, secret)).toBe(false);
+  });
+});
+
+describe('connectIPS', () => {
+  it('signs the form with the merchant key and keeps ids within limits', async () => {
+    const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+    const pem = privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
+    const txn = connectIpsTxnId(123456n, 1_767_225_600_000);
+    expect(txn.length).toBeLessThanOrEqual(20);
+    expect(connectIpsDate(new Date('2026-12-31T20:00:00Z'))).toBe('01-01-2027');
+    const form = connectIpsForm({
+      mode: 'test',
+      creds: {
+        merchantId: '27',
+        appId: 'MER-27-APP-1',
+        appName: 'NearFeeds',
+        privateKey: pem,
+        password: 'x',
+      },
+      txnId: txn,
+      referenceId: txn,
+      totalMinor: 50000,
+      remarks: 'NF-000001',
+      particulars: 'Event hosting: Tech meetup!',
+      now: new Date('2026-12-20T00:00:00Z'),
+    });
+    expect(form.url).toContain('uat.connectips.com');
+    expect(form.fields['TXNAMT']).toBe('50000');
+    expect(form.fields['PARTICULARS']).toBe('Event hosting  Tech meetup');
+    const message = `MERCHANTID=27,APPID=MER-27-APP-1,APPNAME=NearFeeds,TXNID=${txn},TXNDATE=20-12-2026,TXNCRNCY=NPR,TXNAMT=50000,REFERENCEID=${txn},REMARKS=NF-000001,PARTICULARS=Event hosting  Tech meetup,TOKEN=TOKEN`;
+    expect(
+      createVerify('RSA-SHA256').update(message).verify(publicKey, form.fields['TOKEN']!, 'base64'),
+    ).toBe(true);
+  });
+});
+
+describe('PayPal', () => {
+  it('formats amounts and reads a completed capture', async () => {
+    expect(paypalAmount(1250, 'USD')).toBe('12.50');
+    expect(paypalAmount(500, 'JPY')).toBe('500');
+    const fetcher = vi.fn(async (url: string) =>
+      url.endsWith('/token')
+        ? new Response(JSON.stringify({ access_token: 't' }))
+        : new Response(
+            JSON.stringify({
+              status: 'COMPLETED',
+              purchase_units: [
+                {
+                  custom_id: 'order-1',
+                  payments: {
+                    captures: [
+                      {
+                        id: 'CAP1',
+                        status: 'COMPLETED',
+                        amount: { value: '12.50', currency_code: 'USD' },
+                      },
+                    ],
+                  },
+                },
+              ],
+            }),
+          ),
+    );
+    const r = await paypalCapture({
+      mode: 'test',
+      clientId: 'id',
+      secret: 's',
+      paypalOrderId: 'PP1',
+      fetcher: fetcher as unknown as typeof fetch,
+    });
+    expect(r).toEqual({
+      status: 'COMPLETED',
+      customId: 'order-1',
+      captureId: 'CAP1',
+      amountMinor: 1250,
+      currency: 'USD',
+    });
   });
 });

@@ -85,6 +85,9 @@ export interface PersonalOrder {
   taxMinor: number;
   totalMinor: number;
   currency: string;
+  baseCurrency: string | null;
+  baseSubtotalMinor: number | null;
+  baseTaxMinor: number | null;
   status: OrderStatus;
   method: PaymentMethod | null;
   targetType: string | null;

@@ -158,7 +158,13 @@ export class EventsController {
   ) {
     await this.events.requireOpen();
     return {
-      data: await this.events.checkout(auth.user, eventId, body.idempotencyKey, requestMeta(req)),
+      data: await this.events.checkout(
+        auth.user,
+        eventId,
+        body.idempotencyKey,
+        requestMeta(req),
+        body.currency,
+      ),
     };
   }
 

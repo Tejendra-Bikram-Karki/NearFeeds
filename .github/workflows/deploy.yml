@@ -96,9 +96,15 @@ jobs:
           KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
         run: |
           install -m 700 -d ~/.ssh
-          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
+          # Secrets pasted on Windows can carry \r line endings, which make
+          # ssh refuse the key ("error in libcrypto"). Strip them.
+          printf '%s\n' "$SSH_KEY" | tr -d '\r' > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
-          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          printf '%s\n' "$KNOWN_HOSTS" | tr -d '\r' > ~/.ssh/known_hosts
+          if ! ssh-keygen -y -f ~/.ssh/deploy_key > /dev/null; then
+            echo "DEPLOY_SSH_KEY is not a readable private key. Paste the whole file again, from -----BEGIN to END-----." >&2
+            exit 1
+          fi
 
       - name: Copy the compose file and scripts
         env:

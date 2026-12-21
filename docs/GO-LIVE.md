@@ -176,12 +176,12 @@ In GitHub, open the repository, then **Settings → Secrets and variables → Ac
 
 **Secrets** tab, **New repository secret**:
 
-| Name                 | Value                                                                                           |
-| -------------------- | ----------------------------------------------------------------------------------------------- |
-| `DEPLOY_HOST`        | the server IP                                                                                   |
-| `DEPLOY_USER`        | `deploy`                                                                                        |
-| `DEPLOY_SSH_KEY`     | the whole private key: `Get-Content $HOME\.ssh\nearfeeds_deploy`                                |
-| `DEPLOY_KNOWN_HOSTS` | the server's fingerprint: run `ssh-keyscan SERVER_IP` in PowerShell and paste all of its output |
+| Name                 | Value                                                                                                                                             |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DEPLOY_HOST`        | the server IP                                                                                                                                     |
+| `DEPLOY_USER`        | `deploy`                                                                                                                                          |
+| `DEPLOY_SSH_KEY`     | the whole private key: run `Get-Content $HOME\.ssh\nearfeeds_deploy -Raw \| Set-Clipboard`, then paste                                            |
+| `DEPLOY_KNOWN_HOSTS` | the server's fingerprint: run `ssh root@SERVER_IP "ssh-keyscan SERVER_IP YOURDOMAIN"` and paste all of its output (never `ssh-keyscan localhost`) |
 
 **Variables** tab, **New repository variable**:
 

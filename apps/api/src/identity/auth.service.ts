@@ -1,4 +1,4 @@
-import { HttpStatus, Inject, Injectable } from '@nestjs/common';
+import { HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
 import { AUDIT_ACTIONS, ERROR_CODES, RATE_LIMITS } from '@nearfeeds/constants';
 import type { PrismaClient } from '@nearfeeds/database';
 import type { Identifier } from '@nearfeeds/validation';
@@ -46,6 +46,8 @@ function idKey(identifier: Identifier): string {
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
   constructor(
     @Inject(PRISMA) private readonly prisma: PrismaClient,
     private readonly passwords: PasswordService,
@@ -131,12 +133,19 @@ export class AuthService {
 
     const channels: ('email' | 'sms')[] = [];
     if (input.email) {
-      await this.verifications.issue({
-        userId: user.id,
-        purpose: 'email_verification',
-        channel: 'email',
-        target: input.email,
-      });
+      try {
+        await this.verifications.issue({
+          userId: user.id,
+          purpose: 'email_verification',
+          channel: 'email',
+          target: input.email,
+        });
+      } catch (error) {
+        // The account exists now. Failing here would leave the person with an
+        // error and, on retry, "already registered"; they can ask for a new
+        // code from the verify screen once email is working.
+        this.logger.warn({ err: error, userId: user.id }, 'Verification email not sent at sign-up');
+      }
       channels.push('email');
     }
     if (input.phone && this.sms.available) {

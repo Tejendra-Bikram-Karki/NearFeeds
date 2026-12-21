@@ -370,8 +370,14 @@ export class AuthService {
         target: identifier.value,
       });
     } catch (error) {
-      // A resend cooldown must look like success too.
-      if ((error as { code?: string }).code === ERROR_CODES.RATE_LIMITED) return;
+      // A resend cooldown or an email outage must look like success too, or
+      // the answer would reveal that the account exists.
+      const code = (error as { code?: string }).code;
+      if (code === ERROR_CODES.RATE_LIMITED) return;
+      if (code === ERROR_CODES.SERVICE_UNAVAILABLE) {
+        this.logger.warn({ err: error, userId: user.id }, 'Password reset code not sent');
+        return;
+      }
       throw error;
     }
     this.audit.recordQuietly(

@@ -48,6 +48,14 @@ jobs:
       - name: Log in to ghcr.io
         run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
 
+      # Build in a BuildKit container of its own, not in the runner's Docker.
+      # The runner's Docker (containerd image store) wraps each image in an
+      # index with an attestation manifest, and ghcr.io answers "denied" to
+      # that manifest after every layer has gone up. A builder of its own,
+      # without provenance or SBOM, pushes one plain manifest per image.
+      - name: Set up the image builder
+        run: docker buildx create --name nearfeeds --driver docker-container --use --bootstrap
+
       - name: Build and push
         env:
           REGISTRY: ${{ steps.meta.outputs.registry }}
@@ -56,13 +64,14 @@ jobs:
           MAP_ATTRIBUTION: ${{ vars.NEXT_PUBLIC_MAP_ATTRIBUTION }}
         run: |
           for target in migrate api worker web; do
-            docker build --target "$target" \
+            docker buildx build --target "$target" \
+              --platform linux/amd64 \
+              --provenance=false --sbom=false \
+              --output type=registry,oci-mediatypes=false \
               --build-arg API_INTERNAL_URL=http://api:4000/api/v1 \
               --build-arg NEXT_PUBLIC_MAP_TILE_URL="$MAP_TILE_URL" \
               --build-arg NEXT_PUBLIC_MAP_ATTRIBUTION="$MAP_ATTRIBUTION" \
               --tag "$REGISTRY/$target:$TAG" --tag "$REGISTRY/$target:latest" .
-            docker push "$REGISTRY/$target:$TAG"
-            docker push "$REGISTRY/$target:latest"
           done
 
   deploy:

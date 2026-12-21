@@ -53,8 +53,10 @@ echo "==> Starting the new release"
 compose up -d --no-build --remove-orphans
 
 echo "==> Waiting for the API to report ready"
+# /health/ready answers 200 while the database and Redis are reachable (its body
+# is {"data":{"status":"ok"|"degraded"}}) and 503 when one is down.
 for _ in $(seq 1 60); do
-  if compose exec -T api node -e "fetch('http://127.0.0.1:4000/api/v1/health/ready').then(r=>r.json()).then(b=>process.exit(b.status==='ok'?0:1),()=>process.exit(1))" 2>/dev/null; then
+  if compose exec -T api node -e "fetch('http://127.0.0.1:4000/api/v1/health/ready').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))" 2>/dev/null; then
     echo "$TAG" > deploy/.current-release
     # Old releases stay on ghcr.io, so a rollback can pull them again. Keeping
     # only two days of them here leaves room on a 25 GB disk.

@@ -360,7 +360,10 @@ export class AuthService {
       RATE_LIMITS.PASSWORD_RESET_PER_TARGET,
     );
     const user = await this.findByIdentifier(identifier);
-    if (!user || user.status === 'disabled' || !AuthService.isVerified(user, identifier)) return;
+    // An unconfirmed contact gets a code too: someone who signed up while email
+    // was down must still be able to get in. Using the code confirms the
+    // contact, since it proves the person receives messages there.
+    if (!user || user.status === 'disabled') return;
     if (identifier.kind === 'phone' && !this.sms.available) return;
     try {
       await this.verifications.issue({
@@ -422,6 +425,17 @@ export class AuthService {
         create: { userId: user.id, passwordHash },
         update: { passwordHash, passwordUpdatedAt: new Date() },
       });
+      if (!AuthService.isVerified(user, identifier)) {
+        await tx.user.update({
+          where: { id: user.id },
+          data: {
+            ...(identifier.kind === 'email'
+              ? { emailVerifiedAt: new Date() }
+              : { phoneVerifiedAt: new Date() }),
+            ...(user.status === 'pending_verification' ? { status: 'active' } : {}),
+          },
+        });
+      }
       await this.sessions.revokeAll(user.id, 'password_reset', { db: tx });
       await this.audit.record(
         {

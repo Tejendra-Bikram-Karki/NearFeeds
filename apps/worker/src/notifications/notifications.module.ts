@@ -5,6 +5,7 @@ import type { PrismaClient } from '@nearfeeds/database';
 import { WORKER_CONFIG } from '../config/config.module';
 import { WORKER_PRISMA, workerPrismaProvider } from './database.provider';
 import { MAILER, type Mailer, smtpMailer } from './mailer';
+import { Cleanup } from './cleanup';
 import { Housekeeping } from './housekeeping';
 import { NotificationDispatcher } from './notification-dispatcher';
 import { NotificationsProcessor, NotificationsScheduler } from './notifications.processor';
@@ -17,6 +18,7 @@ import { NotificationsProcessor, NotificationsScheduler } from './notifications.
     { provide: MAILER, inject: [WORKER_CONFIG], useFactory: smtpMailer },
     NotificationDispatcher,
     Housekeeping,
+    Cleanup,
     NotificationsProcessor,
     NotificationsScheduler,
   ],

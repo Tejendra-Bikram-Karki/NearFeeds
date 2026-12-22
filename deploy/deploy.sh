@@ -33,6 +33,10 @@ if [ ! -f deploy/.env.production ]; then
   exit 1
 fi
 
+if grep -qE '^[A-Z_]+=.*change-me' deploy/.env.production; then
+  echo "WARNING: deploy/.env.production still has example passwords (change-me...). Replace them." >&2
+fi
+
 if [ ! -t 0 ]; then
   token="$(cat)"
   if [ -n "$token" ]; then
@@ -51,6 +55,13 @@ fi
 
 echo "==> Starting the new release"
 compose up -d --no-build --remove-orphans
+# Caddy keeps running across releases, so tell it to read the new Caddyfile. It
+# checks the file first and keeps the old settings if something is wrong with it.
+for attempt in 1 2 3 4 5; do
+  compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile >/dev/null 2>&1 && break
+  if [ "$attempt" = 5 ]; then echo "WARNING: Caddy did not load deploy/Caddyfile." >&2; fi
+  sleep 2
+done
 
 echo "==> Waiting for the API to report ready"
 # /health/ready answers 200 while the database and Redis are reachable (its body
@@ -70,6 +81,14 @@ for _ in $(seq 1 60); do
 done
 
 docker logout ghcr.io >/dev/null 2>&1 || true
-echo "The API did not become ready in 5 minutes. Recent logs:" >&2
-compose logs --tail 80 migrate api worker web >&2
+# Anyone can read GitHub's deploy logs on a public repository, and app logs name
+# visitors and settings. Keep them on the server and show only what is running.
+mkdir -p "$HOME/nearfeeds-logs"
+chmod 700 "$HOME/nearfeeds-logs"
+log_file="$HOME/nearfeeds-logs/failed-$TAG.log"
+compose logs --tail 200 migrate api worker web > "$log_file" 2>&1
+chmod 600 "$log_file"
+echo "The API did not become ready in 5 minutes." >&2
+compose ps --all --format '    {{.Service}}: {{.Status}}' >&2
+echo "The logs are on the server, in $log_file" >&2
 exit 1

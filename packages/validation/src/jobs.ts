@@ -165,7 +165,6 @@ export const jobDiscoverySchema = z.object({
   limit: z.coerce.number().int().min(1).max(50).default(20),
   cursor: z.coerce.number().int().min(0).max(500).optional(),
 });
-export type JobDiscoveryInput = z.input<typeof jobDiscoverySchema>;
 
 export const mapBoundsSchema = z.object({
   west: z.coerce.number().min(-180).max(180),

@@ -30,14 +30,12 @@
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.1",
-    "@prisma/client": "7.10.1",
-    "pg": "8.23.1"
+    "@prisma/client": "7.10.1"
   },
   "devDependencies": {
     "@nearfeeds/config": "workspace:*",
     "@nearfeeds/constants": "workspace:*",
     "@types/node": "26.6.12",
-    "@types/pg": "8.23.1",
     "dotenv": "18.0.10",
     "eslint": "10.17.0",
     "prisma": "7.10.1",

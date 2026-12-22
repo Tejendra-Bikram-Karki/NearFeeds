@@ -76,9 +76,10 @@ sectors it uses. Every account has an `@demo.example.com` address and the passwo
 | `pema@`, `maya@`, `kiran@`, `deepa@`      | Hotel, trekking, hospital and supermarket owners                   |
 
 The demo admin signs in with two-factor already on: add the secret the seed prints to an
-authenticator app, or run `pnpm demo:code`. The seed refuses production unless
-`DEMO_SEED_ALLOW_PRODUCTION=true` and `DEMO_PASSWORD` are set. Integration tests expect a
-fresh database (most sectors closed), so run `pnpm demo:seed --remove` before them.
+authenticator app, or run `pnpm demo:code`. The secret is
+new each time the data is seeded. The seed never adds data in production (`--remove` still
+works there). Integration tests expect a fresh database (most sectors closed), so run
+`pnpm demo:seed --remove` before them.
 
 ## Importing nearby businesses
 

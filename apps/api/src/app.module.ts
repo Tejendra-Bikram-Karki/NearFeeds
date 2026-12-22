@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { LoggerModule } from 'nestjs-pino';
+import { loggableUrl } from './common/loggable-url';
 import { resolveRequestId } from './common/request-id';
 import { API_CONFIG, ConfigModule } from './config/config.module';
 import type { ApiEnv } from './config/env';
@@ -35,12 +36,13 @@ import { RedisModule } from './infrastructure/redis.module';
           level: config.LOG_LEVEL,
           genReqId: resolveRequestId,
           customProps: () => ({ service: 'api' }),
-          // Keep request logs short; never log bodies or full headers.
+          // Keep request logs short; never log bodies, full headers, link tokens
+          // or where someone is searching from.
           serializers: {
             req: (req: { id: string; method: string; url: string }) => ({
               id: req.id,
               method: req.method,
-              url: req.url,
+              url: loggableUrl(req.url),
             }),
             res: (res: { statusCode: number }) => ({ statusCode: res.statusCode }),
           },

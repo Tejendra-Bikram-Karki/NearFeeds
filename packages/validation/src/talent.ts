@@ -60,7 +60,6 @@ export const candidateProfileSchema = z
       p.expectedSalaryMin <= p.expectedSalaryMax,
     { message: 'The minimum must not be above the maximum.', path: ['expectedSalaryMax'] },
   );
-export type CandidateProfileInput = z.input<typeof candidateProfileSchema>;
 
 export const visibilitySchema = z.object({
   visibility: z.enum(PROFILE_VISIBILITY),

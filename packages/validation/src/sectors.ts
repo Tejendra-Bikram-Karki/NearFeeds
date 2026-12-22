@@ -289,7 +289,6 @@ export const businessListingSchema = z
       ctx.addIssue({ code: 'custom', path: ['endsAt'], message: 'End after it starts.' });
     }
   });
-export type BusinessListingInput = z.input<typeof businessListingSchema>;
 
 /** Nearby search in one sector. Without a point, newest first everywhere. */
 export const exploreQuerySchema = z.object({

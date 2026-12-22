@@ -1,13 +1,5 @@
-import {
-  clampRadiusKm,
-  CURRENCY_CODES,
-  isCountryCode,
-  MAX_RADIUS_KM,
-  MIN_RADIUS_KM,
-} from '@nearfeeds/constants';
+import { CURRENCY_CODES, isCountryCode } from '@nearfeeds/constants';
 import { z } from 'zod';
-
-export const uuidSchema = z.uuid();
 
 /** WGS84 latitude and longitude in decimal degrees. */
 export const coordinatesSchema = z.object({
@@ -18,15 +10,7 @@ export type Coordinates = z.infer<typeof coordinatesSchema>;
 
 /** Newest first (the default everywhere) or oldest first. */
 export const LIST_ORDERS = ['newest', 'oldest'] as const;
-export type ListOrder = (typeof LIST_ORDERS)[number];
 export const listOrderSchema = z.enum(LIST_ORDERS).default('newest');
-
-/** A discovery radius in kilometres, within the supported range. */
-export const radiusKmSchema = z
-  .number()
-  .min(MIN_RADIUS_KM)
-  .max(MAX_RADIUS_KM)
-  .transform((km) => clampRadiusKm(km));
 
 /** An ISO 3166-1 alpha-2 country code, such as "NP", "US" or "GB". */
 export const countryCodeSchema = z

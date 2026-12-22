@@ -1,5 +1,7 @@
-import { Inject, Injectable, Logger, type OnApplicationShutdown } from '@nestjs/common';
+import { HttpStatus, Inject, Injectable, Logger, type OnApplicationShutdown } from '@nestjs/common';
+import { ERROR_CODES } from '@nearfeeds/constants';
 import { createTransport, type Transporter } from 'nodemailer';
+import { ProblemException } from '../../common/problem-details';
 import { API_CONFIG } from '../../config/config.module';
 import type { ApiEnv } from '../../config/env';
 
@@ -33,7 +35,13 @@ export class MailService implements OnApplicationShutdown {
       await this.transport.sendMail({ from: this.config.EMAIL_FROM, ...message });
     } catch (error) {
       this.logger.error({ err: error }, 'Email delivery failed');
-      throw error;
+      // A provider outage or missing SMTP settings is a 503 with a plain
+      // message, not an unexplained 500.
+      throw new ProblemException(
+        HttpStatus.SERVICE_UNAVAILABLE,
+        ERROR_CODES.SERVICE_UNAVAILABLE,
+        'We could not send the email just now. Please try again in a few minutes.',
+      );
     }
   }
 

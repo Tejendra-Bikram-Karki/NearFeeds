@@ -1,4 +1,4 @@
-import { HttpStatus, Inject, Injectable } from '@nestjs/common';
+import { HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
 import { AUDIT_ACTIONS, ERROR_CODES, RATE_LIMITS } from '@nearfeeds/constants';
 import type { PrismaClient } from '@nearfeeds/database';
 import type { Identifier } from '@nearfeeds/validation';
@@ -46,6 +46,8 @@ function idKey(identifier: Identifier): string {
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
   constructor(
     @Inject(PRISMA) private readonly prisma: PrismaClient,
     private readonly passwords: PasswordService,
@@ -131,12 +133,19 @@ export class AuthService {
 
     const channels: ('email' | 'sms')[] = [];
     if (input.email) {
-      await this.verifications.issue({
-        userId: user.id,
-        purpose: 'email_verification',
-        channel: 'email',
-        target: input.email,
-      });
+      try {
+        await this.verifications.issue({
+          userId: user.id,
+          purpose: 'email_verification',
+          channel: 'email',
+          target: input.email,
+        });
+      } catch (error) {
+        // The account exists now. Failing here would leave the person with an
+        // error and, on retry, "already registered"; they can ask for a new
+        // code from the verify screen once email is working.
+        this.logger.warn({ err: error, userId: user.id }, 'Verification email not sent at sign-up');
+      }
       channels.push('email');
     }
     if (input.phone && this.sms.available) {
@@ -351,7 +360,10 @@ export class AuthService {
       RATE_LIMITS.PASSWORD_RESET_PER_TARGET,
     );
     const user = await this.findByIdentifier(identifier);
-    if (!user || user.status === 'disabled' || !AuthService.isVerified(user, identifier)) return;
+    // An unconfirmed contact gets a code too: someone who signed up while email
+    // was down must still be able to get in. Using the code confirms the
+    // contact, since it proves the person receives messages there.
+    if (!user || user.status === 'disabled') return;
     if (identifier.kind === 'phone' && !this.sms.available) return;
     try {
       await this.verifications.issue({
@@ -361,8 +373,14 @@ export class AuthService {
         target: identifier.value,
       });
     } catch (error) {
-      // A resend cooldown must look like success too.
-      if ((error as { code?: string }).code === ERROR_CODES.RATE_LIMITED) return;
+      // A resend cooldown or an email outage must look like success too, or
+      // the answer would reveal that the account exists.
+      const code = (error as { code?: string }).code;
+      if (code === ERROR_CODES.RATE_LIMITED) return;
+      if (code === ERROR_CODES.SERVICE_UNAVAILABLE) {
+        this.logger.warn({ err: error, userId: user.id }, 'Password reset code not sent');
+        return;
+      }
       throw error;
     }
     this.audit.recordQuietly(
@@ -407,6 +425,17 @@ export class AuthService {
         create: { userId: user.id, passwordHash },
         update: { passwordHash, passwordUpdatedAt: new Date() },
       });
+      if (!AuthService.isVerified(user, identifier)) {
+        await tx.user.update({
+          where: { id: user.id },
+          data: {
+            ...(identifier.kind === 'email'
+              ? { emailVerifiedAt: new Date() }
+              : { phoneVerifiedAt: new Date() }),
+            ...(user.status === 'pending_verification' ? { status: 'active' } : {}),
+          },
+        });
+      }
       await this.sessions.revokeAll(user.id, 'password_reset', { db: tx });
       await this.audit.record(
         {

@@ -181,6 +181,31 @@ describe('sign-up, verification and login', () => {
       .then(expectStatus(200));
   });
 
+  it('resets the password of an unconfirmed email and confirms it', async () => {
+    const client = new Client(h.app);
+    const email = uniqueEmail('reset-unverified');
+    await client
+      .post('/auth/register', { fullName: 'Bina Gurung', email, password: 'first password here' })
+      .then(expectStatus(202));
+
+    await client.post('/auth/password/forgot', { identifier: email }).then(expectStatus(202));
+    const resetCode = h.outbox.lastCode(email);
+    await client
+      .post('/auth/password/reset', {
+        identifier: email,
+        code: resetCode,
+        password: 'a brand new password',
+      })
+      .then(expectStatus(204));
+
+    await client
+      .post('/auth/login', { identifier: email, password: 'a brand new password' })
+      .then(expectStatus(200));
+    const me = await client.get('/me').then(expectStatus(200));
+    expect(me.body.data.emailVerifiedAt).toBeTruthy();
+    expect(me.body.data.status).toBe('active');
+  });
+
   it('lists and revokes sessions and shows login history', async () => {
     const { client, email, password } = await signUpAndLogin(h, 'sessions');
     const laptop = new Client(h.app);

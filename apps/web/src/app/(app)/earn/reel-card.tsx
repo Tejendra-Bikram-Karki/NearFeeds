@@ -1,5 +1,6 @@
 'use client';
 
+import { copyText } from '@/lib/clipboard';
 import { compactCount } from '@nearfeeds/constants';
 import { cn } from '@nearfeeds/ui';
 import type { Route } from 'next';
@@ -466,10 +467,8 @@ function MoreSheet({
 }) {
   const [confirm, setConfirm] = useState(false);
   const copy = async () => {
-    await navigator.clipboard
-      .writeText(`${window.location.origin}/earn/r/${reel.id}`)
-      .then(() => toast('Link copied'))
-      .catch(() => toast('Could not copy the link'));
+    const ok = await copyText(`${window.location.origin}/earn/r/${reel.id}`);
+    toast(ok ? 'Link copied' : 'Could not copy the link');
     onClose();
   };
   const item =

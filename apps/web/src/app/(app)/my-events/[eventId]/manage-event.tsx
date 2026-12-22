@@ -1,5 +1,6 @@
 'use client';
 
+import { copyText } from '@/lib/clipboard';
 import { ApiError, api } from '@/lib/api-client';
 import {
   type ManagedEvent,
@@ -265,9 +266,10 @@ export function ManageEvent({ id }: { id: string }) {
               <Button
                 variant="outline"
                 onClick={() => {
-                  void navigator.clipboard
-                    ?.writeText(`${window.location.origin}/events/${e.id}`)
-                    .then(() => setCopied(true));
+                  const url = `${window.location.origin}/events/${e.id}`;
+                  void copyText(url).then((ok) =>
+                    ok ? setCopied(true) : window.prompt('Copy this link', url),
+                  );
                 }}
               >
                 {copied ? 'Link copied' : 'Copy link to share'}

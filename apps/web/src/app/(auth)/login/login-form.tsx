@@ -19,9 +19,11 @@ type FormOut = z.output<typeof loginSchema>;
 
 export function LoginForm({
   initialIdentifier,
+  label,
   next,
 }: {
   initialIdentifier: string;
+  label: string;
   next?: string | undefined;
 }) {
   const router = useRouter();
@@ -53,6 +55,7 @@ export function LoginForm({
       }
     } catch (error) {
       if (error instanceof ApiError && error.code === ERROR_CODES.ACCOUNT_NOT_VERIFIED) {
+        // The API has just emailed a fresh code (or says why it could not).
         setUnverified(values.identifier.value);
       }
       setFormError(applyApiError(error, setError, ['identifier', 'password']));
@@ -66,15 +69,19 @@ export function LoginForm({
           {formError}{' '}
           {unverified ? (
             <Link
-              href={`/verify?identifier=${encodeURIComponent(unverified)}` as Route}
+              href={
+                `/verify?identifier=${encodeURIComponent(unverified)}${
+                  next ? `&next=${encodeURIComponent(safeNext(next))}` : ''
+                }` as Route
+              }
               className="font-medium underline"
             >
-              Enter a code
+              Enter the code
             </Link>
           ) : null}
         </Alert>
       ) : null}
-      <Field id="identifier" label="Email or mobile number" error={errors.identifier?.message}>
+      <Field id="identifier" label={label} error={errors.identifier?.message}>
         <Input
           id="identifier"
           autoComplete="username"

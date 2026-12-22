@@ -1,6 +1,8 @@
 import { SESSION_COOKIE } from '@nearfeeds/constants';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { hotp, totpStep } from '../src/identity/totp';
+import { MailService } from '../src/infrastructure/messaging/mail.service';
+import { SmsService } from '../src/infrastructure/messaging/sms.service';
 import {
   Client,
   createHarness,
@@ -67,6 +69,94 @@ describe('sign-up, verification and login', () => {
     expect(audit.map((a) => a.action)).toEqual(
       expect.arrayContaining(['user.registered', 'user.email_verified']),
     );
+  });
+
+  it('keeps the account when the email fails, and sends a code as soon as email works', async () => {
+    const client = new Client(h.app);
+    const email = uniqueEmail('mail-down');
+    const password = 'a long enough password';
+    const mail = vi
+      .spyOn(h.app.get(MailService), 'send')
+      .mockRejectedValueOnce(new Error('SMTP is down'));
+    const reg = await client
+      .post('/auth/register', { fullName: 'Asha Rai', email, password })
+      .then(expectStatus(202));
+    expect(reg.body.data).toEqual({ channels: ['email'], delivered: false });
+    mail.mockRestore();
+
+    // The failed code does not start the one-minute wait.
+    await client.post('/auth/verification/send', { identifier: email }).then(expectStatus(202));
+    const code = h.outbox.lastCode(email);
+    const soon = await client.post('/auth/verification/send', { identifier: email });
+    expect(soon.status).toBe(429);
+    expect(soon.body.detail).toMatch(/^We just sent a code\. You can ask for another in \d+ /);
+
+    // Pasted with a space, the way many apps show it.
+    await client
+      .post('/auth/verification/confirm', {
+        identifier: email,
+        code: `${code.slice(0, 3)} ${code.slice(3)}`,
+      })
+      .then(expectStatus(204));
+    await client.post('/auth/login', { identifier: email, password }).then(expectStatus(200));
+  });
+
+  it('emails a fresh code when an unconfirmed member logs in with the right password', async () => {
+    const client = new Client(h.app);
+    const email = uniqueEmail('late');
+    const password = 'a long enough password';
+    await client.post('/auth/register', { fullName: 'Asha Rai', email, password });
+    const user = await h.prisma.user.findUniqueOrThrow({ where: { email } });
+    // They come back a day later.
+    await h.prisma.userVerification.updateMany({
+      where: { userId: user.id },
+      data: { createdAt: new Date(Date.now() - 86_400_000), expiresAt: new Date(0) },
+    });
+    const sent = () => h.outbox.messages.filter((m) => m.to === email).length;
+    await client.post('/auth/login', { identifier: email, password: 'not the password' });
+    expect(sent()).toBe(1);
+    const login = await client.post('/auth/login', { identifier: email, password });
+    expect(login.status).toBe(403);
+    expect(login.body.detail).toContain('We sent you a 6-digit code');
+    expect(sent()).toBe(2);
+    await client
+      .post('/auth/verification/confirm', { identifier: email, code: h.outbox.lastCode(email) })
+      .then(expectStatus(204));
+  });
+
+  it('says plainly that phone sign-in is not available without an SMS provider', async () => {
+    const client = new Client(h.app);
+    expect((await client.get('/auth/options')).body.data).toEqual({ phoneCodes: true });
+    const sms = h.app.get(SmsService);
+    const problem = new Error('no provider');
+    const before = { available: sms.available, assertAvailable: sms.assertAvailable };
+    Object.assign(sms, {
+      available: false,
+      assertAvailable: () => {
+        throw problem;
+      },
+    });
+    try {
+      expect((await client.get('/auth/options')).body.data).toEqual({ phoneCodes: false });
+      const email = uniqueEmail('both');
+      const phone = uniquePhone();
+      const password = 'a long enough password';
+      const reg = await client
+        .post('/auth/register', { fullName: 'Asha Rai', email, phone: phone.e164, password })
+        .then(expectStatus(202));
+      expect(reg.body.data).toEqual({ channels: ['email'], delivered: true });
+      const login = await client.post('/auth/login', { identifier: phone.e164, password });
+      expect(login.status).toBe(403);
+      expect(login.body.detail).toContain('Log in with your email address instead');
+      // The same answer whether or not the number has an account.
+      const known = await client.post('/auth/verification/send', { identifier: phone.e164 });
+      const unknown = await client.post('/auth/verification/send', {
+        identifier: uniquePhone().e164,
+      });
+      expect(known.status).toBe(unknown.status);
+    } finally {
+      Object.assign(sms, before);
+    }
   });
 
   it('registers with a phone number in local format and logs in with it', async () => {

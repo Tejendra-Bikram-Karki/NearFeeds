@@ -1,4 +1,4 @@
-import { Body, Controller, HttpCode, HttpStatus, Post, Req, Res } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Post, Req, Res } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import {
   forgotPasswordSchema,
@@ -26,6 +26,13 @@ export class AuthController {
     private readonly sessions: SessionService,
   ) {}
 
+  /** Which sign-in methods work here (phone codes need an SMS provider). */
+  @Public()
+  @Get('options')
+  options(): { data: { phoneCodes: boolean } } {
+    return { data: this.auth.options() };
+  }
+
   /** Creates an account and sends verification codes to each contact given. */
   @Public()
   @Post('register')
@@ -33,7 +40,7 @@ export class AuthController {
   async register(
     @Body(new ZodPipe(registerSchema)) body: z.output<typeof registerSchema>,
     @Req() req: AuthedRequest,
-  ): Promise<{ data: { channels: ('email' | 'sms')[] } }> {
+  ): Promise<{ data: { channels: ('email' | 'sms')[]; delivered: boolean } }> {
     return { data: await this.auth.register(body, requestMeta(req)) };
   }
 

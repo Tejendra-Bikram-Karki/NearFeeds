@@ -55,6 +55,19 @@ describe('toProblemDetails', () => {
     expect(problem.detail).toBe('a is required; b is invalid');
   });
 
+  it('turns database conflicts into answers people can act on', () => {
+    const known = (code: string) =>
+      Object.assign(new Error('Invalid `tx.branch.delete()` invocation'), {
+        name: 'PrismaClientKnownRequestError',
+        code,
+      });
+    expect(toProblemDetails(known('P2003'), {})).toMatchObject({ status: 409, code: 'CONFLICT' });
+    expect(toProblemDetails(known('P2002'), {})).toMatchObject({ status: 409, code: 'CONFLICT' });
+    expect(toProblemDetails(known('P2025'), {})).toMatchObject({ status: 404, code: 'NOT_FOUND' });
+    expect(toProblemDetails(known('P2003'), {}).detail).not.toContain('tx.branch');
+    expect(toProblemDetails(known('P1001'), {}).status).toBe(500);
+  });
+
   it('hides details of unexpected errors', () => {
     const problem = toProblemDetails(new Error('connection string leaked here'), {
       requestId: 'r-12345678',

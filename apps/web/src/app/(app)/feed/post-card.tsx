@@ -1,5 +1,6 @@
 'use client';
 
+import { copyText } from '@/lib/clipboard';
 import {
   POST_BODY_MAX,
   POST_KIND_LABELS,
@@ -108,8 +109,7 @@ export function PostCard({
 
   const share = async () => {
     const url = `${window.location.origin}/feed/${post.id}`;
-    await navigator.clipboard?.writeText(url).catch(() => undefined);
-    setNotice('Link copied.');
+    setNotice((await copyText(url)) ? 'Link copied.' : `Copy this link: ${url}`);
   };
 
   const menuEl = (

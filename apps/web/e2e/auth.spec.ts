@@ -154,3 +154,86 @@ test('two-factor sign-in can be turned on from account security and is asked at 
   await page.getByRole('button', { name: 'Verify' }).click();
   await expect(page.getByRole('heading', { name: /^Namaste/ })).toBeVisible();
 });
+
+test('an unconfirmed member who comes back is sent a code and ends up where they were going', async ({
+  page,
+}) => {
+  const email = uniqueEmail('comeback');
+  const password = 'my long e2e password';
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/register');
+  await expect(page.getByLabel('Phone country')).toContainText('+977 Nepal');
+  await page.getByLabel('Full name').fill('Maya Lama');
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password').fill(password);
+  await page.getByRole('button', { name: 'Create account' }).click();
+  await expect(page.getByRole('heading', { name: 'Enter your code' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Send a new code in \d+ s$/ })).toBeDisabled();
+  expect(errors).toEqual([]);
+
+  // Signing up again points to the ways in.
+  await page.goto('/register');
+  await page.getByLabel('Full name').fill('Maya Lama');
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password').fill(password);
+  await page.getByRole('button', { name: 'Create account' }).click();
+  await expect(page.getByText('An account already uses this email')).toBeVisible();
+  await page.getByRole('link', { name: 'Log in instead' }).click();
+  await expect(page.getByLabel('Email or mobile number')).toHaveValue(email);
+
+  await page.goto('/login?next=%2Fnotifications');
+  await page.getByLabel('Email or mobile number').fill(email);
+  await page.getByLabel('Password').fill(password);
+  await page.getByRole('button', { name: 'Log in' }).click();
+  await page.getByRole('link', { name: 'Enter the code' }).click();
+  const code = await emailedCode(email);
+  await page.getByLabel('Verification code').fill(`${code.slice(0, 3)} ${code.slice(3)}`);
+  await page.getByRole('button', { name: 'Confirm' }).click();
+  await expect(page.getByText('Your account is confirmed.')).toBeVisible();
+  await page.getByLabel('Password').fill(password);
+  await page.getByRole('button', { name: 'Log in' }).click();
+  await expect(page).toHaveURL(/\/notifications$/);
+});
+
+test('a forgotten password can be reset from the log in page', async ({ page }) => {
+  const { email, session } = await apiSignUp('forgot');
+  await session.dispose();
+  await page.goto('/login');
+  await page.getByRole('link', { name: 'Forgot password?' }).click();
+  await page.getByLabel('Email or mobile number').fill(email);
+  await page.getByRole('button', { name: 'Send reset code' }).click();
+  await expect(page.getByRole('heading', { name: 'Choose a new password' })).toBeVisible();
+  await expect(page.getByLabel('Email or mobile number')).toHaveValue(email);
+  await expect
+    .poll(async () => {
+      await page.getByLabel('Reset code').fill(await emailedCode(email));
+      await page.getByLabel('New password').fill('a brand new e2e password');
+      await page.getByRole('button', { name: 'Change password' }).click();
+      return page
+        .getByText('Your password has been changed.')
+        .waitFor({ timeout: 2000 })
+        .then(() => true)
+        .catch(() => false);
+    })
+    .toBe(true);
+  await page.getByLabel('Password').fill('a brand new e2e password');
+  await page.getByRole('button', { name: 'Log in' }).click();
+  await expect(page.getByRole('heading', { name: /^Namaste/ })).toBeVisible();
+});
+
+test.describe('a phone in Nepal set to US English', () => {
+  test.use({ locale: 'en-US', timezoneId: 'Asia/Kathmandu' });
+
+  test('signs up with a local mobile number', async ({ page }) => {
+    await page.goto('/register');
+    await expect(page.getByLabel('Phone country')).toHaveValue('NP');
+    await page.getByLabel('Full name').fill('Hari Shrestha');
+    await page.getByLabel('Email').fill(uniqueEmail('nepal'));
+    const local = `984${String(Date.now()).slice(-7)}`;
+    await page.getByLabel('Mobile number').fill(local);
+    await page.getByLabel('Password').fill('my long e2e password');
+    await page.getByRole('button', { name: 'Create account' }).click();
+    await expect(page.getByRole('heading', { name: 'Enter your code' })).toBeVisible();
+  });
+});

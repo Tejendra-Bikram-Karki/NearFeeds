@@ -7,13 +7,23 @@ import { REDIS } from '../infrastructure/redis.module';
 import { ProblemException } from './problem-details';
 
 export class RateLimitedException extends ProblemException {
-  constructor(readonly retryAfterSeconds: number) {
-    super(
-      HttpStatus.TOO_MANY_REQUESTS,
-      ERROR_CODES.RATE_LIMITED,
-      'Too many attempts. Please wait and try again.',
-    );
+  constructor(
+    readonly retryAfterSeconds: number,
+    message = `Too many attempts. Please try again in ${waitText(retryAfterSeconds)}.`,
+  ) {
+    super(HttpStatus.TOO_MANY_REQUESTS, ERROR_CODES.RATE_LIMITED, message);
   }
+}
+
+/** "45 seconds", "1 minute", "12 minutes", "3 hours": rounded up, so waiting that long is enough. */
+export function waitText(seconds: number): string {
+  const [n, unit] =
+    seconds < 60
+      ? [Math.max(1, Math.ceil(seconds)), 'second']
+      : seconds < 3600
+        ? [Math.ceil(seconds / 60), 'minute']
+        : [Math.ceil(seconds / 3600), 'hour'];
+  return `${n} ${unit}${n === 1 ? '' : 's'}`;
 }
 
 /**

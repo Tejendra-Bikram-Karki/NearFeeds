@@ -139,6 +139,26 @@ describe('organizations, teams and verification', () => {
     });
     expect(bad.status).toBe(422);
 
+    // A branch with a job on it stays, with a reason instead of a server error.
+    const user = await h.prisma.user.findFirstOrThrow({
+      where: { memberships: { some: { organizationId: org.id } } },
+    });
+    const sector = await h.prisma.sector.findFirstOrThrow({ where: { slug: 'jobs' } });
+    const post = await h.prisma.listing.create({
+      data: {
+        organizationId: org.id,
+        branchId: first.body.data.id,
+        sectorId: sector.id,
+        createdById: user.id,
+        title: 'Barista',
+        description: 'Makes coffee.',
+      },
+    });
+    const kept = await client.delete(`/orgs/${org.id}/branches/${first.body.data.id}`);
+    expect(kept.status).toBe(409);
+    expect(kept.body.detail).toContain('Basantapur outlet still has 1 job or listing.');
+    await h.prisma.listing.delete({ where: { id: post.id } });
+
     await client.delete(`/orgs/${org.id}/branches/${first.body.data.id}`).then(expectStatus(204));
   });
 

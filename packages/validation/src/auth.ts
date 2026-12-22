@@ -78,19 +78,25 @@ export const fullNameSchema = z
   .min(2, 'Enter your full name.')
   .max(120, 'Use at most 120 characters.');
 
+/** Codes are often pasted or shown as "123 456" or "123-456". */
 export const otpCodeSchema = z
   .string()
-  .trim()
-  .regex(new RegExp(`^\\d{${OTP_LENGTH}}$`), `Enter the ${OTP_LENGTH}-digit code.`);
+  .transform((code) => code.replace(/[\s-]/g, ''))
+  .pipe(
+    z.string().regex(new RegExp(`^\\d{${OTP_LENGTH}}$`), `Enter the ${OTP_LENGTH}-digit code.`),
+  );
 
 /** A TOTP code, or a recovery code in the form xxxxx-xxxxx. */
 export const mfaCodeSchema = z
   .string()
-  .trim()
-  .toLowerCase()
-  .regex(
-    new RegExp(`^(\\d{${TOTP_DIGITS}}|[a-z0-9]{5}-[a-z0-9]{5})$`),
-    'Enter the code from your authenticator app or a recovery code.',
+  .transform((code) => code.replace(/\s/g, '').toLowerCase())
+  .pipe(
+    z
+      .string()
+      .regex(
+        new RegExp(`^(\\d{${TOTP_DIGITS}}|[a-z0-9]{5}-[a-z0-9]{5})$`),
+        'Enter the code from your authenticator app or a recovery code.',
+      ),
   );
 
 /** An email address or a phone number, decided by the presence of "@". */
@@ -162,8 +168,8 @@ export const mfaVerifySchema = z.object({ code: mfaCodeSchema });
 export const mfaConfirmSchema = z.object({
   code: z
     .string()
-    .trim()
-    .regex(new RegExp(`^\\d{${TOTP_DIGITS}}$`), 'Enter the 6-digit code.'),
+    .transform((code) => code.replace(/\s/g, ''))
+    .pipe(z.string().regex(new RegExp(`^\\d{${TOTP_DIGITS}}$`), 'Enter the 6-digit code.')),
 });
 export const mfaDisableSchema = z.object({
   password: z.string().min(1).max(PASSWORD_MAX_LENGTH),

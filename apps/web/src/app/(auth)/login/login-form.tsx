@@ -13,6 +13,7 @@ import type { z } from 'zod';
 import { SubmitButton } from '../../../components/submit-button';
 import { ApiError, api } from '../../../lib/api-client';
 import { applyApiError, safeNext } from '../../../lib/forms';
+import { fullLoad } from '../../../lib/full-load';
 
 type FormIn = z.input<typeof loginSchema>;
 type FormOut = z.output<typeof loginSchema>;
@@ -28,6 +29,8 @@ export function LoginForm({
 }) {
   const router = useRouter();
   const [formError, setFormError] = useState<string | null>(null);
+  /** Signed in; the next page is loading. */
+  const [leaving, setLeaving] = useState(false);
   const [unverified, setUnverified] = useState<string | null>(null);
   const {
     register,
@@ -50,8 +53,8 @@ export function LoginForm({
       if (res.data.status === 'mfa_required') {
         router.push(`/login/two-factor?next=${encodeURIComponent(destination)}` as Route);
       } else {
-        router.push(destination as Route);
-        router.refresh();
+        setLeaving(true);
+        fullLoad(destination);
       }
     } catch (error) {
       if (error instanceof ApiError && error.code === ERROR_CODES.ACCOUNT_NOT_VERIFIED) {
@@ -98,7 +101,7 @@ export function LoginForm({
           {...register('password')}
         />
       </Field>
-      <SubmitButton pending={isSubmitting}>Log in</SubmitButton>
+      <SubmitButton pending={isSubmitting || leaving}>Log in</SubmitButton>
     </form>
   );
 }

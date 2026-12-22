@@ -1,5 +1,6 @@
 import { APP_NAME, APP_TAGLINE } from '@nearfeeds/constants';
 import type { MetadataRoute } from 'next';
+import { ICON_VERSION } from '@/lib/brand-icon';
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
@@ -16,10 +17,25 @@ export default function manifest(): MetadataRoute.Manifest {
     theme_color: '#6629fa',
     categories: ['business', 'social', 'lifestyle', 'travel'],
     icons: [
-      { src: '/icon.svg', sizes: 'any', type: 'image/svg+xml' },
-      { src: '/pwa-icon/192', sizes: '192x192', type: 'image/png', purpose: 'any' },
-      { src: '/pwa-icon/512', sizes: '512x512', type: 'image/png', purpose: 'any' },
-      { src: '/pwa-icon/maskable', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+      { src: `/icon.svg?v=${ICON_VERSION}`, sizes: 'any', type: 'image/svg+xml' },
+      {
+        src: `/pwa-icon/192?v=${ICON_VERSION}`,
+        sizes: '192x192',
+        type: 'image/png',
+        purpose: 'any',
+      },
+      {
+        src: `/pwa-icon/512?v=${ICON_VERSION}`,
+        sizes: '512x512',
+        type: 'image/png',
+        purpose: 'any',
+      },
+      {
+        src: `/pwa-icon/maskable?v=${ICON_VERSION}`,
+        sizes: '512x512',
+        type: 'image/png',
+        purpose: 'maskable',
+      },
     ],
     shortcuts: [
       { name: 'Find jobs near me', short_name: 'Jobs', url: '/jobs' },

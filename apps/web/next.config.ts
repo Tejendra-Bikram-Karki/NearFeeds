@@ -42,6 +42,8 @@ const nextConfig: NextConfig = {
     ? { output: 'standalone' as const, outputFileTracingRoot: resolve(process.cwd(), '../..') }
     : {}),
   poweredByHeader: false,
+  // In the production image Caddy compresses every answer, faster than Node does.
+  compress: process.env['NEXT_OUTPUT_STANDALONE'] !== '1',
   // Smaller production bundles: debug logging is dropped, errors and warnings stay.
   compiler: isProd ? { removeConsole: { exclude: ['error', 'warn'] } } : {},
   // Pages cached with `revalidate` (the sitemap, llms.txt) stay in memory up to

@@ -89,7 +89,6 @@ export const INTERVIEW_MODE_LABELS: Record<InterviewMode, string> = {
 };
 
 export const INTERVIEW_STATUSES = ['scheduled', 'completed', 'cancelled'] as const;
-export type InterviewStatus = (typeof INTERVIEW_STATUSES)[number];
 
 /** Interview recommendations an interviewer can give with their feedback. */
 export const INTERVIEW_RECOMMENDATIONS = ['strong_yes', 'yes', 'no', 'strong_no'] as const;

@@ -31,7 +31,6 @@ export const walkProfileSchema = z.object({
   /** Must be true: the person read the safety tips. */
   safetyAccepted: z.literal(true, 'Read and accept the safety tips to join.'),
 });
-export type WalkProfileInput = z.input<typeof walkProfileSchema>;
 
 export const walkStatusSchema = z.object({ status: z.enum(['active', 'paused']) });
 

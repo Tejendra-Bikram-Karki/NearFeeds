@@ -30,7 +30,10 @@ API and worker communicate through the database outbox (from M2) and Redis queue
   from `@nearfeeds/constants` and the `requestId`. 5xx responses never include internals.
 - **Request IDs:** taken from a well-formed `x-request-id` header or generated, echoed on
   the response and attached to every log line.
-- **Logging:** structured JSON with pino; pretty output in development only.
+- **Logging:** structured JSON with pino; pretty output in development only. Invitation
+  tokens, coordinates and search text are left out of logged addresses.
+- **Flood limit:** 1,200 requests a minute per address, counted in memory, on top of the
+  Redis limits below.
 - **Configuration:** environment validated with Zod at startup; the process refuses to
   start on invalid configuration.
 - **Health:** `/health/live` (process up) and `/health/ready` (database with PostGIS,
@@ -50,6 +53,7 @@ API and worker communicate through the database outbox (from M2) and Redis queue
 - **Sessions:** opaque 256-bit token in an `HttpOnly`, `SameSite=Lax` cookie (`Secure` in
   production); only its SHA-256 is stored. 14-day sliding expiry, 60-day cap. Users can
   list and revoke sessions; password change or reset and account disable revoke them.
+  The worker deletes sessions 30 days after they end and codes 7 days after they expire.
 - **CSRF:** double-submit token (`nf_csrf` cookie echoed in `x-csrf-token`) on every
   unsafe request that carries cookies. The web app calls the API through a same-origin
   `/api/v1` rewrite, so cookies are first-party and CORS is not involved.

@@ -1,5 +1,5 @@
 import { CSRF_COOKIE, CSRF_HEADER, ERROR_CODES, type ErrorCode } from '@nearfeeds/constants';
-import { type FieldError, problemDetailsSchema } from '@nearfeeds/validation';
+import type { FieldError, ProblemDetails } from '@nearfeeds/validation';
 
 /** An API error in the shape of its RFC 9457 problem details. */
 export class ApiError extends Error {
@@ -11,6 +11,24 @@ export class ApiError extends Error {
   ) {
     super(message);
   }
+}
+
+const KNOWN_CODES = new Set<unknown>(Object.values(ERROR_CODES));
+
+/**
+ * The API's problem details, or null when something else answered. Checked by
+ * hand because every page loads this file, and Zod would add 34 KB to each.
+ */
+function asProblem(body: unknown): ProblemDetails | null {
+  if (!body || typeof body !== 'object') return null;
+  const p = body as Partial<Record<keyof ProblemDetails, unknown>>;
+  const ok =
+    typeof p.title === 'string' &&
+    typeof p.status === 'number' &&
+    KNOWN_CODES.has(p.code) &&
+    (p.detail === undefined || typeof p.detail === 'string') &&
+    (p.errors === undefined || Array.isArray(p.errors));
+  return ok ? (body as ProblemDetails) : null;
 }
 
 function readCookie(name: string): string | undefined {
@@ -37,13 +55,13 @@ export async function api<T = unknown>(
   // On a first visit, parallel requests can each set a fresh CSRF cookie, so the token
   // read before sending may already be replaced. Retry once with the current cookie.
   if (res.status === 403 && method !== 'GET') {
-    const problem = problemDetailsSchema.safeParse(
+    const problem = asProblem(
       await res
         .clone()
         .json()
         .catch(() => null),
     );
-    if (problem.success && problem.data.code === ERROR_CODES.CSRF_FAILED) {
+    if (problem?.code === ERROR_CODES.CSRF_FAILED) {
       res = await send(path, method, init.body);
     }
   }
@@ -55,14 +73,14 @@ export async function api<T = unknown>(
   const body: unknown = await res.json().catch(() => undefined);
   if (res.ok) return body as T;
 
-  const problem = problemDetailsSchema.safeParse(body);
-  if (problem.success) {
-    if (problem.data.code === ERROR_CODES.UNAUTHENTICATED) reportSessionEnded();
+  const problem = asProblem(body);
+  if (problem) {
+    if (problem.code === ERROR_CODES.UNAUTHENTICATED) reportSessionEnded();
     throw new ApiError(
       res.status,
-      problem.data.code,
-      problem.data.detail ?? problem.data.title,
-      problem.data.errors ?? [],
+      problem.code,
+      problem.detail ?? problem.title,
+      problem.errors ?? [],
     );
   }
   if (res.status >= 500) {

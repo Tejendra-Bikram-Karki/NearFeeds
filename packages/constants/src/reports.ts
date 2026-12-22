@@ -47,12 +47,6 @@ export const REPORT_REASON_LABELS: Record<ReportReason, string> = {
 export const REPORT_STATUSES = ['open', 'accepted', 'rejected'] as const;
 export type ReportStatus = (typeof REPORT_STATUSES)[number];
 
-export const REPORT_STATUS_LABELS: Record<ReportStatus, string> = {
-  open: 'Open',
-  accepted: 'Accepted',
-  rejected: 'Rejected',
-};
-
 /** What a moderator did when accepting a report. */
 export const REPORT_ACTIONS = [
   'none',

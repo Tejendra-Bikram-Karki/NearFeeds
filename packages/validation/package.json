@@ -4,6 +4,7 @@
   "private": true,
   "description": "Zod schemas shared by the web app and the API.",
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",

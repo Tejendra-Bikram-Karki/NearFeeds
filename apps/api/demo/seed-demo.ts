@@ -9,8 +9,8 @@
  *   pnpm demo:code            prints the demo admin's current two-factor code
  *
  * Every sample account uses an @demo.example.com address, which is how the
- * script finds them again. Production databases are refused unless
- * DEMO_SEED_ALLOW_PRODUCTION=true and DEMO_PASSWORD are both set.
+ * script finds them again. It never adds data in production: the sample
+ * accounts include a Super Admin whose password is written in the README.
  */
 import { readFileSync, statSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
@@ -19,12 +19,10 @@ import { DeleteObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client
 import { hash } from '@node-rs/argon2';
 import { createPrismaClient, Prisma, type PrismaClient } from '@nearfeeds/database';
 import { decrypt, encrypt } from '../src/common/crypto';
-import { hotp, totpStep } from '../src/identity/totp';
+import { generateTotpSecret, hotp, totpStep } from '../src/identity/totp';
 
 const DOMAIN = 'demo.example.com';
 const MEDIA_DIR = resolve(__dirname, 'media');
-/** A fixed secret so every developer can add the demo admin to an authenticator app. */
-const ADMIN_TOTP_SECRET = 'JBSWY3DPEHPK3PXPNEARFEEDSDEMO234';
 
 for (const candidate of [resolve(process.cwd(), '.env'), resolve(process.cwd(), '../../.env')]) {
   try {
@@ -1184,7 +1182,7 @@ async function seed(db: Db, password: string, mfaKey: Buffer): Promise<void> {
   await db.mfaFactor.create({
     data: {
       userId: id('admin'),
-      secretEncrypted: encrypt(ADMIN_TOTP_SECRET, mfaKey),
+      secretEncrypted: encrypt(generateTotpSecret(), mfaKey),
       confirmedAt: new Date(),
     },
   });
@@ -1823,7 +1821,16 @@ async function seed(db: Db, password: string, mfaKey: Buffer): Promise<void> {
   }
 }
 
-function printLogins(password: string) {
+/** The demo admin's authenticator secret: random for every seed, kept encrypted in the database. */
+async function adminSecret(db: Db, mfaKey: Buffer): Promise<string> {
+  const factor = await db.mfaFactor.findFirst({
+    where: { user: { email: `admin@${DOMAIN}` }, confirmedAt: { not: null } },
+  });
+  if (!factor) throw new Error('No demo admin yet. Run pnpm demo:seed first.');
+  return decrypt(factor.secretEncrypted, mfaKey);
+}
+
+function printLogins(password: string, secret: string) {
   log('');
   log(`Sample accounts (password: ${password})`);
   log('  admin@demo.example.com    Super Admin (two-factor on; run `pnpm demo:code` for a code)');
@@ -1837,27 +1844,20 @@ function printLogins(password: string) {
   );
   log('  bikash@ / nisha@ / suman@ / prakash@demo.example.com   More seekers and walkers');
   log('');
-  log(`Demo admin authenticator secret: ${ADMIN_TOTP_SECRET}`);
+  log(`Demo admin authenticator secret: ${secret}`);
 }
 
 async function main() {
   const args = new Set(process.argv.slice(2));
-  const production = process.env['NODE_ENV'] === 'production';
-  if (production && process.env['DEMO_SEED_ALLOW_PRODUCTION'] !== 'true') {
-    throw new Error(
-      'Refusing to add sample data in production. Set DEMO_SEED_ALLOW_PRODUCTION=true to allow it.',
-    );
+  if (process.env['NODE_ENV'] === 'production' && !args.has('--remove')) {
+    throw new Error('Sample data is for development only. In production only --remove works.');
   }
-  const password = production ? env('DEMO_PASSWORD') : env('DEMO_PASSWORD', 'NearFeeds@2026');
+  const password = env('DEMO_PASSWORD', 'NearFeeds@2026');
   const mfaKey = Buffer.from(env('MFA_ENCRYPTION_KEY'), 'base64');
   const db = createPrismaClient({ connectionString: env('DATABASE_URL') });
   try {
     if (args.has('--code')) {
-      const factor = await db.mfaFactor.findFirst({
-        where: { user: { email: `admin@${DOMAIN}` }, confirmedAt: { not: null } },
-      });
-      if (!factor) throw new Error('No demo admin yet. Run pnpm demo:seed first.');
-      log(hotp(decrypt(factor.secretEncrypted, mfaKey), totpStep()));
+      log(hotp(await adminSecret(db, mfaKey), totpStep()));
       return;
     }
     if (args.has('--remove') || args.has('--reset')) {
@@ -1875,7 +1875,7 @@ async function main() {
           `${ORGS.reduce((n, o) => n + (o.places?.length ?? 0), 0)} places, offers and tours, ${POSTS.length} posts, ${REELS.length} reels and sample events around Kathmandu.`,
       );
     }
-    printLogins(password);
+    printLogins(password, await adminSecret(db, mfaKey));
   } finally {
     await db.$disconnect();
   }

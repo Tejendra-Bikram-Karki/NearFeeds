@@ -4,8 +4,6 @@ export const QUEUES = {
   NOTIFICATIONS: 'notifications',
 } as const;
 
-export type QueueName = (typeof QUEUES)[keyof typeof QUEUES];
-
 /** Redis key the worker refreshes so the API can report worker liveness. */
 export const WORKER_HEARTBEAT_KEY = 'nearfeeds:worker:heartbeat';
 export const WORKER_HEARTBEAT_INTERVAL_MS = 15_000;

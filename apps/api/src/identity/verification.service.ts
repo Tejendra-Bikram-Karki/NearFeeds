@@ -10,7 +10,7 @@ import {
 import type { PrismaClient } from '@nearfeeds/database';
 import { numericCode, safeEqual, sha256Hex } from '../common/crypto';
 import { ProblemException } from '../common/problem-details';
-import { RateLimitedException } from '../common/rate-limit.service';
+import { RateLimitedException, waitText } from '../common/rate-limit.service';
 import { PRISMA } from '../infrastructure/database.module';
 import { MailService } from '../infrastructure/messaging/mail.service';
 import { SmsService } from '../infrastructure/messaging/sms.service';
@@ -56,12 +56,16 @@ export class VerificationService {
     });
     const sinceLast = latest ? (Date.now() - latest.createdAt.getTime()) / 1000 : Infinity;
     if (sinceLast < OTP_RESEND_COOLDOWN_SECONDS) {
-      throw new RateLimitedException(Math.ceil(OTP_RESEND_COOLDOWN_SECONDS - sinceLast));
+      const wait = Math.ceil(OTP_RESEND_COOLDOWN_SECONDS - sinceLast);
+      throw new RateLimitedException(
+        wait,
+        `We just sent a code. You can ask for another in ${waitText(wait)}.`,
+      );
     }
 
     const code = numericCode(OTP_LENGTH);
     const ttl = input.purpose === 'password_reset' ? PASSWORD_RESET_TTL_SECONDS : OTP_TTL_SECONDS;
-    await this.prisma.$transaction([
+    const [, issued] = await this.prisma.$transaction([
       this.prisma.userVerification.updateMany({
         where: { userId: input.userId, purpose: input.purpose, consumedAt: null },
         data: { consumedAt: new Date() },
@@ -85,10 +89,16 @@ export class VerificationService {
         ? `Your NearFeeds password reset code is ${code}. It expires in ${minutes} minutes. If you did not ask for it, ignore this message.`
         : `Your NearFeeds verification code is ${code}. It expires in ${minutes} minutes.`;
 
-    if (input.channel === 'email') {
-      await this.mail.send({ to: input.target, subject: SUBJECTS[input.purpose], text: line });
-    } else {
-      await this.sms.send(input.target, line);
+    try {
+      if (input.channel === 'email') {
+        await this.mail.send({ to: input.target, subject: SUBJECTS[input.purpose], text: line });
+      } else {
+        await this.sms.send(input.target, line);
+      }
+    } catch (error) {
+      // Nobody received this code, so it must not start the resend cooldown.
+      await this.prisma.userVerification.deleteMany({ where: { id: issued.id } });
+      throw error;
     }
   }
 

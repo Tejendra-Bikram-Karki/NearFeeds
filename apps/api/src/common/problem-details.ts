@@ -38,6 +38,39 @@ function titleFor(status: number): string {
     .join(' ');
 }
 
+/**
+ * Database rules that a person can run into (two people saving at once, removing
+ * something still in use) are not server faults. Services check for these first
+ * with a better message; this catches the ones that slip through.
+ */
+function databaseProblem(exception: unknown): ProblemException | null {
+  if (!(exception instanceof Error) || exception.name !== 'PrismaClientKnownRequestError') {
+    return null;
+  }
+  switch ((exception as Error & { code?: string }).code) {
+    case 'P2002':
+      return new ProblemException(
+        HttpStatus.CONFLICT,
+        ERROR_CODES.CONFLICT,
+        'That already exists. Reload the page to see the latest version.',
+      );
+    case 'P2003':
+      return new ProblemException(
+        HttpStatus.CONFLICT,
+        ERROR_CODES.CONFLICT,
+        'This is still used somewhere else, so it cannot be changed or removed yet.',
+      );
+    case 'P2025':
+      return new ProblemException(
+        HttpStatus.NOT_FOUND,
+        ERROR_CODES.NOT_FOUND,
+        'That no longer exists. Reload the page to see the latest version.',
+      );
+    default:
+      return null;
+  }
+}
+
 /** Maps any thrown value to an RFC 9457 problem body. Never leaks internals for 5xx. */
 export function toProblemDetails(
   exception: unknown,
@@ -77,6 +110,9 @@ export function toProblemDetails(
         : {}),
     };
   }
+
+  const database = databaseProblem(exception);
+  if (database) return toProblemDetails(database, context);
 
   return {
     type: 'about:blank',

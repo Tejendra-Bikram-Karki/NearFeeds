@@ -96,3 +96,28 @@ test('a visitor who does not share their location still gets results and a way b
   await expect(page.getByText(/^\d+ jobs? within 5 km$/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Use my location' })).toBeEnabled();
 });
+
+test('the search works while the browser is still asking about location', async ({ page }) => {
+  // The permission question is left open until the visitor answers it below.
+  await page.addInitScript(() => {
+    navigator.geolocation.getCurrentPosition = (ok) => {
+      Object.assign(window, {
+        allowLocation: () =>
+          ok({ coords: { latitude: 28.2096, longitude: 83.9856 } } as GeolocationPosition),
+      });
+    };
+    navigator.permissions.query = () => Promise.resolve({ state: 'prompt' } as PermissionStatus);
+  });
+  await page.goto('/jobs');
+  await expect(page.getByText(/\d+ jobs? within \d+ km/)).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText('These results are not around you yet.')).toBeVisible();
+
+  // Allowing it late still moves the search.
+  await page.evaluate(() => (window as unknown as { allowLocation: () => void }).allowLocation());
+  await expect(page.getByText('Your current location')).toBeVisible();
+
+  // Typing a town and pressing Search, without choosing a suggestion, uses the town.
+  await page.getByLabel('Search for a place').fill('Pokhara');
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  await expect(page.getByText(/Searching around Pokhara/)).toBeVisible();
+});

@@ -358,6 +358,12 @@ export class OrganizationsService {
       where: { organizationId_id: { organizationId: orgId, id: branchId } },
     });
     if (!branch) throw notFound('Branch not found.');
+    const posts = await this.prisma.listing.count({ where: { organizationId: orgId, branchId } });
+    if (posts > 0) {
+      throw conflict(
+        `${branch.name} still has ${posts} ${posts === 1 ? 'job or listing' : 'jobs or listings'}. Move them to another branch first, or deactivate this one instead.`,
+      );
+    }
     await this.prisma.$transaction(async (tx) => {
       await tx.branch.delete({ where: { id: branchId } });
       await this.locations.remove(branch.locationId, tx);

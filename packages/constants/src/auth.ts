@@ -26,14 +26,18 @@ export const TOTP_PERIOD_SECONDS = 30;
 export const TOTP_DIGITS = 6;
 export const MFA_RECOVERY_CODE_COUNT = 10;
 
-/** Rate limits as [max attempts, window in seconds]. */
+/**
+ * Rate limits as [max attempts, window in seconds]. Mobile networks put hundreds of
+ * phones behind one address (NTC and Ncell do), so the per-IP limits leave room for
+ * many real people; guessing one account is held back by the per-account limits.
+ */
 export const RATE_LIMITS = {
-  LOGIN_PER_IP: [20, 60 * 15],
+  LOGIN_PER_IP: [100, 60 * 15],
   LOGIN_PER_IDENTIFIER: [8, 60 * 15],
-  REGISTER_PER_IP: [10, 60 * 60],
+  REGISTER_PER_IP: [40, 60 * 60],
   OTP_SEND_PER_TARGET: [5, 60 * 60],
-  OTP_SEND_PER_IP: [20, 60 * 60],
-  OTP_VERIFY_PER_IP: [30, 60 * 15],
+  OTP_SEND_PER_IP: [80, 60 * 60],
+  OTP_VERIFY_PER_IP: [100, 60 * 15],
   PASSWORD_RESET_PER_TARGET: [5, 60 * 60],
   MFA_VERIFY_PER_SESSION: [8, 60 * 10],
   DISCOVERY_PER_IP: [120, 60],

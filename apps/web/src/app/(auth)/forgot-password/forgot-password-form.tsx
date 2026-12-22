@@ -10,12 +10,12 @@ import { useForm } from 'react-hook-form';
 import type { z } from 'zod';
 import { SubmitButton } from '../../../components/submit-button';
 import { api } from '../../../lib/api-client';
-import { applyApiError } from '../../../lib/forms';
+import { applyApiError, safeNext } from '../../../lib/forms';
 
 type FormIn = z.input<typeof forgotPasswordSchema>;
 type FormOut = z.output<typeof forgotPasswordSchema>;
 
-export function ForgotPasswordForm() {
+export function ForgotPasswordForm({ label, next }: { label: string; next?: string | undefined }) {
   const router = useRouter();
   const [formError, setFormError] = useState<string | null>(null);
   const {
@@ -33,7 +33,9 @@ export function ForgotPasswordForm() {
     try {
       await api('/auth/password/forgot', { body: { identifier: values.identifier.value } });
       router.push(
-        `/reset-password?identifier=${encodeURIComponent(values.identifier.value)}` as Route,
+        `/reset-password?sent=1&identifier=${encodeURIComponent(values.identifier.value)}${
+          next ? `&next=${encodeURIComponent(safeNext(next))}` : ''
+        }` as Route,
       );
     } catch (error) {
       setFormError(applyApiError(error, setError, ['identifier']));
@@ -43,7 +45,7 @@ export function ForgotPasswordForm() {
   return (
     <form onSubmit={onSubmit} noValidate className="mt-6 space-y-4">
       {formError ? <Alert tone="danger">{formError}</Alert> : null}
-      <Field id="identifier" label="Email or mobile number" error={errors.identifier?.message}>
+      <Field id="identifier" label={label} error={errors.identifier?.message}>
         <Input
           id="identifier"
           autoComplete="username"

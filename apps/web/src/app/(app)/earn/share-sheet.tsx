@@ -1,5 +1,6 @@
 'use client';
 
+import { copyText } from '@/lib/clipboard';
 import { EARN_RULES } from '@nearfeeds/constants';
 import { Alert, Button, cn } from '@nearfeeds/ui';
 import { useEffect, useState } from 'react';
@@ -95,10 +96,7 @@ export function ShareSheet({
           variant="outline"
           size="sm"
           onClick={() =>
-            void navigator.clipboard
-              .writeText(link)
-              .then(() => toast('Link copied'))
-              .catch(() => toast('Could not copy the link'))
+            void copyText(link).then((ok) => toast(ok ? 'Link copied' : 'Could not copy the link'))
           }
         >
           🔗 Copy link

@@ -10,6 +10,7 @@ import { JobMap, type MapPin } from '../../../components/map/job-map';
 import { type Origin, PlacePicker } from '../../../components/place-picker';
 import {
   browserTimeZone,
+  NEARBY_PAGE_WAIT_MS,
   nearbyPosition,
   nearbyProblem,
   placeLabel,
@@ -89,6 +90,8 @@ export function JobSearch({
   /** Only the newest search may update the page; slower earlier ones are ignored. */
   const latest = useRef(0);
   const lastParams = useRef<Params | null>(null);
+  /** The visitor chose something themselves, so a late position must not move the search. */
+  const touched = useRef(false);
 
   interface Params {
     origin: Origin;
@@ -150,7 +153,19 @@ export function JobSearch({
     // A place in the URL wins; otherwise start around the searcher's own
     // position (the browser asks them), 5 km out.
     const asked = resolvePlace(initialPlace);
-    const device = initialPlace ? null : nearbyPosition();
+    const late = (pos: { lat: number; lng: number }) => {
+      if (touched.current) return;
+      const o: Origin = { kind: 'point', ...pos, label: 'Your current location' };
+      setLocationNotice(null);
+      setOrigin(o);
+      void firstFilters.then((f) => {
+        if (!touched.current)
+          void run({ origin: o, radiusKm: DEFAULT_SEARCH_RADIUS_KM, filters: f });
+      });
+    };
+    const device = initialPlace
+      ? null
+      : nearbyPosition({ waitMs: NEARBY_PAGE_WAIT_MS, onLate: late });
     const deviceOrigin = async (): Promise<Origin | null> => {
       if (!device) return null;
       const pos = await device;
@@ -187,6 +202,7 @@ export function JobSearch({
   }, []);
 
   const update = (patch: Partial<Omit<Params, 'cursor'>>) => {
+    touched.current = true;
     const next = { origin: origin ?? FALLBACK, radiusKm, filters, ...patch };
     if (patch.origin) {
       setOrigin(patch.origin);

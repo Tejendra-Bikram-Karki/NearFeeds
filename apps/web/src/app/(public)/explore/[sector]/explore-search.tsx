@@ -9,7 +9,7 @@ import { ListingCardView } from '../../../../components/listing-card';
 import { JobMap, type MapPin } from '../../../../components/map/job-map';
 import { type Origin, PlacePicker } from '../../../../components/place-picker';
 import { api, friendlyError } from '../../../../lib/api-client';
-import { nearbyPosition, nearbyProblem } from '../../../../lib/geo';
+import { NEARBY_PAGE_WAIT_MS, nearbyPosition, nearbyProblem } from '../../../../lib/geo';
 import type { ListingCard, ListingPage } from '../../../../lib/types';
 
 /**
@@ -100,21 +100,22 @@ export function ExploreSearch({
   // Start around the visitor (the browser asks them). If they already
   // searched or picked a place, theirs wins.
   useEffect(() => {
-    void nearbyPosition().then((pos) => {
-      setLocating(false);
+    const around = (pos: { lat: number; lng: number }) => {
       if (latest.current > 0) return;
-      if (!pos.ok) {
-        setLocationNotice(nearbyProblem(pos.reason));
-        return;
-      }
       const o: Origin = {
         kind: 'point',
         lat: pos.lat,
         lng: pos.lng,
         label: 'Your current location',
       };
+      setLocationNotice(null);
       setOrigin(o);
       void load(1, o);
+    };
+    void nearbyPosition({ waitMs: NEARBY_PAGE_WAIT_MS, onLate: around }).then((pos) => {
+      setLocating(false);
+      if (pos.ok) around(pos);
+      else if (latest.current === 0) setLocationNotice(nearbyProblem(pos.reason));
     });
     // Runs once on load.
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -8,6 +8,10 @@ describe('safeNext', () => {
     expect(safeNext('//evil.example')).toBe('/dashboard');
     expect(safeNext('https://evil.example')).toBe('/dashboard');
     expect(safeNext('/\\evil.example')).toBe('/dashboard');
+    expect(safeNext('/\t/evil.example')).toBe('/dashboard');
+    expect(safeNext('/\n//evil.example')).toBe('/dashboard');
+    expect(safeNext('/..//evil.example')).toBe('/dashboard');
+    expect(safeNext('/jobs?q=cook&page=2#list')).toBe('/jobs?q=cook&page=2#list');
     expect(safeNext(undefined, '/')).toBe('/');
   });
 });

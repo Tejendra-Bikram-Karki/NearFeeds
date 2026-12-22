@@ -75,13 +75,15 @@ export function AppHeader() {
 
   useEffect(() => {
     const toLogin = () =>
-      router.replace(`/login?next=${encodeURIComponent(window.location.pathname)}` as Route);
+      router.replace(
+        `/login?next=${encodeURIComponent(`${window.location.pathname}${window.location.search}`)}` as Route,
+      );
     window.addEventListener(SESSION_ENDED_EVENT, toLogin);
     return () => window.removeEventListener(SESSION_ENDED_EVENT, toLogin);
   }, [router]);
 
   useEffect(() => {
-    const next = encodeURIComponent(pathname);
+    const next = encodeURIComponent(`${pathname}${window.location.search}`);
     if (code === ERROR_CODES.UNAUTHENTICATED) router.replace(`/login?next=${next}` as Route);
     if (code === ERROR_CODES.MFA_REQUIRED)
       router.replace(`/login/two-factor?next=${next}` as Route);

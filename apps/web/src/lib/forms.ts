@@ -23,8 +23,15 @@ export function applyApiError<T extends FieldValues>(
 
 /** Only same-site relative paths are allowed as post-login destinations. */
 export function safeNext(next: string | null | undefined, fallback = '/dashboard'): string {
-  if (!next || !next.startsWith('/') || next.startsWith('//') || next.startsWith('/\\')) {
+  // Browsers drop tabs and line breaks from addresses and read "\\" as "/", so
+  // "/\t/evil.example" would leave the site. Resolve it the way a browser does.
+  if (!next?.startsWith('/')) return fallback;
+  const base = 'https://nearfeeds.invalid';
+  try {
+    const url = new URL(next, base);
+    if (url.origin !== base || url.pathname.startsWith('//')) return fallback;
+    return `${url.pathname}${url.search}${url.hash}`;
+  } catch {
     return fallback;
   }
-  return next;
 }

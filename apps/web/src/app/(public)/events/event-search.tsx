@@ -6,7 +6,7 @@ import { JobMap, type MapPin } from '@/components/map/job-map';
 import { type Origin, PlacePicker } from '@/components/place-picker';
 import { api, friendlyError } from '@/lib/api-client';
 import { type EventCard, type EventPage, eventWhen } from '@/lib/events';
-import { nearbyPosition, nearbyProblem } from '@/lib/geo';
+import { NEARBY_PAGE_WAIT_MS, nearbyPosition, nearbyProblem } from '@/lib/geo';
 import {
   EVENT_RULES,
   EVENT_TYPE_EMOJI,
@@ -95,21 +95,22 @@ export function EventSearch({ initial }: { initial: EventPage }) {
   }
 
   useEffect(() => {
-    void nearbyPosition().then((pos) => {
-      setLocating(false);
+    const around = (pos: { lat: number; lng: number }) => {
       if (latest.current > 0) return;
-      if (!pos.ok) {
-        setNotice(nearbyProblem(pos.reason));
-        return;
-      }
       const o: Origin = {
         kind: 'point',
         lat: pos.lat,
         lng: pos.lng,
         label: 'Your current location',
       };
+      setNotice(null);
       setOrigin(o);
       void load(1, { where: o });
+    };
+    void nearbyPosition({ waitMs: NEARBY_PAGE_WAIT_MS, onLate: around }).then((pos) => {
+      setLocating(false);
+      if (pos.ok) around(pos);
+      else if (latest.current === 0) setNotice(nearbyProblem(pos.reason));
     });
     // Runs once on load.
     // eslint-disable-next-line react-hooks/exhaustive-deps

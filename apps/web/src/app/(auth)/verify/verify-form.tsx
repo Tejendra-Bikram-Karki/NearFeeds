@@ -1,15 +1,16 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Alert, Button, Field, Input } from '@nearfeeds/ui';
+import { Alert, Field, Input } from '@nearfeeds/ui';
 import { verifyCodeSchema } from '@nearfeeds/validation';
 import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import type { z } from 'zod';
+import { ResendCode } from '../../../components/resend-code';
 import { SubmitButton } from '../../../components/submit-button';
-import { ApiError, api } from '../../../lib/api-client';
+import { api } from '../../../lib/api-client';
 import { applyApiError, safeNext } from '../../../lib/forms';
 
 type FormIn = z.input<typeof verifyCodeSchema>;
@@ -17,10 +18,14 @@ type FormOut = z.output<typeof verifyCodeSchema>;
 
 export function VerifyForm({
   initialIdentifier,
+  label,
   next,
+  justSent,
 }: {
   initialIdentifier: string;
+  label: string;
   next?: string | undefined;
+  justSent: boolean;
 }) {
   const router = useRouter();
   const [formError, setFormError] = useState<string | null>(null);
@@ -58,8 +63,10 @@ export function VerifyForm({
     try {
       await api('/auth/verification/send', { body: { identifier: getValues('identifier') } });
       setNotice('If that account is waiting for a code, a new one is on its way.');
+      return true;
     } catch (error) {
-      setFormError(error instanceof ApiError ? error.message : 'Could not send a new code.');
+      setFormError(applyApiError(error, setError, ['identifier']));
+      return false;
     }
   };
 
@@ -67,7 +74,7 @@ export function VerifyForm({
     <form onSubmit={onSubmit} noValidate className="mt-6 space-y-4">
       {formError ? <Alert tone="danger">{formError}</Alert> : null}
       {notice ? <Alert tone="success">{notice}</Alert> : null}
-      <Field id="identifier" label="Email or mobile number" error={errors.identifier?.message}>
+      <Field id="identifier" label={label} error={errors.identifier?.message}>
         <Input
           id="identifier"
           autoComplete="username"
@@ -80,15 +87,13 @@ export function VerifyForm({
           id="code"
           inputMode="numeric"
           autoComplete="one-time-code"
-          maxLength={6}
+          maxLength={9}
           aria-invalid={!!errors.code}
           {...register('code')}
         />
       </Field>
       <SubmitButton pending={isSubmitting}>Confirm</SubmitButton>
-      <Button variant="ghost" className="w-full" onClick={() => void resend()}>
-        Send a new code
-      </Button>
+      <ResendCode justSent={justSent} onSend={resend} />
     </form>
   );
 }

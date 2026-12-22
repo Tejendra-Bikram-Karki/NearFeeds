@@ -4,7 +4,7 @@ import type { PrismaClient } from '@nearfeeds/database';
 import type { Identifier } from '@nearfeeds/validation';
 import { sha256Hex } from '../common/crypto';
 import { ProblemException } from '../common/problem-details';
-import { RateLimitService } from '../common/rate-limit.service';
+import { RateLimitedException, RateLimitService } from '../common/rate-limit.service';
 import type { RequestMeta } from '../common/request-context';
 import { AuditService } from '../audit/audit.service';
 import { PRISMA } from '../infrastructure/database.module';
@@ -85,7 +85,7 @@ export class AuthService {
       timeZone?: string | undefined;
     },
     meta: RequestMeta,
-  ): Promise<{ channels: ('email' | 'sms')[] }> {
+  ): Promise<{ channels: ('email' | 'sms')[]; delivered: boolean }> {
     await this.rateLimits.consume('register:ip', meta.ip ?? 'unknown', RATE_LIMITS.REGISTER_PER_IP);
     if (input.phone && !input.email) this.sms.assertAvailable();
 
@@ -102,7 +102,7 @@ export class AuthService {
       throw new ProblemException(
         HttpStatus.CONFLICT,
         ERROR_CODES.ALREADY_REGISTERED,
-        'An account already uses this email or phone number. Log in or reset your password.',
+        'An account already uses this email or phone number. Log in, or reset your password if you forgot it.',
       );
     }
 
@@ -131,47 +131,60 @@ export class AuthService {
       return created;
     });
 
+    // The account exists now. Failing here would leave the person with an error
+    // and, on retry, "already registered"; they can ask for a new code from the
+    // verify screen once delivery is working.
     const channels: ('email' | 'sms')[] = [];
+    let delivered = true;
     if (input.email) {
-      try {
-        await this.verifications.issue({
-          userId: user.id,
-          purpose: 'email_verification',
-          channel: 'email',
-          target: input.email,
-        });
-      } catch (error) {
-        // The account exists now. Failing here would leave the person with an
-        // error and, on retry, "already registered"; they can ask for a new
-        // code from the verify screen once email is working.
-        this.logger.warn({ err: error, userId: user.id }, 'Verification email not sent at sign-up');
-      }
+      delivered = await this.trySendCode(user.id, { kind: 'email', value: input.email });
       channels.push('email');
     }
     if (input.phone && this.sms.available) {
-      await this.verifications.issue({
-        userId: user.id,
-        purpose: 'phone_verification',
-        channel: 'sms',
-        target: input.phone,
-      });
+      const texted = await this.trySendCode(user.id, { kind: 'phone', value: input.phone });
+      // With both, the email code comes first: the verify screen opens on it.
+      if (!input.email) delivered = texted;
       channels.push('sms');
     }
-    return { channels };
+    return { channels, delivered };
+  }
+
+  /** Ways to sign in on this deployment, so forms only offer what works. */
+  options(): { phoneCodes: boolean } {
+    return { phoneCodes: this.sms.available };
+  }
+
+  private issueContactCode(userId: string, identifier: Identifier): Promise<void> {
+    const isEmail = identifier.kind === 'email';
+    return this.verifications.issue({
+      userId,
+      purpose: isEmail ? 'email_verification' : 'phone_verification',
+      channel: isEmail ? 'email' : 'sms',
+      target: identifier.value,
+    });
+  }
+
+  /** Sends a verification code; false (and a log line) when it could not go out. */
+  private async trySendCode(userId: string, identifier: Identifier): Promise<boolean> {
+    try {
+      await this.issueContactCode(userId, identifier);
+      return true;
+    } catch (error) {
+      // Within the cooldown the last code is still on its way, which is just as good.
+      if (error instanceof RateLimitedException) return true;
+      this.logger.warn({ err: error, userId }, 'Verification code not sent');
+      return false;
+    }
   }
 
   /** Sends a verification code. Silent for unknown or already verified contacts. */
   async sendVerificationCode(identifier: Identifier, meta: RequestMeta): Promise<void> {
+    if (identifier.kind === 'phone') this.sms.assertAvailable();
     await this.rateLimits.consume('otp:ip', meta.ip ?? 'unknown', RATE_LIMITS.OTP_SEND_PER_IP);
     await this.rateLimits.consume('otp:target', idKey(identifier), RATE_LIMITS.OTP_SEND_PER_TARGET);
     const user = await this.findByIdentifier(identifier);
     if (!user || user.status === 'disabled' || AuthService.isVerified(user, identifier)) return;
-    await this.verifications.issue({
-      userId: user.id,
-      purpose: identifier.kind === 'email' ? 'email_verification' : 'phone_verification',
-      channel: identifier.kind === 'email' ? 'email' : 'sms',
-      target: identifier.value,
-    });
+    await this.issueContactCode(user.id, identifier);
   }
 
   async verifyContact(identifier: Identifier, code: string, meta: RequestMeta): Promise<void> {
@@ -265,9 +278,7 @@ export class AuthService {
       throw new ProblemException(
         HttpStatus.FORBIDDEN,
         ERROR_CODES.ACCOUNT_NOT_VERIFIED,
-        identifier.kind === 'email'
-          ? 'Verify your email address first. We can send you a new code.'
-          : 'Verify your phone number first. We can send you a new code.',
+        await this.unverifiedMessage(user.id, identifier),
       );
     }
 
@@ -288,6 +299,29 @@ export class AuthService {
       token: session.token,
       expiresAt: session.expiresAt,
     };
+  }
+
+  /**
+   * The password was right but the contact is not confirmed: send a fresh code
+   * (within the usual limits) so the person can finish instead of being stuck.
+   */
+  private async unverifiedMessage(userId: string, identifier: Identifier): Promise<string> {
+    if (identifier.kind === 'phone' && !this.sms.available) {
+      return 'This phone number is not confirmed. Log in with your email address instead.';
+    }
+    const what = identifier.kind === 'email' ? 'email address' : 'phone number';
+    try {
+      await this.rateLimits.consume(
+        'otp:target',
+        idKey(identifier),
+        RATE_LIMITS.OTP_SEND_PER_TARGET,
+      );
+    } catch {
+      return `Confirm your ${what} first, with the last code we sent you.`;
+    }
+    return (await this.trySendCode(userId, identifier))
+      ? `Confirm your ${what} to finish. We sent you a 6-digit code.`
+      : `Confirm your ${what} first. We could not send a code just now, so please try again in a few minutes.`;
   }
 
   private async completeLogin(userId: string, sessionId: string, meta: RequestMeta, mfa: boolean) {

@@ -86,7 +86,12 @@ export async function nameArea(lat: number, lng: number): Promise<AreaNames> {
 }
 
 export type NearbyResult =
-  { ok: true; lat: number; lng: number } | { ok: false; reason: 'denied' | 'unavailable' };
+  { ok: true; lat: number; lng: number } | { ok: false; reason: NearbyProblem };
+/** `waiting`: the browser's permission question has not been answered yet. */
+type NearbyProblem = 'denied' | 'unavailable' | 'waiting';
+
+/** How long a page waits for a position before it shows results without one. */
+export const NEARBY_PAGE_WAIT_MS = 3000;
 
 /** Where the last shared position is kept, so each search page does not ask again. */
 const NEARBY_KEY = 'nf:nearby';
@@ -98,8 +103,18 @@ const NEARBY_MAX_AGE_MS = 10 * 60_000;
  * (the browser shows its own permission prompt), reuses a recent answer from
  * this tab, and never waits forever. Coarse accuracy is enough for a 5 km
  * search and is much faster and lighter on phones than GPS.
+ *
+ * The browser's own timeout only starts once permission is given, so a person who
+ * leaves the question open would wait for good. After `waitMs` this answers
+ * `waiting` instead; if they allow it later, `onLate` gets the position.
  */
-export async function nearbyPosition(): Promise<NearbyResult> {
+export async function nearbyPosition({
+  waitMs = 20_000,
+  onLate,
+}: {
+  waitMs?: number;
+  onLate?: (pos: { lat: number; lng: number }) => void;
+} = {}): Promise<NearbyResult> {
   if (typeof navigator === 'undefined' || !navigator.geolocation) {
     return { ok: false, reason: 'unavailable' };
   }
@@ -123,8 +138,14 @@ export async function nearbyPosition(): Promise<NearbyResult> {
     // Older browsers have no Permissions API; asking still works.
   }
   return new Promise((resolve) => {
+    let gaveUp = false;
+    const timer = setTimeout(() => {
+      gaveUp = true;
+      resolve({ ok: false, reason: 'waiting' });
+    }, waitMs);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
+        clearTimeout(timer);
         // Rounded to about 100 m: plenty for a nearby search, kinder to privacy.
         const lat = Math.round(pos.coords.latitude * 1e3) / 1e3;
         const lng = Math.round(pos.coords.longitude * 1e3) / 1e3;
@@ -133,20 +154,26 @@ export async function nearbyPosition(): Promise<NearbyResult> {
         } catch {
           // Storage is optional.
         }
-        resolve({ ok: true, lat, lng });
+        if (gaveUp) onLate?.({ lat, lng });
+        else resolve({ ok: true, lat, lng });
       },
-      (err) =>
+      (err) => {
+        clearTimeout(timer);
         resolve({
           ok: false,
           reason: err.code === err.PERMISSION_DENIED ? 'denied' : 'unavailable',
-        }),
+        });
+      },
       { enableHighAccuracy: false, timeout: 12_000, maximumAge: NEARBY_MAX_AGE_MS },
     );
   });
 }
 
 /** A short, kind sentence for why the search is not around the person. */
-export function nearbyProblem(reason: 'denied' | 'unavailable'): string {
+export function nearbyProblem(reason: NearbyProblem): string {
+  if (reason === 'waiting') {
+    return 'These results are not around you yet. Allow location in your browser, or pick a place.';
+  }
   return reason === 'denied'
     ? 'Location is off for NearFeeds, so these results are not around you. Allow location in your browser and press "Use my location", or pick a place.'
     : 'We could not find your location just now, so these results are not around you. Press "Use my location" to try again, or pick a place.';

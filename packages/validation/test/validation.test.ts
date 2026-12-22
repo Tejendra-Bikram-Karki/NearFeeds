@@ -12,6 +12,7 @@ import {
   identifierSchema,
   mfaCodeSchema,
   normalizePhone,
+  otpCodeSchema,
   paginationQuerySchema,
   problemDetailsSchema,
   registerSchema,
@@ -155,5 +156,18 @@ describe('worldwide inputs', () => {
       expect(organizationSchema.safeParse({ name: 'Acme', panNumber: tax }).success).toBe(true);
     }
     expect(organizationSchema.safeParse({ name: 'Acme', panNumber: '!' }).success).toBe(false);
+  });
+});
+
+describe('one-time codes', () => {
+  it('accepts codes pasted with spaces or a dash and nothing else', () => {
+    for (const code of ['123456', ' 123 456 ', '123-456']) {
+      expect(otpCodeSchema.parse(code)).toBe('123456');
+    }
+    for (const code of ['12345', '1234567', '12a456', '']) {
+      expect(otpCodeSchema.safeParse(code).success).toBe(false);
+    }
+    expect(mfaCodeSchema.parse('123 456')).toBe('123456');
+    expect(mfaCodeSchema.parse(' ABCDE-12345 ')).toBe('abcde-12345');
   });
 });

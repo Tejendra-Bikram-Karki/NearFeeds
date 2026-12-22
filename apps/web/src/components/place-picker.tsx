@@ -46,17 +46,32 @@ export function PlacePicker({
     return () => clearTimeout(timer);
   }, [query]);
 
+  const pick = (place: Place) => {
+    onChange({ kind: 'point', lat: place.lat, lng: place.lng, label: placeLabel(place) });
+    setQuery('');
+    setError(null);
+  };
   const choose = (text: string) => {
     const place = results.find((p) => placeLabel(p) === text);
-    if (place) {
-      onChange({
-        kind: 'point',
-        lat: place.lat,
-        lng: place.lng,
-        label: placeLabel(place),
-      });
-      setQuery('');
-    }
+    if (place) pick(place);
+  };
+
+  /**
+   * People type a town and go straight to Search without picking a suggestion
+   * (some phone browsers show none), so use the best match for what they typed.
+   */
+  const applyTyped = async () => {
+    const q = query.trim();
+    if (q.length < 2) return;
+    const matches = (p: Place) => p.name.toLowerCase().startsWith(q.toLowerCase());
+    const hit =
+      results.find(matches) ??
+      (await api<{ data: Place[] }>(`/locations/search?q=${encodeURIComponent(q)}`).then(
+        (res) => res.data[0],
+        () => undefined,
+      ));
+    if (hit) pick(hit);
+    else setError(`We could not find "${q}". Try a nearby town or city.`);
   };
 
   const [locating, setLocating] = useState(false);
@@ -93,11 +108,12 @@ export function PlacePicker({
             choose(e.target.value);
           }}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && results[0]) {
+            if (e.key === 'Enter' && query.trim()) {
               e.preventDefault();
-              choose(placeLabel(results[0]));
+              void applyTyped();
             }
           }}
+          onBlur={() => void applyTyped()}
         />
         <datalist id={listId}>
           {(query.trim().length >= 2 ? results : []).map((p) => (

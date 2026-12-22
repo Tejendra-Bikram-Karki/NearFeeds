@@ -148,7 +148,7 @@ function ConfirmForm({ setup, onDone }: { setup: Setup; onDone: (codes: string[]
             id="totp-code"
             inputMode="numeric"
             autoComplete="one-time-code"
-            maxLength={6}
+            maxLength={9}
             aria-invalid={!!errors.code}
             {...register('code')}
           />

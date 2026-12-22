@@ -19,6 +19,12 @@ import { PRISMA } from '../infrastructure/database.module';
 
 const TTL_MS = 10_000;
 
+/** The sector whose payment rule applies to a kind that has no listing of its own. */
+const KIND_SECTOR: Partial<Record<GatedKind, string>> = {
+  event_hosting: 'events',
+  sponsored_ad: 'earn',
+};
+
 /**
  * Reads platform settings (ops.system_settings) with a short in-process cache,
  * so hot paths such as publishing can check billing switches cheaply.
@@ -86,6 +92,7 @@ export class SettingsService {
     return {
       modules,
       maxSearchRadiusKm: await this.maxSearchRadiusKm(),
+      payments: await this.paymentsOpen(),
       announcement: announcement || null,
     };
   }
@@ -124,14 +131,16 @@ export class SettingsService {
   }
 
   /**
-   * Whether this kind must be paid for before it goes ahead. Jobs and listings
-   * also follow their sector's rule, so an admin can charge restaurants but
-   * keep community posts free.
+   * Whether this kind must be paid for before it goes ahead. Each sector's
+   * rule wins over the kind's switch, so an admin can charge restaurants but
+   * keep community posts, or events, free.
    */
   async paymentRequired(kind: GatedKind, sectorSlug?: string | null): Promise<boolean> {
     if (!(await this.paymentsOpen())) return false;
-    if (sectorSlug && (kind === 'listing_post' || kind === 'job_post')) {
-      const rule = (await this.sectorRules())[sectorSlug];
+    // Events and sponsored reels live in their own sectors.
+    const slug = sectorSlug ?? KIND_SECTOR[kind];
+    if (slug) {
+      const rule = (await this.sectorRules())[slug];
       if (rule) return rule === 'required';
     }
     return this.bool(REQUIRE_PAYMENT_SETTING[kind]);

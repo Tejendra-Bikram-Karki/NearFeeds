@@ -94,7 +94,7 @@ export function BillingPanel() {
               time.
             </p>
           )}
-          {canBuy ? (
+          {canBuy && config.data?.paymentsOpen ? (
             <Link
               href={'/pricing' as Route}
               className={`${buttonVariants({ size: 'sm', variant: 'outline' })} mt-4`}

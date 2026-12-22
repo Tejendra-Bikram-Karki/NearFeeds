@@ -35,6 +35,7 @@ describe('SettingsService', () => {
       modules: { feed: true, messages: false },
       maxSearchRadiusKm: 250,
       announcement: 'Back soon',
+      payments: false,
     });
   });
 

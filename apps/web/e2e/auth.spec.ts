@@ -65,10 +65,11 @@ test('signed-in members skip log in and sign up, and links lead to the right pla
   const { email, password, session } = await apiSignUp('signedin');
   await session.dispose();
   await page.goto('/');
-  // Hidden on small phones, so read the link itself rather than by role.
+  // Hidden on small phones, so read the link itself rather than by role. Payments are
+  // off by default, so visitors go to organizations rather than a pricing page.
   await expect(page.locator('header a', { hasText: 'For organizations' })).toHaveAttribute(
     'href',
-    '/pricing',
+    '/employer',
   );
   await page.goto('/login?next=%2Ffeed');
   await page.getByLabel('Email or mobile number').fill(email);

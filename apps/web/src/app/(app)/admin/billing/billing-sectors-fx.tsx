@@ -52,7 +52,7 @@ export function SectorRules() {
   return (
     <Card
       title="Payments by sector"
-      description="The main switches in Settings decide whether jobs and listings are paid. Here a sector can follow them, always charge, or stay free. Nothing is charged until charging and payments are switched on. Sector-only packages (set a sector on the package) give credits that work in that sector only."
+      description="Choose, for each sector, whether posting there is paid: jobs, every Explore sector (shops, restaurants, stays, properties, tours...), Events (the hosting fee) and Earn (sponsored reels). “Follow the main switch” uses the matching “pay before” switch in Settings. Nothing is charged until charging and payments are on. Sector-only packages give credits that work in that sector only."
     >
       {list.error ? <Alert tone="danger">{list.error.message}</Alert> : null}
       {message ? <Alert tone={message.tone}>{message.text}</Alert> : null}

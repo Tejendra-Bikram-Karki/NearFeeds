@@ -2,6 +2,7 @@ import { SESSION_COOKIE } from '@nearfeeds/constants';
 import { buttonVariants, cn } from '@nearfeeds/ui';
 import { cookies } from 'next/headers';
 import Link from 'next/link';
+import { paymentsOpen } from '../lib/payments-server';
 import { openSectors } from '../lib/sectors';
 import { Logo } from './logo';
 import { type Space, SpaceSwitcher, openSpaces } from './space-switcher';
@@ -19,7 +20,8 @@ export async function SiteHeader({
   blend?: boolean;
 }) {
   const signedIn = (await cookies()).has(SESSION_COOKIE);
-  const spaces = openSpaces((await openSectors()) ?? []);
+  const [sectors, payments] = await Promise.all([openSectors(), paymentsOpen()]);
+  const spaces = openSpaces(sectors ?? []);
   return (
     <header
       className={cn(
@@ -39,8 +41,8 @@ export async function SiteHeader({
             </Link>
           )}
           <Link
-            // Visitors see plans and how hiring works; members go straight to their organizations.
-            href={signedIn ? '/employer' : '/pricing'}
+            // Visitors see plans while payments are on; otherwise everyone goes to organizations.
+            href={signedIn || !payments ? '/employer' : '/pricing'}
             className={cn(
               buttonVariants({ variant: 'ghost', size: 'sm' }),
               'hidden sm:inline-flex',

@@ -9,8 +9,9 @@ import {
   signUpAndLogin,
 } from './support/harness';
 
-// Not restaurants or offers: listings.int.test switches those on and off in parallel.
-const SECTOR = 'shops';
+// No other test file switches this sector: files run side by side, and sectors-all
+// turns shops, restaurants, stays, offers and tours off when it finishes.
+const SECTOR = 'services';
 
 describe('a listing with its own map pin', () => {
   let h: Harness;

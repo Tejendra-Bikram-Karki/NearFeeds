@@ -237,3 +237,20 @@ test.describe('a phone in Nepal set to US English', () => {
     await expect(page.getByRole('heading', { name: 'Enter your code' })).toBeVisible();
   });
 });
+
+test('logging in after following a members-only link opens it, not an empty card', async ({
+  page,
+}) => {
+  const { email, password, session } = await apiSignUp('stale-link');
+  await session.dispose();
+  await page.goto('/');
+  // The home page fetches this link ahead while the visitor is still signed out.
+  await page.waitForLoadState('networkidle');
+  await page.locator('a[href="/employer"]:visible').first().click();
+  await expect(page).toHaveURL(/\/login\?next=%2Femployer$/);
+  await page.getByLabel('Email or mobile number').fill(email);
+  await page.getByLabel('Password').fill(password);
+  await page.getByRole('button', { name: 'Log in' }).click();
+  await expect(page).toHaveURL(/\/employer$/);
+  await expect(page.getByRole('main')).toContainText(/organization/i);
+});

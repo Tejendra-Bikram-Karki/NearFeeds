@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { SESSION_ENDED_EVENT, api, type CurrentUser } from '../lib/api-client';
+import { fullLoad } from '../lib/full-load';
 import type { Sector } from '../lib/types';
 import { usePlatformConfig } from '../lib/platform';
 import { useApi } from '../lib/use-api';
@@ -106,8 +107,7 @@ export function AppHeader() {
 
   const logout = async () => {
     await api('/auth/logout', { method: 'POST' }).catch(() => undefined);
-    router.push('/login');
-    router.refresh();
+    fullLoad('/login');
   };
 
   const isAdmin = (me.data?.platformRoles.length ?? 0) > 0;

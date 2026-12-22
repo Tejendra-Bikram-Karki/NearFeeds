@@ -153,7 +153,7 @@ export function RegisterForm({
             <option value="">Code…</option>
             {phoneCountries.map((c) => (
               <option key={c.code} value={c.code}>
-                {c.name} ({c.dial})
+                {c.dial} {c.name}
               </option>
             ))}
           </Select>

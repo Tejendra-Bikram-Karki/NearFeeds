@@ -1,4 +1,10 @@
-import { countryFromLocale, countryName, currencyForCountry } from '@nearfeeds/constants';
+import {
+  COUNTRY_CODES,
+  countryFromLocale,
+  countryName,
+  currencyForCountry,
+  type IsoCountryCode,
+} from '@nearfeeds/constants';
 import { api } from './api-client';
 import type { Place } from './types';
 
@@ -11,15 +17,45 @@ export function browserTimeZone(): string | null {
   }
 }
 
+/** Older names some browsers still use for a zone's city. */
+const CITY_NOW: Record<string, string> = {
+  Katmandu: 'Kathmandu',
+  Calcutta: 'Kolkata',
+  Saigon: 'Ho Chi Minh City',
+  Rangoon: 'Yangon',
+  Dacca: 'Dhaka',
+};
+
 /** The city a time zone is named after: "America/New_York" -> "New York". */
 export function timeZoneCity(tz: string | null): string | null {
   const city = tz?.split('/').at(-1)?.replace(/_/g, ' ');
-  return city && !/^(UTC|GMT|Etc)/i.test(city) ? city : null;
+  return city && !/^(UTC|GMT|Etc)/i.test(city) ? (CITY_NOW[city] ?? city) : null;
 }
 
-/** The reader's country from the browser language ("en-GB" -> "GB"), or null. */
+/** The country a time zone belongs to ("Asia/Kathmandu" -> "NP"), if the browser knows. */
+export function countryFromTimeZone(tz: string | null): IsoCountryCode | null {
+  if (!tz) return null;
+  if (/^Asia\/Kath?mandu$/.test(tz)) return 'NP';
+  type WithZones = Intl.Locale & { getTimeZones?: () => string[] | undefined };
+  for (const code of COUNTRY_CODES) {
+    try {
+      if ((new Intl.Locale(`und-${code}`) as WithZones).getTimeZones?.()?.includes(tz)) return code;
+    } catch {
+      // A country this browser has no zones for.
+    }
+  }
+  return null;
+}
+
+/**
+ * The reader's country, or null. The time zone comes first: most phones in Nepal
+ * run in "English (United States)", so the language alone would say US and
+ * their own mobile number would be refused.
+ */
 export function browserCountry(): string | null {
   if (typeof navigator === 'undefined') return null;
+  const here = countryFromTimeZone(browserTimeZone());
+  if (here) return here;
   for (const l of navigator.languages ?? [navigator.language]) {
     const c = countryFromLocale(l);
     if (c) return c;

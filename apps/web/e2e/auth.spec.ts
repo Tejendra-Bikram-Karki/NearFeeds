@@ -162,7 +162,7 @@ test('an unconfirmed member who comes back is sent a code and ends up where they
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/register');
-  await expect(page.getByLabel('Phone country')).toContainText('Nepal (+977)');
+  await expect(page.getByLabel('Phone country')).toContainText('+977 Nepal');
   await page.getByLabel('Full name').fill('Maya Lama');
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill(password);
@@ -219,4 +219,20 @@ test('a forgotten password can be reset from the log in page', async ({ page }) 
   await page.getByLabel('Password').fill('a brand new e2e password');
   await page.getByRole('button', { name: 'Log in' }).click();
   await expect(page.getByRole('heading', { name: /^Namaste/ })).toBeVisible();
+});
+
+test.describe('a phone in Nepal set to US English', () => {
+  test.use({ locale: 'en-US', timezoneId: 'Asia/Kathmandu' });
+
+  test('signs up with a local mobile number', async ({ page }) => {
+    await page.goto('/register');
+    await expect(page.getByLabel('Phone country')).toHaveValue('NP');
+    await page.getByLabel('Full name').fill('Hari Shrestha');
+    await page.getByLabel('Email').fill(uniqueEmail('nepal'));
+    const local = `984${String(Date.now()).slice(-7)}`;
+    await page.getByLabel('Mobile number').fill(local);
+    await page.getByLabel('Password').fill('my long e2e password');
+    await page.getByRole('button', { name: 'Create account' }).click();
+    await expect(page.getByRole('heading', { name: 'Enter your code' })).toBeVisible();
+  });
 });

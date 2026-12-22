@@ -9,6 +9,7 @@ export const DEFAULT_PLATFORM_CONFIG: PublicPlatformConfig = {
   modules: { feed: true, messages: true },
   maxSearchRadiusKm: DEFAULT_MAX_SEARCH_RADIUS_KM,
   announcement: null,
+  payments: false,
 };
 
 /** Fired after an admin changes a switch, so open pages pick it up at once. */

@@ -1,4 +1,5 @@
 import { serverData } from '@/lib/server-api';
+import { paymentsOpen } from '@/lib/payments-server';
 import type { MetadataRoute } from 'next';
 import { browseIndex } from '@/lib/browse';
 import { openSectors } from '@/lib/sectors';
@@ -29,18 +30,21 @@ async function pages(): Promise<{ slug: string; updatedAt: string }[]> {
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = siteUrl();
-  const [{ jobs, organizations }, index, sectors, places, cms] = await Promise.all([
+  const [{ jobs, organizations }, index, sectors, places, cms, payments] = await Promise.all([
     entries(),
     browseIndex(),
     openSectors(),
     listings(),
     pages(),
+    paymentsOpen(),
   ]);
   return [
     { url: `${base}/`, changeFrequency: 'daily', priority: 1 },
     { url: `${base}/jobs`, changeFrequency: 'hourly', priority: 0.9 },
     { url: `${base}/explore`, changeFrequency: 'weekly', priority: 0.7 },
-    { url: `${base}/pricing`, changeFrequency: 'monthly', priority: 0.5 },
+    ...(payments
+      ? [{ url: `${base}/pricing`, changeFrequency: 'monthly' as const, priority: 0.5 }]
+      : []),
     ...cms.map((p) => ({
       url: `${base}/p/${p.slug}`,
       lastModified: new Date(p.updatedAt),

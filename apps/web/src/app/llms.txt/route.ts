@@ -1,5 +1,6 @@
 import { APP_NAME } from '@nearfeeds/constants';
 import { browseIndex } from '@/lib/browse';
+import { paymentsOpen } from '@/lib/payments-server';
 import { openSectors } from '@/lib/sectors';
 import { siteUrl } from '@/lib/seo';
 
@@ -11,7 +12,11 @@ export const revalidate = 3600;
  */
 export async function GET() {
   const base = siteUrl();
-  const [index, sectors] = await Promise.all([browseIndex(), openSectors()]);
+  const [index, sectors, payments] = await Promise.all([
+    browseIndex(),
+    openSectors(),
+    paymentsOpen(),
+  ]);
   const places = (index?.places ?? [])
     .filter((p) => p.jobs > 0)
     .sort((a, b) => b.jobs - a.jobs)
@@ -30,7 +35,11 @@ export async function GET() {
     `- [Find jobs near you](${base}/jobs): search by keyword, category and distance (1 km to hundreds of km) from any place.`,
     `- [Explore nearby](${base}/explore): local businesses by sector, with maps and directions.`,
     `- [For employers](${base}/employer): post jobs, find candidates nearby, schedule interviews.`,
-    `- [Pricing](${base}/pricing): job posts, Premium jobs, business listings and verification.`,
+    ...(payments
+      ? [
+          `- [Pricing](${base}/pricing): job posts, Premium jobs, business listings and verification.`,
+        ]
+      : []),
     `- [About](${base}/p/about), [Privacy](${base}/p/privacy), [Terms](${base}/p/terms)`,
     '',
     ...(places.length

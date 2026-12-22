@@ -8,6 +8,7 @@ import { useParams, usePathname } from 'next/navigation';
 import { createContext, useContext, type ReactNode } from 'react';
 import { VerificationBadge } from '../../../../components/verification-badge';
 import type { Organization, Sector } from '../../../../lib/types';
+import { usePlatformConfig } from '../../../../lib/platform';
 import { useApi } from '../../../../lib/use-api';
 
 interface OrgContextValue {
@@ -30,6 +31,7 @@ export function OrgShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const { data: org, error, reload } = useApi<Organization>(`/orgs/${orgId}`);
   const sectors = useApi<Sector[]>('/sectors');
+  const platform = usePlatformConfig();
   const businessOpen = sectors.data?.some((s) => isBusinessKind(s.kind)) ?? false;
   const earnOpen = sectors.data?.some((s) => s.slug === 'earn') ?? false;
 
@@ -68,7 +70,12 @@ export function OrgShell({ children }: { children: ReactNode }) {
     { href: `${base}/branches`, label: 'Branches', show: can(O.BRANCHES_READ) },
     { href: `${base}/team`, label: 'Team', show: can(O.MEMBERS_MANAGE) },
     { href: `${base}/verification`, label: 'Verification', show: can(O.PROFILE_MANAGE) },
-    { href: `${base}/billing`, label: 'Billing and wallet', show: can(O.BILLING_READ) },
+    {
+      href: `${base}/billing`,
+      label: 'Billing and wallet',
+      // Hidden while NearFeeds is free (payments off in Admin > Settings).
+      show: can(O.BILLING_READ) && platform.payments,
+    },
   ].filter((t) => t.show);
   const isActive = (href: string) =>
     href === base ? pathname === base : pathname === href || pathname.startsWith(`${href}/`);

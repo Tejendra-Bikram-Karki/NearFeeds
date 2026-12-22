@@ -4,6 +4,7 @@
   "private": true,
   "description": "Platform-wide constants shared by web, API and worker.",
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",

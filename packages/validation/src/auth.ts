@@ -136,9 +136,6 @@ export const registerSchema = z
     message: 'Enter an email address or a phone number.',
     path: ['email'],
   });
-export type RegisterInput = z.input<typeof registerSchema>;
-
-export const verificationChannelSchema = z.enum(['email', 'sms']);
 
 export const sendCodeSchema = z.object({
   identifier: identifierSchema,
@@ -153,7 +150,6 @@ export const loginSchema = z.object({
   identifier: identifierSchema,
   password: z.string().min(1, 'Enter your password.').max(PASSWORD_MAX_LENGTH),
 });
-export type LoginInput = z.input<typeof loginSchema>;
 
 export const forgotPasswordSchema = z.object({ identifier: identifierSchema });
 

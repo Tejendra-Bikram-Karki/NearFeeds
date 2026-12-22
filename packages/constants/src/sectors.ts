@@ -17,8 +17,6 @@ export const SECTOR_SLUGS = {
   EARN: 'earn',
 } as const;
 
-export type SectorSlug = (typeof SECTOR_SLUGS)[keyof typeof SECTOR_SLUGS];
-
 /**
  * What a sector lists: jobs, places (shops, restaurants, stays), offers, tours,
  * people (Walk Together: members who opted in, never businesses), or media

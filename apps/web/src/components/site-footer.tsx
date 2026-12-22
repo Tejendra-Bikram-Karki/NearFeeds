@@ -1,6 +1,7 @@
 import { APP_NAME } from '@nearfeeds/constants';
 import type { Route } from 'next';
 import Link from 'next/link';
+import { paymentsOpen } from '../lib/payments-server';
 import { Logo } from './logo';
 import type { ReactNode } from 'react';
 
@@ -38,7 +39,10 @@ const COLUMNS: { title: string; links: [string, string][] }[] = [
 ];
 
 /** The footer for public pages, with crawlable links to the main searches. */
-export function SiteFooter({ status }: { status?: ReactNode }) {
+export async function SiteFooter({ status }: { status?: ReactNode }) {
+  // Pricing is only linked while NearFeeds takes payments.
+  const payments = await paymentsOpen();
+  const hide = (href: string) => !payments && href === '/pricing';
   return (
     <footer className="relative mt-8 overflow-hidden border-t border-primary/10 bg-gradient-to-b from-[#f3eeff] to-surface">
       <div
@@ -59,13 +63,15 @@ export function SiteFooter({ status }: { status?: ReactNode }) {
               {c.title}
             </h2>
             <ul className="mt-4 space-y-2.5 text-sm text-muted-foreground">
-              {c.links.map(([href, label]) => (
-                <li key={label}>
-                  <Link href={href as Route} className="transition hover:text-primary">
-                    {label}
-                  </Link>
-                </li>
-              ))}
+              {c.links
+                .filter(([href]) => !hide(href))
+                .map(([href, label]) => (
+                  <li key={label}>
+                    <Link href={href as Route} className="transition hover:text-primary">
+                      {label}
+                    </Link>
+                  </li>
+                ))}
             </ul>
           </nav>
         ))}
@@ -82,11 +88,13 @@ export function SiteFooter({ status }: { status?: ReactNode }) {
               ['/p/terms', 'Terms'],
               ['/p/privacy', 'Privacy'],
               ['/p/refunds', 'Refunds'],
-            ].map(([href, label]) => (
-              <Link key={href} href={href as Route} className="transition hover:text-primary">
-                {label}
-              </Link>
-            ))}
+            ]
+              .filter(([href]) => !hide(href!))
+              .map(([href, label]) => (
+                <Link key={href} href={href as Route} className="transition hover:text-primary">
+                  {label}
+                </Link>
+              ))}
           </nav>
           {status}
         </div>

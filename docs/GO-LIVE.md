@@ -320,4 +320,6 @@ dc restart api        # restart one part
 - **Emails not arriving:** check the `SMTP_*` settings and `dc logs worker`.
 - **Deploy failed in GitHub:** open the failed step. "Permission denied
   (publickey)" means the deploy key or `DEPLOY_USER` is wrong; "Host key
-  verification failed" means `DEPLOY_KNOWN_HOSTS` needs updating.
+  verification failed" means `DEPLOY_KNOWN_HOSTS` needs updating. "The API did not
+  become ready" means the app itself has a problem: its logs are on the server in
+  `~/nearfeeds-logs` (deploy logs on GitHub are public, so they are not shown there).

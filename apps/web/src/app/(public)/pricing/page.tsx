@@ -9,6 +9,7 @@ import {
 import { buttonVariants, cn } from '@nearfeeds/ui';
 import type { Metadata, Route } from 'next';
 import Link from 'next/link';
+import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { SiteFooter } from '@/components/site-footer';
 import { SiteHeader } from '@/components/site-header';
@@ -95,7 +96,9 @@ export default async function PricingPage() {
     kind,
     items: (packages ?? []).filter((p) => p.kind === kind),
   })).filter((g) => g.items.length);
-  const free = !config?.paymentsOpen;
+  // Prices stay private until an admin turns charging and payments on.
+  if (!config?.paymentsOpen) notFound();
+  const free = false;
 
   const jsonLd = {
     '@context': 'https://schema.org',

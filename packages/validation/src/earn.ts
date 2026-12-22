@@ -8,7 +8,6 @@ export const reelCreateSchema = z.object({
   videoDocumentId: z.uuid('Upload a video first.'),
   caption: optionalText(E.captionMax),
 });
-export type ReelCreateInput = z.input<typeof reelCreateSchema>;
 
 export const reelFeedSchema = z.object({
   /** Opaque cursor from the previous page. */
@@ -59,7 +58,6 @@ export const adCreateSchema = z.object({
     .max(E.rewardPointsMax, `Offer at most ${E.rewardPointsMax} points a view.`),
   maxViews: z.coerce.number().int().min(E.maxViewsMin).max(E.maxViewsMax),
 });
-export type AdCreateInput = z.input<typeof adCreateSchema>;
 
 export const adStatusSchema = z.object({ status: z.enum(['active', 'paused', 'ended']) });
 

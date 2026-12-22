@@ -49,4 +49,6 @@ export interface PublicPlatformConfig {
   modules: Record<PlatformModule, boolean>;
   maxSearchRadiusKm: number;
   announcement: string | null;
+  /** Charging and payment collection are both on: prices and checkout are shown. */
+  payments: boolean;
 }

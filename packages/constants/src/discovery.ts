@@ -45,7 +45,6 @@ export const LISTING_STATUSES = [
   'awaiting_payment',
   'removed',
 ] as const;
-export type ListingStatus = (typeof LISTING_STATUSES)[number];
 
 /** What a job looks like to people, including "expired" (published but past its date). */
 export const JOB_STATUS_LABELS = {

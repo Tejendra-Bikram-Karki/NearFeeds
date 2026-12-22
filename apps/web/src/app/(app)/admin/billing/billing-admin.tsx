@@ -19,6 +19,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { ApiError, api } from '../../../../lib/api-client';
+import { usePlatformConfig } from '../../../../lib/platform';
 import { useApi } from '../../../../lib/use-api';
 import { openDocument } from '../../../../lib/upload';
 import { useAdminOverview, useCan } from '../admin-shell';
@@ -110,6 +111,7 @@ export function BillingAdmin() {
     'orders') as Section;
   const overview = useApi<Overview>('/admin/billing/overview');
   const shell = useAdminOverview();
+  const platform = usePlatformConfig();
 
   return (
     <div className="space-y-5">
@@ -131,13 +133,21 @@ export function BillingAdmin() {
           <p className="mt-1 text-2xl font-semibold">{overview.data?.awaitingVerification ?? 0}</p>
         </Card>
         <Card>
-          <p className="text-sm text-muted-foreground">Charging</p>
-          <p className="mt-1 text-sm">
-            Turn charging and &ldquo;pay before publishing&rdquo; on or off in{' '}
+          <p className="text-sm text-muted-foreground">Payments</p>
+          <p className="mt-1 text-2xl font-semibold">
+            {platform.payments ? (
+              <Badge tone="success">On</Badge>
+            ) : (
+              <Badge tone="neutral">Off, everything is free</Badge>
+            )}
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Switch charging and payments on in{' '}
             <Link href={'/admin/settings' as Route} className="text-primary hover:underline">
               Settings
             </Link>
-            . Everything is free until you do.
+            , then choose which sectors pay under Sectors. Pricing stays hidden from the public
+            while payments are off.
           </p>
         </Card>
       </div>

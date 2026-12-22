@@ -54,16 +54,6 @@ export const DOCUMENT_RULES = {
   },
 } as const;
 
-/** Document kinds shown as pictures to other members. */
-export const IMAGE_DOCUMENT_KINDS = [
-  'avatar',
-  'cover',
-  'post_image',
-  'listing_image',
-  'event_poster',
-] as const;
-export type DocumentKind = keyof typeof DOCUMENT_RULES;
-
 /** Signed upload and download URLs live this long. */
 export const DOCUMENT_URL_TTL_SECONDS = 5 * 60;
 

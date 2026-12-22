@@ -86,6 +86,8 @@ describe('billing, admin moderation and reports', () => {
     charging(false);
     const config = await new Client(h.app).get('/billing/config').then(expectStatus(200));
     expect(config.body.data.paymentsOpen).toBe(false);
+    const platform = await new Client(h.app).get('/platform/config').then(expectStatus(200));
+    expect(platform.body.data.payments).toBe(false);
 
     const e = await employer('free');
     const jobId = await draftJob(e, 'free');
@@ -396,8 +398,17 @@ describe('billing, admin moderation and reports', () => {
         .post(`/orgs/${e.orgId}/jobs/${jobId}/actions`, { action: 'publish' })
         .then(expectStatus(200));
       expect(published.body.data.status).toBe('pending_approval');
+
+      // Sector rules reach kinds without a listing: events pay or not by the Events sector.
+      overrides.set(BILLING_SETTINGS.REQUIRE_EVENT_HOSTING, true);
+      overrides.set(BILLING_SETTINGS.SECTOR_RULES, { jobs: 'free', events: 'free' });
+      const config = await new Client(h.app).get('/billing/config').then(expectStatus(200));
+      expect(config.body.data.required.event_hosting).toBe(false);
+      const platform = await new Client(h.app).get('/platform/config').then(expectStatus(200));
+      expect(platform.body.data.payments).toBe(true);
     } finally {
       overrides.delete(BILLING_SETTINGS.SECTOR_RULES);
+      overrides.delete(BILLING_SETTINGS.REQUIRE_EVENT_HOSTING);
     }
   });
 

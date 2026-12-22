@@ -5,6 +5,7 @@ import cookieParser from 'cookie-parser';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import helmet from 'helmet';
 import { Logger } from 'nestjs-pino';
+import { floodGuard } from './common/flood-guard';
 import { ProblemDetailsFilter } from './common/problem-details.filter';
 import { API_CONFIG } from './config/config.module';
 import type { ApiEnv } from './config/env';
@@ -20,6 +21,7 @@ export function configureApp(app: INestApplication): ApiEnv {
     'trust proxy',
     config.NODE_ENV === 'production' ? config.TRUST_PROXY_HOPS : 'loopback',
   );
+  if (config.RATE_LIMITS_ENABLED) app.use(floodGuard());
   app.use(helmet());
   app.use(cookieParser());
   app.enableCors({ origin: config.CORS_ORIGINS, credentials: true });

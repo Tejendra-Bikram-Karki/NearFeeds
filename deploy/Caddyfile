@@ -4,7 +4,14 @@
 {$APP_DOMAIN} {
 	encode zstd gzip
 	header -Server
-	reverse_proxy web:3000
+	# Browser calls to the API skip the site's process, which saves it the work of
+	# passing them on. Everything else is a page.
+	handle /api/v1/* {
+		reverse_proxy api:4000
+	}
+	handle {
+		reverse_proxy web:3000
+	}
 }
 
 # Photos, CVs and videos: browsers upload and download them here with

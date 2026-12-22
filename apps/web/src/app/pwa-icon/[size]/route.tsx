@@ -1,4 +1,5 @@
 import { ImageResponse } from 'next/og';
+import { BADGE_SVG, FULL_BLEED_SVG } from '@/lib/brand-icon';
 
 const SIZES = new Set(['180', '192', '512', 'maskable']);
 
@@ -8,28 +9,11 @@ export function GET(_req: Request, ctx: { params: Promise<{ size: string }> }) {
     if (!SIZES.has(size)) return new Response('Not found', { status: 404 });
     const maskable = size === 'maskable';
     const px = maskable ? 512 : Number(size);
-    // Maskable icons are cropped to a circle or squircle, so the pin sits in the safe middle.
-    const pin = Math.round(px * (maskable ? 0.42 : 0.56));
+    // Android (maskable) and Apple (180) cut the icon to their own shape, so it fills the square.
+    const svg = maskable || size === '180' ? FULL_BLEED_SVG : BADGE_SVG;
     return new ImageResponse(
-      <div
-        style={{
-          width: '100%',
-          height: '100%',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          background: 'linear-gradient(135deg, #7c4dff 0%, #5419e0 100%)',
-          borderRadius: maskable || size === '180' ? 0 : Math.round(px * 0.22),
-        }}
-      >
-        <svg width={pin} height={pin} viewBox="0 0 34 40" fill="none">
-          <path
-            d="M17 1C8.2 1 1 7.9 1 16.4 1 27.9 17 39 17 39s16-11.1 16-22.6C33 7.9 25.8 1 17 1Z"
-            fill="#fff"
-          />
-          <circle cx="17" cy="16" r="6" fill="#6629fa" />
-        </svg>
-      </div>,
+      // eslint-disable-next-line @next/next/no-img-element -- drawn into a PNG, not a page
+      <img alt="" width={px} height={px} src={`data:image/svg+xml,${encodeURIComponent(svg)}`} />,
       {
         width: px,
         height: px,

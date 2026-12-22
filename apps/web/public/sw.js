@@ -4,9 +4,9 @@
  * offline page and the static build assets, and shows the offline page when a
  * navigation fails because there is no connection.
  */
-const VERSION = 'nf-v1';
+const VERSION = 'nf-v2';
 const OFFLINE_URL = '/offline';
-const PRECACHE = [OFFLINE_URL, '/icon.svg', '/pwa-icon/192'];
+const PRECACHE = [OFFLINE_URL, '/icon.svg?v=2', '/pwa-icon/192?v=2'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

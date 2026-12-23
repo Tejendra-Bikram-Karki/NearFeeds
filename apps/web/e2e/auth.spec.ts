@@ -84,10 +84,7 @@ test('signed-in members skip log in and sign up, and links lead to the right pla
 
   await page.goto('/');
   await expect(page.getByRole('link', { name: 'Go to your dashboard' })).toBeVisible();
-  await expect(page.getByRole('link', { name: /Open the feed|Nearby feed/ })).toHaveAttribute(
-    'href',
-    '/feed',
-  );
+  await expect(page.getByRole('link', { name: 'Community feed' })).toHaveAttribute('href', '/feed');
 });
 
 test('AT-17: disabling an account signs the user out at once and blocks login', async ({

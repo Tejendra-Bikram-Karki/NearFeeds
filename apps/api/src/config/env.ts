@@ -46,6 +46,12 @@ export const apiEnvSchema = z
     SMTP_PASSWORD: z.string().optional(),
     SMTP_SECURE: booleanString.default(false),
     EMAIL_FROM: z.string().min(3).default('NearFeeds <no-reply@nearfeeds.local>'),
+    /** Set it to send email over Brevo's HTTPS API; the SMTP settings are then unused. */
+    BREVO_API_KEY: z
+      .string()
+      .trim()
+      .optional()
+      .transform((key) => key || undefined),
     /**
      * SMS delivery. `log` writes codes to the API log and is refused in
      * production. `none` disables phone codes (they return 503).

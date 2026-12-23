@@ -18,6 +18,12 @@ export const workerEnvSchema = z.object({
     .default('false')
     .transform((v) => v === 'true'),
   EMAIL_FROM: z.string().min(3).default('NearFeeds <no-reply@nearfeeds.local>'),
+  /** Set it to send email over Brevo's HTTPS API; the SMTP settings are then unused. */
+  BREVO_API_KEY: z
+    .string()
+    .trim()
+    .optional()
+    .transform((key) => key || undefined),
   WEB_PUBLIC_URL: z.url().default('http://localhost:3000'),
 });
 

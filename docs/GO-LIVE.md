@@ -73,7 +73,8 @@ Sources: [DigitalOcean droplet pricing](https://www.digitalocean.com/pricing/dro
 - **A domain**, for example `nearfeeds.com`. Cloudflare Registrar sells `.com`
   at cost, about $10.50 a year, and its DNS is free.
 - **Email sending** for sign-up codes and notifications. Brevo's free plan
-  sends 300 emails a day over SMTP, enough to launch.
+  sends 300 emails a day, enough to launch. DigitalOcean blocks the usual mail
+  ports, so use Brevo's API key (HTTPS) or SMTP on port 2525.
 - **Map tiles** with a licence for production (MapTiler, Stadia Maps or
   Thunderforest all have free tiers). OpenStreetMap's own tile server is for
   development only.
@@ -165,7 +166,8 @@ Fill in:
 - `POSTGRES_PASSWORD`, plus the same password inside `DATABASE_URL`. Use
   letters and numbers only in this one, because it sits inside a URL.
 - `S3_SECRET_ACCESS_KEY` and `MFA_ENCRYPTION_KEY` with the other two secrets.
-- `SMTP_*` and `EMAIL_FROM` from your email provider.
+- `EMAIL_FROM`, and either `BREVO_API_KEY` (Brevo over HTTPS) or the `SMTP_*`
+  lines from any provider. With both set, the API key is used.
 
 Save a copy of this file in your password manager. If you lose
 `MFA_ENCRYPTION_KEY`, every member's two-factor sign-in stops working.
@@ -317,7 +319,8 @@ dc restart api        # restart one part
 
 - **HTTPS not working:** check that both DNS records point at the server, and
   that they are "DNS only" on Cloudflare. Caddy logs say why: `dc logs caddy`.
-- **Emails not arriving:** check the `SMTP_*` settings and `dc logs worker`.
+- **Emails not arriving:** check `BREVO_API_KEY` or the `SMTP_*` settings, then
+  `dc logs api worker | grep -i email`, which shows what the provider answered.
 - **Deploy failed in GitHub:** open the failed step. "Permission denied
   (publickey)" means the deploy key or `DEPLOY_USER` is wrong; "Host key
   verification failed" means `DEPLOY_KNOWN_HOSTS` needs updating. "The API did not

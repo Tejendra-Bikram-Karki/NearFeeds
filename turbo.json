@@ -47,6 +47,7 @@
     "S3_*",
     "SMTP_*",
     "EMAIL_FROM",
+    "BREVO_API_KEY",
     "PLAYWRIGHT_CHANNEL",
     "PLAYWRIGHT_EXECUTABLE_PATH",
     "WEB_PUBLIC_URL",

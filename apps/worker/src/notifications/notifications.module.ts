@@ -4,7 +4,7 @@ import { QUEUES } from '@nearfeeds/constants';
 import type { PrismaClient } from '@nearfeeds/database';
 import { WORKER_CONFIG } from '../config/config.module';
 import { WORKER_PRISMA, workerPrismaProvider } from './database.provider';
-import { MAILER, type Mailer, smtpMailer } from './mailer';
+import { MAILER, type Mailer, createMailer } from './mailer';
 import { Cleanup } from './cleanup';
 import { Housekeeping } from './housekeeping';
 import { NotificationDispatcher } from './notification-dispatcher';
@@ -15,7 +15,7 @@ import { NotificationsProcessor, NotificationsScheduler } from './notifications.
   imports: [BullModule.registerQueue({ name: QUEUES.NOTIFICATIONS })],
   providers: [
     workerPrismaProvider,
-    { provide: MAILER, inject: [WORKER_CONFIG], useFactory: smtpMailer },
+    { provide: MAILER, inject: [WORKER_CONFIG], useFactory: createMailer },
     NotificationDispatcher,
     Housekeeping,
     Cleanup,

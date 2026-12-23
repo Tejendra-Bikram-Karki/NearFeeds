@@ -204,6 +204,8 @@ test('a forgotten password can be reset from the log in page', async ({ page }) 
   await session.dispose();
   await page.goto('/login');
   await page.getByRole('link', { name: 'Forgot password?' }).click();
+  // The log in page has a field with the same label, so wait for the next page.
+  await expect(page).toHaveURL(/\/forgot-password/);
   await page.getByLabel('Email or mobile number').fill(email);
   await page.getByRole('button', { name: 'Send reset code' }).click();
   await expect(page.getByRole('heading', { name: 'Choose a new password' })).toBeVisible();

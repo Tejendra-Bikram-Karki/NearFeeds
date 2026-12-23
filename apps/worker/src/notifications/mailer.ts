@@ -1,5 +1,6 @@
 import { createTransport } from 'nodemailer';
 import type { WorkerEnv } from '../config/env';
+import { sendWithBrevo } from './brevo';
 
 export interface MailMessage {
   to: string;
@@ -15,6 +16,13 @@ export interface Mailer {
 
 /** Injection token for the mail transport, so tests can swap in a fake. */
 export const MAILER = Symbol('MAILER');
+
+/** Brevo's HTTPS API when BREVO_API_KEY is set, SMTP otherwise. */
+export function createMailer(config: WorkerEnv): Mailer {
+  const apiKey = config.BREVO_API_KEY;
+  if (!apiKey) return smtpMailer(config);
+  return { send: (message) => sendWithBrevo(apiKey, { from: config.EMAIL_FROM, ...message }) };
+}
 
 /** SMTP delivery (Mailpit locally). */
 export function smtpMailer(config: WorkerEnv): Mailer {

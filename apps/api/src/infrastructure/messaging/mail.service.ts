@@ -4,6 +4,7 @@ import { createTransport, type Transporter } from 'nodemailer';
 import { ProblemException } from '../../common/problem-details';
 import { API_CONFIG } from '../../config/config.module';
 import type { ApiEnv } from '../../config/env';
+import { sendWithBrevo } from './brevo';
 
 export interface MailMessage {
   to: string;
@@ -13,8 +14,8 @@ export interface MailMessage {
 }
 
 /**
- * Sends transactional email over SMTP (Mailpit locally). Delivery moves to
- * the worker's notification queue in the notifications milestone.
+ * Sends transactional email over SMTP (Mailpit locally), or over Brevo's HTTPS
+ * API when BREVO_API_KEY is set.
  */
 @Injectable()
 export class MailService implements OnApplicationShutdown {
@@ -32,7 +33,9 @@ export class MailService implements OnApplicationShutdown {
 
   async send(message: MailMessage): Promise<void> {
     try {
-      await this.transport.sendMail({ from: this.config.EMAIL_FROM, ...message });
+      const email = { from: this.config.EMAIL_FROM, ...message };
+      if (this.config.BREVO_API_KEY) await sendWithBrevo(this.config.BREVO_API_KEY, email);
+      else await this.transport.sendMail(email);
     } catch (error) {
       this.logger.error({ err: error }, 'Email delivery failed');
       // A provider outage or missing SMTP settings is a 503 with a plain

@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/icon';
 import { DistancePicker } from '@/components/distance-picker';
 import { EventCardView } from '@/components/event-card';
 import { JobMap, type MapPin } from '@/components/map/job-map';
@@ -9,7 +10,7 @@ import { type EventCard, type EventPage, eventWhen } from '@/lib/events';
 import { NEARBY_PAGE_WAIT_MS, nearbyPosition, nearbyProblem } from '@/lib/geo';
 import {
   EVENT_RULES,
-  EVENT_TYPE_EMOJI,
+  EVENT_TYPE_ICON,
   EVENT_TYPE_LABELS,
   EVENT_TYPES,
   EVENT_WHEN,
@@ -137,7 +138,7 @@ export function EventSearch({ initial }: { initial: EventPage }) {
 
   return (
     <section aria-label="Search events" className="space-y-6">
-      <form onSubmit={submit} className="nf-card space-y-4 p-4 shadow-lg shadow-primary/5 sm:p-5">
+      <form onSubmit={submit} className="nf-card space-y-4 p-4 shadow-sm sm:p-5">
         <PlacePicker
           value={origin}
           onChange={(o) => {
@@ -203,7 +204,7 @@ export function EventSearch({ initial }: { initial: EventPage }) {
                 void load(1, { t: next });
               }}
             >
-              <span aria-hidden>{EVENT_TYPE_EMOJI[t]}</span> {EVENT_TYPE_LABELS[t]}
+              <Icon name={EVENT_TYPE_ICON[t]} /> {EVENT_TYPE_LABELS[t]}
             </button>
           ))}
         </div>

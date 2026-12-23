@@ -46,9 +46,7 @@ export function SortToggle<T extends string>({
             onClick={() => onChange(o.value)}
             className={cn(
               'rounded-full px-3 py-1 font-medium whitespace-nowrap transition',
-              on
-                ? 'bg-gradient-to-r from-primary to-[#8b5cf6] text-white shadow-sm shadow-primary/30'
-                : 'text-muted-foreground hover:text-primary',
+              on ? 'bg-primary text-white shadow-sm' : 'text-muted-foreground hover:text-primary',
             )}
           >
             {o.label}

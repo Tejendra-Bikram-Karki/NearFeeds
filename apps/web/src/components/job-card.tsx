@@ -1,3 +1,4 @@
+import { Icon } from '@/components/icon';
 import { LABELS } from '@nearfeeds/constants';
 import { Badge, cn } from '@nearfeeds/ui';
 import type { Route } from 'next';
@@ -11,7 +12,7 @@ export function CompanyMark({ name, className }: { name: string; className?: str
     <span
       aria-hidden
       className={cn(
-        'flex shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary-soft to-primary/15 font-semibold text-primary',
+        'flex shrink-0 items-center justify-center rounded-xl bg-primary-soft font-semibold text-primary',
         className ?? 'size-11 text-sm',
       )}
     >
@@ -32,7 +33,7 @@ export function JobCardView({
   const distance = formatDistance(job.distanceKm);
   return (
     <article
-      className={`group relative rounded-xl border bg-surface p-4 transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-lg hover:shadow-primary/5 ${job.boost === 'premium' ? 'border-accent/60 ring-1 ring-accent/30' : 'border-border'}`}
+      className={`group relative rounded-xl border bg-surface p-4 transition hover:border-primary/40 ${job.boost === 'premium' ? 'border-accent/60 ring-1 ring-accent/30' : 'border-border'}`}
     >
       {job.boost ? (
         <span className="absolute -top-2.5 right-4 rounded-full bg-accent px-2 py-0.5 text-[11px] font-semibold text-accent-foreground shadow-sm">
@@ -66,7 +67,7 @@ export function JobCardView({
             {job.area ? <span>{job.area}</span> : null}
             {distance ? (
               <span className="inline-flex items-center gap-1 font-medium text-foreground">
-                <span aria-hidden>📍</span>
+                <Icon name="map-pin" />
                 {distance}
               </span>
             ) : null}

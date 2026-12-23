@@ -1,3 +1,4 @@
+import { Icon } from '@/components/icon';
 import { missingOrOffline } from '@/components/missing-or-offline';
 import { serverData } from '@/lib/server-api';
 import { countryName, LABELS } from '@nearfeeds/constants';
@@ -123,8 +124,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ slug: 
         dangerouslySetInnerHTML={{ __html: jsonLdString(jsonLd) }}
       />
       <main className="mx-auto w-full max-w-6xl flex-1 space-y-10 px-4 py-8 sm:px-6">
-        <section className="nf-hero relative overflow-hidden rounded-3xl px-6 py-8 shadow-xl shadow-primary/10 sm:px-10 sm:py-10">
-          <div aria-hidden className="nf-hero-grid pointer-events-none absolute inset-0" />
+        <section className="nf-hero relative overflow-hidden rounded-2xl px-6 py-8 shadow-sm sm:px-10 sm:py-10">
           <div className="relative grid gap-8 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
             <div className="flex min-w-0 flex-col gap-5 sm:flex-row sm:items-center">
               <CompanyMark
@@ -132,7 +132,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ slug: 
                 className="size-20 shrink-0 rounded-2xl text-2xl ring-4 ring-white/15"
               />
               <div className="min-w-0">
-                <p className="text-xs font-semibold tracking-[0.18em] text-violet-200 uppercase">
+                <p className="text-sm font-medium text-white/70">
                   {LABELS.organizationType[org.type]}
                   {org.industry ? ` · ${org.industry}` : ''}
                 </p>
@@ -153,8 +153,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ slug: 
                     ))}
                   {hq ? (
                     <span className="nf-glass rounded-full px-3 py-1">
-                      <span aria-hidden>📍 </span>
-                      {hq}
+                      <Icon name="map-pin" /> {hq}
                     </span>
                   ) : null}
                   {org.website ? (
@@ -164,7 +163,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ slug: 
                       target="_blank"
                       className="nf-glass rounded-full px-3 py-1 hover:bg-white/15"
                     >
-                      <span aria-hidden>🔗 </span>
+                      <Icon name="link" />{' '}
                       {org.website.replace(/^https?:\/\//, '').replace(/\/$/, '')}
                     </a>
                   ) : null}
@@ -172,9 +171,9 @@ export default async function CompanyPage({ params }: { params: Promise<{ slug: 
               </div>
             </div>
             <div className="grid grid-cols-3 gap-3">
-              <HeroStat icon="💼" label="Open jobs" value={jobs.length} />
-              <HeroStat icon="📍" label="Locations" value={org.branches.length} />
-              <HeroStat icon="🛍️" label="Listings" value={listings.length} />
+              <HeroStat label="Open jobs" value={jobs.length} />
+              <HeroStat label="Locations" value={org.branches.length} />
+              <HeroStat label="Listings" value={listings.length} />
             </div>
           </div>
         </section>
@@ -183,12 +182,11 @@ export default async function CompanyPage({ params }: { params: Promise<{ slug: 
           <div className="min-w-0 space-y-10">
             <section aria-labelledby="jobs-head" className="space-y-4">
               <SectionHead
-                eyebrow="Hiring now"
                 title="Open jobs"
                 id="jobs-head"
                 description={
                   jobs.length
-                    ? `${jobs.length} ${jobs.length === 1 ? 'role' : 'roles'} you can apply for today.`
+                    ? `${jobs.length} ${jobs.length === 1 ? 'role' : 'roles'} open.`
                     : undefined
                 }
               />
@@ -203,7 +201,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ slug: 
               ) : (
                 <div className="nf-card p-8 text-center">
                   <p className="text-3xl" aria-hidden>
-                    🌱
+                    <Icon name="inbox" />
                   </p>
                   <p className="mt-2 font-medium">No open jobs right now.</p>
                   <p className="mt-1 text-sm text-muted-foreground">
@@ -214,11 +212,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ slug: 
             </section>
             {listings.length ? (
               <section aria-labelledby="listings-head" className="space-y-4">
-                <SectionHead
-                  eyebrow="Visit them"
-                  title="Places, offers and trips"
-                  id="listings-head"
-                />
+                <SectionHead title="Places, offers and trips" id="listings-head" />
                 <ul className="grid gap-4 sm:grid-cols-2">
                   {listings.map((l) => (
                     <li key={l.id}>
@@ -262,7 +256,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ slug: 
                         aria-hidden
                         className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary/10"
                       >
-                        {b.isHeadquarters ? '🏢' : '📍'}
+                        <Icon name={b.isHeadquarters ? 'building' : 'map-pin'} />
                       </span>
                       <div className="min-w-0">
                         <p className="flex flex-wrap items-center gap-2 font-medium">

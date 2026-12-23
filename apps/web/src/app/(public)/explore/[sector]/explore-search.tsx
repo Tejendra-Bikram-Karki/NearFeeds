@@ -128,7 +128,7 @@ export function ExploreSearch({
 
   return (
     <section aria-label={`Search ${sectorName}`} className="space-y-6">
-      <form onSubmit={submit} className="nf-card space-y-3 p-4 shadow-lg shadow-primary/5 sm:p-5">
+      <form onSubmit={submit} className="nf-card space-y-3 p-4 shadow-sm sm:p-5">
         <PlacePicker
           value={origin}
           onChange={(o) => {

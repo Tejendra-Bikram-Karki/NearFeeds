@@ -2,7 +2,7 @@ import { cn } from '@nearfeeds/ui';
 import type { ReactNode } from 'react';
 
 /**
- * The deep-violet banner that opens a page, in the admin-console theme: an
+ * The banner that opens a page: an
  * eyebrow, a title, a line of text, actions and an optional side panel.
  */
 export function PageHero({
@@ -23,23 +23,18 @@ export function PageHero({
   return (
     <section
       className={cn(
-        'nf-hero relative overflow-hidden rounded-3xl px-6 py-8 shadow-xl shadow-primary/10 sm:px-10 sm:py-10',
+        'nf-hero relative overflow-hidden rounded-2xl px-6 py-8 shadow-sm sm:px-10 sm:py-10',
         className,
       )}
     >
-      <div aria-hidden className="nf-hero-grid pointer-events-none absolute inset-0" />
       <div
         className={cn(
           'relative grid gap-8',
           aside ? 'lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center' : '',
         )}
       >
-        <div className="min-w-0 animate-nf-fade-up">
-          {eyebrow ? (
-            <p className="text-xs font-semibold tracking-[0.18em] text-violet-200 uppercase">
-              {eyebrow}
-            </p>
-          ) : null}
+        <div className="min-w-0">
+          {eyebrow ? <p className="text-sm font-medium text-white/70">{eyebrow}</p> : null}
           <h1 className="mt-2 text-3xl font-bold tracking-tight text-balance sm:text-4xl">
             {title}
           </h1>
@@ -54,22 +49,11 @@ export function PageHero({
   );
 }
 
-/** A small glass number tile for use on a PageHero. */
-export function HeroStat({
-  label,
-  value,
-  icon,
-}: {
-  label: string;
-  value: ReactNode;
-  icon?: string;
-}) {
+/** A small number tile for use on a PageHero. */
+export function HeroStat({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div className="nf-glass rounded-2xl px-4 py-3">
-      <p className="flex items-center gap-1.5 text-xs text-white/70">
-        {icon ? <span aria-hidden>{icon}</span> : null}
-        {label}
-      </p>
+      <p className="text-xs text-white/70">{label}</p>
       <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums">{value}</p>
     </div>
   );
@@ -92,11 +76,7 @@ export function SectionHead({
   return (
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div>
-        {eyebrow ? (
-          <p className="text-xs font-semibold tracking-[0.18em] text-primary uppercase">
-            {eyebrow}
-          </p>
-        ) : null}
+        {eyebrow ? <p className="text-sm text-muted-foreground">{eyebrow}</p> : null}
         <h2 id={id} className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">
           {title}
         </h2>

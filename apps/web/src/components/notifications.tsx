@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon, type IconName } from '@/components/icon';
 import { NOTIFICATION_TYPES as N } from '@nearfeeds/constants';
 import { cn } from '@nearfeeds/ui';
 import type { Route } from 'next';
@@ -9,19 +10,19 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../lib/api-client';
 import { type AppNotification, timeAgo } from '../lib/types';
 
-const ICON: Record<string, string> = {
-  [N.APPLICATION_RECEIVED]: '📨',
-  [N.APPLICATION_STATUS]: '📈',
-  [N.APPLICATION_ASSIGNED]: '🤝',
-  [N.APPLICATION_WITHDRAWN]: '↩️',
-  [N.INTERVIEW_SCHEDULED]: '📅',
-  [N.INTERVIEW_CANCELLED]: '✖️',
-  [N.INTERVIEW_FEEDBACK]: '✅',
-  [N.POST_COMMENT]: '💬',
-  [N.POST_MENTION]: '🏷️',
-  [N.POST_REPOST]: '🔁',
-  [N.MESSAGE_REQUEST]: '✉️',
-  [N.POST_REMOVED]: '🛡️',
+const ICON: Record<string, IconName> = {
+  [N.APPLICATION_RECEIVED]: 'inbox',
+  [N.APPLICATION_STATUS]: 'trending-up',
+  [N.APPLICATION_ASSIGNED]: 'handshake',
+  [N.APPLICATION_WITHDRAWN]: 'undo',
+  [N.INTERVIEW_SCHEDULED]: 'calendar',
+  [N.INTERVIEW_CANCELLED]: 'x',
+  [N.INTERVIEW_FEEDBACK]: 'circle-check',
+  [N.POST_COMMENT]: 'message-circle',
+  [N.POST_MENTION]: 'tag',
+  [N.POST_REPOST]: 'repeat',
+  [N.MESSAGE_REQUEST]: 'mail',
+  [N.POST_REMOVED]: 'shield',
 };
 
 /** One notification row, shared by the bell panel and the notifications page. */
@@ -45,7 +46,7 @@ export function NotificationItem({
         aria-hidden
         className="flex size-9 shrink-0 items-center justify-center rounded-full bg-surface text-base shadow-sm ring-1 ring-border"
       >
-        {ICON[n.type] ?? '🔔'}
+        <Icon name={ICON[n.type] ?? 'bell'} />
       </span>
       <span className="min-w-0 flex-1">
         <span className="flex items-start justify-between gap-2">
@@ -196,7 +197,7 @@ export function NotificationBell() {
             ) : items.length === 0 ? (
               <div className="px-4 py-10 text-center">
                 <p className="text-2xl" aria-hidden>
-                  🔔
+                  <Icon name="bell" />
                 </p>
                 <p className="mt-2 text-sm font-medium">You&apos;re all caught up</p>
                 <p className="mt-1 text-sm text-muted-foreground">

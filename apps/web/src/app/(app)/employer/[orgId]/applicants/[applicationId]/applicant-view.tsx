@@ -106,7 +106,7 @@ export function ApplicantView({ applicationId }: { applicationId: string }) {
               <div className="flex items-start gap-4">
                 <span
                   aria-hidden
-                  className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-primary-hover text-lg font-semibold text-primary-foreground shadow-sm"
+                  className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-primary text-lg font-semibold text-primary-foreground shadow-sm"
                 >
                   {initials(p.fullName ?? 'Candidate')}
                 </span>

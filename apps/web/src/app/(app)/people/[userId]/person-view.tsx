@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon, type IconName } from '@/components/icon';
 import { LABELS } from '@nearfeeds/constants';
 import { Badge, buttonVariants, cn } from '@nearfeeds/ui';
 import type { Route } from 'next';
@@ -50,7 +51,7 @@ export function PersonView({ userId }: { userId: string }) {
     return (
       <div className="mx-auto max-w-xl nf-card p-8 text-center">
         <p className="text-3xl" aria-hidden>
-          🔍
+          <Icon name="search" />
         </p>
         <p className="mt-2 font-semibold">
           {missing ? 'This profile is not available.' : error.message}
@@ -116,7 +117,6 @@ export function PersonView({ userId }: { userId: string }) {
           className="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm"
         >
           <div className="nf-hero relative h-32 sm:h-44">
-            <div aria-hidden className="nf-hero-grid pointer-events-none absolute inset-0" />
             {p.coverId ? (
               // eslint-disable-next-line @next/next/no-img-element -- signed, short-lived storage URLs
               <img
@@ -132,7 +132,7 @@ export function PersonView({ userId }: { userId: string }) {
                 id={p.id}
                 name={p.name}
                 photoId={p.avatarId}
-                className="relative z-10 size-24 border-4 border-surface text-2xl shadow-lg sm:size-36 sm:text-4xl"
+                className="relative z-10 size-24 border-4 border-surface text-2xl shadow-sm sm:size-36 sm:text-4xl"
               />
               <div className="flex flex-wrap gap-2 pt-14 sm:pt-0">
                 {owner ? (
@@ -172,7 +172,7 @@ export function PersonView({ userId }: { userId: string }) {
             ) : null}
             <p className="mt-1 text-sm text-muted-foreground">
               {[
-                p.area ? `📍 ${p.area}` : null,
+                p.area,
                 `Member since ${monthYear(p.memberSince)}`,
                 `${p.postCount} post${p.postCount === 1 ? '' : 's'}`,
               ]
@@ -187,7 +187,7 @@ export function PersonView({ userId }: { userId: string }) {
                       href={`/companies/${o.slug}` as Route}
                       className="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1 text-sm hover:bg-primary-soft"
                     >
-                      <span aria-hidden>🏢</span>
+                      <Icon name="building" />
                       {o.title ? `${o.title} at ` : ''}
                       {o.name}
                       {o.verification === 'verified' ? (
@@ -228,7 +228,7 @@ export function PersonView({ userId }: { userId: string }) {
                         aria-hidden
                         className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-lg"
                       >
-                        💼
+                        <Icon name="briefcase" />
                       </span>
                       <div className="min-w-0">
                         <p className="font-semibold">{e.title}</p>
@@ -264,7 +264,7 @@ export function PersonView({ userId }: { userId: string }) {
                         aria-hidden
                         className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-lg"
                       >
-                        🎓
+                        <Icon name="graduation-cap" />
                       </span>
                       <div className="min-w-0">
                         <p className="font-semibold">{e.institution}</p>
@@ -319,7 +319,7 @@ export function PersonView({ userId }: { userId: string }) {
         ) : (
           <div className="rounded-2xl border border-dashed border-border p-5 text-center text-sm text-muted-foreground">
             <span aria-hidden className="text-2xl">
-              🔒
+              <Icon name="lock" />
             </span>
             <p className="mt-1">
               {p.isMe ? 'Your' : `${firstName}'s`} experience and skills are private.
@@ -337,16 +337,22 @@ export function PersonView({ userId }: { userId: string }) {
             <dl className="mt-3 space-y-2 text-sm">
               {p.area ? (
                 <div className="flex gap-2">
-                  <dt aria-hidden>📍</dt>
+                  <dt aria-hidden>
+                    <Icon name="map-pin" />
+                  </dt>
                   <dd>{p.area}</dd>
                 </div>
               ) : null}
               <div className="flex gap-2">
-                <dt aria-hidden>🗓️</dt>
+                <dt aria-hidden>
+                  <Icon name="calendar" />
+                </dt>
                 <dd>Member since {monthYear(p.memberSince)}</dd>
               </div>
               <div className="flex gap-2">
-                <dt aria-hidden>📝</dt>
+                <dt aria-hidden>
+                  <Icon name="notebook-pen" />
+                </dt>
                 <dd>
                   {p.postCount} post{p.postCount === 1 ? '' : 's'} on the feed
                 </dd>
@@ -357,7 +363,7 @@ export function PersonView({ userId }: { userId: string }) {
                 href={`/messages/new?to=${p.id}` as Route}
                 className={cn(buttonVariants({ size: 'sm', variant: 'outline' }), 'mt-4 w-full')}
               >
-                <span aria-hidden>✉️</span> Send {firstName} a message
+                <Icon name="mail" /> Send {firstName} a message
               </Link>
             ) : null}
           </section>
@@ -365,20 +371,20 @@ export function PersonView({ userId }: { userId: string }) {
         <section aria-label="Explore nearby" className="nf-card overflow-hidden">
           <div className="nf-hero px-4 py-3">
             <p className="text-sm font-semibold">Nearby on NearFeeds</p>
-            <p className="text-xs text-white/75">Work, people and places around you.</p>
+            <p className="text-xs text-white/75">Jobs, posts and people to walk with.</p>
           </div>
           <ul className="p-2 text-sm">
             {[
-              { href: '/jobs', icon: '🔎', label: 'Jobs near you' },
-              { href: '/feed', icon: '📰', label: 'Nearby feed' },
-              { href: '/walk', icon: '🚶', label: 'Walk together' },
+              { href: '/jobs', icon: 'search' as IconName, label: 'Jobs near you' },
+              { href: '/feed', icon: 'newspaper' as IconName, label: 'Nearby feed' },
+              { href: '/walk', icon: 'footprints' as IconName, label: 'Walk together' },
             ].map((l) => (
               <li key={l.href}>
                 <Link
                   href={l.href as Route}
                   className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-muted-foreground hover:bg-muted hover:text-foreground"
                 >
-                  <span aria-hidden>{l.icon}</span>
+                  <Icon name={l.icon} />
                   {l.label}
                 </Link>
               </li>
@@ -427,7 +433,7 @@ function ProfileStrength({ p }: { p: PersonProfile }) {
         className="mt-2 h-2 overflow-hidden rounded-full bg-muted"
       >
         <div
-          className="h-full rounded-full bg-gradient-to-r from-primary to-[#9b6bff] transition-[width] duration-500"
+          className="h-full rounded-full bg-primary transition-[width] duration-500"
           style={{ width: `${pct}%` }}
         />
       </div>
@@ -454,9 +460,7 @@ function ProfileStrength({ p }: { p: PersonProfile }) {
           ))}
         </ul>
       ) : (
-        <p className="mt-3 text-sm">
-          <span aria-hidden>🌟</span> Your profile is complete. Nice work!
-        </p>
+        <p className="mt-3 text-sm">Your profile is complete.</p>
       )}
     </section>
   );

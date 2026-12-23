@@ -1,3 +1,4 @@
+import { Icon, type IconName } from '@/components/icon';
 import { missingOrOffline } from '@/components/missing-or-offline';
 import { BUSINESS_KIND_LABELS } from '@nearfeeds/constants';
 import { buttonVariants, cn } from '@nearfeeds/ui';
@@ -23,16 +24,16 @@ type Props = { params: Promise<{ sector: string; id: string }> };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const load = cache((id: string) => (UUID.test(id) ? publicListing(id) : Promise.resolve(null)));
 
-const FACT_ICON: Record<string, string> = {
-  Price: '💰',
-  Discount: '🏷️',
-  Code: '🎟️',
-  'Next departure': '🚌',
-  Starts: '📅',
-  Returns: '🏁',
-  Ends: '⏳',
-  Duration: '🕒',
-  Open: '🕘',
+const FACT_ICON: Record<string, IconName> = {
+  Price: 'wallet',
+  Discount: 'tag',
+  Code: 'ticket',
+  'Next departure': 'bus',
+  Starts: 'calendar',
+  Returns: 'flag',
+  Ends: 'clock',
+  Duration: 'clock',
+  Open: 'clock',
 };
 
 const day = (iso: string) =>
@@ -107,23 +108,19 @@ export default async function ListingPage({ params }: Props) {
           }),
         }}
       />
-      {/* Hero: the cover photo under a soft violet shade, with the name on it */}
+      {/* Hero: the cover photo under a dark shade, with the name on it */}
       <section className="nf-hero relative overflow-hidden">
         {cover ? (
           // eslint-disable-next-line @next/next/no-img-element -- signed storage URLs
           <img
             src={listingImageUrl(cover)}
             alt=""
-            className="absolute inset-0 size-full scale-105 object-cover opacity-60 blur-[2px]"
+            className="absolute inset-0 size-full object-cover opacity-50"
           />
         ) : null}
-        <div
-          aria-hidden
-          className="absolute inset-0 bg-gradient-to-t from-[#120a2e] via-[#120a2e]/70 to-[#120a2e]/30"
-        />
-        <div aria-hidden className="nf-hero-grid pointer-events-none absolute inset-0" />
+        <div aria-hidden className="absolute inset-0 bg-black/45" />
         <div className="relative mx-auto grid max-w-6xl gap-8 px-4 pt-8 pb-12 sm:px-6 lg:grid-cols-[1fr_340px] lg:items-end">
-          <div className="min-w-0 animate-nf-fade-up">
+          <div className="min-w-0">
             <nav aria-label="Breadcrumb" className="text-sm text-white/70">
               <Link href="/explore" className="hover:text-white">
                 Explore
@@ -155,8 +152,16 @@ export default async function ListingPage({ params }: Props) {
               {l.title}
             </h1>
             <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-white/80">
-              {here?.municipality || here?.district ? <span>📍 {areaName(here)}</span> : null}
-              {!imported ? <span>🏢 {l.organization.name}</span> : null}
+              {here?.municipality || here?.district ? (
+                <span>
+                  <Icon name="map-pin" /> {areaName(here)}
+                </span>
+              ) : null}
+              {!imported ? (
+                <span>
+                  <Icon name="building" /> {l.organization.name}
+                </span>
+              ) : null}
             </p>
           </div>
         </div>
@@ -179,7 +184,7 @@ export default async function ListingPage({ params }: Props) {
                     src={listingImageUrl(img)}
                     alt={i === 0 ? l.title : ''}
                     loading="lazy"
-                    className="aspect-[4/3] size-full object-cover transition duration-500 group-hover:scale-110"
+                    className="aspect-[4/3] size-full object-cover transition duration-500"
                   />
                 </a>
               ))}
@@ -189,17 +194,15 @@ export default async function ListingPage({ params }: Props) {
           {facts.length ? (
             <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               {facts.map(([k, v]) => (
-                <div key={k} className="nf-card nf-card-hover flex items-start gap-3 p-4">
+                <div key={k} className="nf-card flex items-start gap-3 p-4">
                   <span
                     aria-hidden
-                    className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary-soft to-white text-lg ring-1 ring-primary/10"
+                    className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary text-lg"
                   >
-                    {FACT_ICON[k] ?? '✨'}
+                    <Icon name={FACT_ICON[k] ?? 'circle-help'} />
                   </span>
                   <div className="min-w-0">
-                    <dt className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                      {k}
-                    </dt>
+                    <dt className="text-xs font-medium text-muted-foreground">{k}</dt>
                     <dd className="font-semibold break-words">{v}</dd>
                   </div>
                 </div>
@@ -271,14 +274,10 @@ export default async function ListingPage({ params }: Props) {
         </div>
 
         <aside className="space-y-4 lg:sticky lg:top-24 lg:-mt-24 lg:self-start">
-          <div className="nf-card relative overflow-hidden p-5 shadow-xl shadow-primary/10">
-            <span
-              aria-hidden
-              className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-primary via-[#a78bfa] to-accent"
-            />
+          <div className="nf-card relative overflow-hidden p-5 shadow-sm">
             {price ? (
               <div className="mb-4 rounded-xl bg-primary-soft px-4 py-3">
-                <p className="text-xs tracking-wide text-primary/80 uppercase">Price</p>
+                <p className="text-xs text-primary/80">Price</p>
                 <p className="text-lg font-semibold text-primary">{price}</p>
               </div>
             ) : null}
@@ -308,12 +307,9 @@ export default async function ListingPage({ params }: Props) {
               {l.phone ? (
                 <a
                   href={`tel:${l.phone}`}
-                  className={cn(
-                    buttonVariants({ size: 'lg' }),
-                    'bg-gradient-to-r from-primary to-[#8b5cf6] shadow-lg shadow-primary/25',
-                  )}
+                  className={cn(buttonVariants({ size: 'lg' }), 'bg-primary shadow-sm')}
                 >
-                  📞 Call {l.phone}
+                  <Icon name="phone" /> Call {l.phone}
                 </a>
               ) : null}
               {l.place ? (
@@ -324,7 +320,7 @@ export default async function ListingPage({ params }: Props) {
                   rel="noopener noreferrer"
                   className={buttonVariants({ variant: 'outline', size: 'lg' })}
                 >
-                  🧭 Get directions
+                  <Icon name="compass" /> Get directions
                 </a>
               ) : null}
               {l.website ? (

@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/icon';
 import {
   DOCUMENT_RULES,
   POST_BODY_MAX,
@@ -134,7 +135,7 @@ export function Composer({
                       : 'border-border hover:border-primary hover:text-primary',
                   )}
                 >
-                  <span aria-hidden>{KIND_STYLE[k].icon}</span>
+                  <Icon name={KIND_STYLE[k].icon} />
                   {POST_KIND_LABELS[k]}
                 </button>
               ))}
@@ -174,7 +175,7 @@ export function Composer({
                       onClick={() => removePhoto(p.key)}
                       className="absolute top-1 right-1 rounded-full bg-black/60 px-1.5 text-sm text-white hover:bg-black/80"
                     >
-                      ✕
+                      <Icon name="x" />
                     </button>
                   </li>
                 ))}
@@ -204,7 +205,7 @@ export function Composer({
                   </div>
                 ) : (
                   <span>
-                    <span aria-hidden>📍</span> Posting to{' '}
+                    <Icon name="map-pin" /> Posting to{' '}
                     <strong className="text-foreground">
                       {where ? placeLabel(where) : 'choose a nearby town'}
                     </strong>{' '}
@@ -225,7 +226,7 @@ export function Composer({
                   onClick={() => fileInput.current?.click()}
                   className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-sm text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50"
                 >
-                  <span aria-hidden>🖼️</span> Photo
+                  <Icon name="image" /> Photo
                 </button>
                 <span className="text-xs text-muted-foreground tabular-nums">
                   {body.length}/{POST_BODY_MAX}
@@ -272,7 +273,7 @@ export function Composer({
                   }}
                   className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm text-muted-foreground hover:bg-muted hover:text-foreground"
                 >
-                  <span aria-hidden>{KIND_STYLE[k].icon}</span>
+                  <Icon name={KIND_STYLE[k].icon} />
                   {POST_KIND_LABELS[k]}
                 </button>
               ))}

@@ -226,7 +226,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
           className={cn(
             'group relative flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium whitespace-nowrap transition-all duration-200',
             active
-              ? 'bg-gradient-to-r from-primary to-[#8b5cf6] text-white shadow-lg shadow-primary/40'
+              ? 'bg-primary text-white shadow-sm'
               : 'text-white/65 hover:translate-x-0.5 hover:bg-white/8 hover:text-white',
           )}
         >
@@ -242,9 +242,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
             <span
               className={cn(
                 'min-w-5 rounded-full px-1.5 py-0.5 text-center text-xs font-semibold',
-                active
-                  ? 'bg-white/25 text-white'
-                  : 'bg-accent text-white shadow-sm shadow-accent/40',
+                active ? 'bg-white/25 text-white' : 'bg-accent text-white shadow-sm',
               )}
             >
               {t.count}
@@ -261,13 +259,9 @@ export function AdminShell({ children }: { children: ReactNode }) {
       <div className="relative left-1/2 w-[min(100vw-2rem,84rem)] -translate-x-1/2">
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[15rem_minmax(0,1fr)]">
           <nav aria-label="Admin sections" className="min-w-0 lg:sticky lg:top-20 lg:self-start">
-            <div className="nf-hero relative overflow-hidden rounded-3xl p-3 shadow-xl shadow-primary/15">
-              <div
-                aria-hidden
-                className="nf-hero-grid pointer-events-none absolute inset-0 opacity-50"
-              />
+            <div className="nf-hero relative overflow-hidden rounded-2xl p-3 shadow-sm">
               <div className="nf-glass relative mb-2 hidden items-center gap-3 rounded-2xl p-3 lg:flex">
-                <span className="flex size-9 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-accent shadow-md shadow-primary/40">
+                <span className="flex size-9 items-center justify-center rounded-xl bg-primary text-white">
                   <AdminIcon name="shield" className="size-5" />
                 </span>
                 <div className="min-w-0">
@@ -284,7 +278,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
                   if (!shown.length) return null;
                   return (
                     <li key={g.label} className="contents lg:block">
-                      <p className="hidden px-3 pt-4 pb-1 text-[10px] font-semibold tracking-[0.2em] text-violet-200/60 uppercase lg:block">
+                      <p className="hidden px-3 pt-4 pb-1 text-xs font-medium text-white/60 lg:block">
                         {g.label}
                       </p>
                       <ul className="contents lg:block lg:space-y-0.5">{shown.map(link)}</ul>
@@ -297,7 +291,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
           <div className="min-w-0 space-y-6">
             {current && current.href !== '/admin' ? (
               <div className="flex items-center gap-3">
-                <span className="flex size-11 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-[#8b5cf6] text-white shadow-lg shadow-primary/30">
+                <span className="flex size-11 items-center justify-center rounded-2xl bg-primary text-white shadow-sm">
                   <AdminIcon name={current.icon} />
                 </span>
                 <div>

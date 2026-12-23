@@ -98,7 +98,7 @@ export function PostReports() {
       {list.data?.length === 0 ? (
         <Card>
           <p className="text-sm text-muted-foreground">
-            {status === 'open' ? 'No reported posts are waiting. 🎉' : 'No decisions yet.'}
+            {status === 'open' ? 'No reported posts are waiting.' : 'No decisions yet.'}
           </p>
         </Card>
       ) : null}
@@ -171,7 +171,7 @@ function ReportCard({
             ) : null}
           </p>
           <p className="text-xs text-muted-foreground">
-            {POST_KIND_LABELS[post.kind]} · 📍 {post.area} · posted {timeAgo(post.createdAt)}
+            {POST_KIND_LABELS[post.kind]} · {post.area} · posted {timeAgo(post.createdAt)}
           </p>
         </div>
         <div className="flex items-center gap-2">

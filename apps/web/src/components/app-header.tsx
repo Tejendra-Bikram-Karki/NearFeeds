@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon, type IconName } from '@/components/icon';
 import { ERROR_CODES } from '@nearfeeds/constants';
 import { Button, cn } from '@nearfeeds/ui';
 import type { Route } from 'next';
@@ -20,17 +21,17 @@ import { SpaceSwitcher, openSpaces, spaceOf } from './space-switcher';
 interface NavItem {
   href: Route;
   label: string;
-  icon: string;
+  icon: IconName;
 }
 
 const NAV: NavItem[] = [
-  { href: '/dashboard', label: 'Home', icon: '🏠' },
-  { href: '/feed' as Route, label: 'Feed', icon: '📰' },
-  { href: '/jobs', label: 'Find jobs', icon: '🔎' },
-  { href: '/profile', label: 'My profile', icon: '🪪' },
-  { href: '/applications', label: 'My jobs', icon: '📋' },
-  { href: '/employer', label: 'Organization', icon: '🏢' },
-  { href: '/account' as Route, label: 'Account', icon: '⚙️' },
+  { href: '/dashboard', label: 'Home', icon: 'home' },
+  { href: '/feed' as Route, label: 'Feed', icon: 'newspaper' },
+  { href: '/jobs', label: 'Find jobs', icon: 'search' },
+  { href: '/profile', label: 'My profile', icon: 'id-card' },
+  { href: '/applications', label: 'My jobs', icon: 'clipboard-list' },
+  { href: '/employer', label: 'Organization', icon: 'building' },
+  { href: '/account' as Route, label: 'Account', icon: 'settings' },
 ];
 
 const isActive = (pathname: string, href: string) =>
@@ -117,16 +118,13 @@ export function AppHeader() {
       (item.href !== '/feed' || platform.modules.feed),
   );
   const links: NavItem[] = isAdmin
-    ? [...nav, { href: '/admin' as Route, label: 'Admin', icon: '🛡️' }]
+    ? [...nav, { href: '/admin' as Route, label: 'Admin', icon: 'shield' }]
     : nav;
   const space = spaceOf(pathname) ?? 'jobs';
 
   return (
     <>
-      <header
-        ref={headerRef}
-        className="sticky top-0 z-40 border-b border-border/70 bg-surface/80 shadow-[0_1px_12px_-6px_rgb(102_41_250/0.15)] backdrop-blur-xl"
-      >
+      <header ref={headerRef} className="sticky top-0 z-40 border-b border-border/70 bg-surface ">
         <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-3 px-4 sm:px-6">
           <div className="flex min-w-0 items-center gap-4">
             <Logo />
@@ -209,7 +207,7 @@ export function AppHeader() {
                     className={cn(
                       'inline-block rounded-full px-3.5 py-1.5 text-sm font-medium whitespace-nowrap transition-all',
                       active
-                        ? 'bg-gradient-to-r from-primary to-[#9b6bff] text-white shadow-md shadow-primary/30'
+                        ? 'bg-primary text-white shadow-sm'
                         : 'text-muted-foreground hover:bg-primary/5 hover:text-primary',
                     )}
                   >
@@ -268,7 +266,7 @@ export function AppHeader() {
                         )}
                       >
                         <span aria-hidden className="w-6 text-center text-lg">
-                          {item.icon}
+                          <Icon name={item.icon} />
                         </span>
                         {item.label}
                         {active ? (

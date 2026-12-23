@@ -3,7 +3,7 @@ import {
   BUSINESS_LISTING_RULES as R,
   MAX_RADIUS_KM,
   MIN_RADIUS_KM,
-  SECTOR_EMOJI,
+  SECTOR_ICON_LABELS,
   SECTOR_FIELD_RULES as F,
   SECTOR_FIELD_TYPES,
   type SectorField,
@@ -84,7 +84,9 @@ export const sectorFieldsSchema = z
     });
   });
 
-const sectorIcon = z.string().refine((v) => v in SECTOR_EMOJI, 'Choose an icon from the list.');
+const sectorIcon = z
+  .string()
+  .refine((v) => v in SECTOR_ICON_LABELS, 'Choose an icon from the list.');
 
 /** A platform admin's new sector. Only business kinds can be created without code. */
 export const sectorCreateSchema = z.object({

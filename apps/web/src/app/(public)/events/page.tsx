@@ -26,17 +26,12 @@ export default async function EventsPage() {
       <SiteHeader space="explore" />
       <main className="mx-auto w-full max-w-6xl flex-1 space-y-8 px-4 py-8 sm:px-6">
         <PageHero
-          eyebrow="Explore · Events"
-          title={
-            <>
-              Things to do <span className="nf-gradient-text">near you</span>
-            </>
-          }
-          description="Hackathons, meetups, matches, gigs, classes and festivals around you. Say you are joining in one tap, or host your own event."
+          title="Things to do near you"
+          description="Hackathons, meetups, matches, gigs, classes and festivals around you. Join one, or host your own."
           aside={
             <div className="grid grid-cols-2 gap-3 sm:w-72">
-              <HeroStat icon="📅" label="Upcoming" value={first.total.toLocaleString('en-IN')} />
-              <HeroStat icon="📍" label="Search from" value="5 km" />
+              <HeroStat label="Upcoming" value={first.total.toLocaleString('en-IN')} />
+              <HeroStat label="Search from" value="5 km" />
             </div>
           }
         >

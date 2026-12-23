@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/icon';
 import { buttonVariants, cn } from '@nearfeeds/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
@@ -29,7 +30,7 @@ export function EarnShell({ children }: { children: ReactNode }) {
     return (
       <div className="mx-auto max-w-lg py-16 text-center">
         <p aria-hidden className="text-5xl">
-          🎬
+          <Icon name="play" />
         </p>
         <h1 className="mt-4 text-2xl font-semibold tracking-tight">Earn is coming soon</h1>
         <p className="mt-2 text-muted-foreground">
@@ -68,9 +69,9 @@ export function EarnShell({ children }: { children: ReactNode }) {
         <Link
           href={'/earn/points' as Route}
           aria-label={`Points balance: ${points.data?.balance ?? 0}`}
-          className="flex shrink-0 items-center gap-1.5 rounded-full bg-gradient-to-r from-amber-300 to-amber-400 px-3 py-1.5 text-sm font-semibold whitespace-nowrap text-amber-950 shadow-sm sm:px-4"
+          className="flex shrink-0 items-center gap-1.5 rounded-full bg-amber-300 px-3 py-1.5 text-sm font-semibold whitespace-nowrap text-amber-950 shadow-sm sm:px-4"
         >
-          <span aria-hidden>🪙</span>
+          <Icon name="coins" />
           {points.data ? points.data.balance.toLocaleString() : '…'} pts
         </Link>
       </div>

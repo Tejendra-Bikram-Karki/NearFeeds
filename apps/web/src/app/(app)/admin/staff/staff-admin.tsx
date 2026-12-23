@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/icon';
 import {
   PERMISSION_DESCRIPTIONS,
   PLATFORM_PERMISSIONS as P,
@@ -142,7 +143,7 @@ export function StaffAdmin() {
                         className="text-xs text-muted-foreground hover:text-danger"
                         onClick={() => void revoke(m, r.key)}
                       >
-                        ✕
+                        <Icon name="x" />
                       </button>
                     ) : null}
                   </span>

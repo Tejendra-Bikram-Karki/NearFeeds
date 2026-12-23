@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/icon';
 import { copyText } from '@/lib/clipboard';
 import { EARN_RULES } from '@nearfeeds/constants';
 import { Alert, Button, cn } from '@nearfeeds/ui';
@@ -99,11 +100,11 @@ export function ShareSheet({
             void copyText(link).then((ok) => toast(ok ? 'Link copied' : 'Could not copy the link'))
           }
         >
-          🔗 Copy link
+          <Icon name="link" /> Copy link
         </Button>
         {typeof navigator !== 'undefined' && 'share' in navigator ? (
           <Button variant="outline" size="sm" onClick={() => void native()}>
-            📱 More apps
+            <Icon name="smartphone" /> More apps
           </Button>
         ) : null}
       </div>

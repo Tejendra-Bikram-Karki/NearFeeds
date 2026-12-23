@@ -1,6 +1,6 @@
 import { Icon, type IconName, sectorIcon } from '@/components/icon';
 import { serverData } from '@/lib/server-api';
-import { APP_NAME, APP_TAGLINE, POST_KIND_LABELS, type PostKind } from '@nearfeeds/constants';
+import { APP_NAME, APP_TAGLINE, POST_KIND_LABELS } from '@nearfeeds/constants';
 import { buttonVariants, cn } from '@nearfeeds/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
@@ -13,20 +13,12 @@ import { PLANNED_SECTORS, openSectors, sectorListings } from '../../lib/sectors'
 import type { JobCard, ListingCard } from '../../lib/types';
 import { jsonLdString, siteUrl } from '@/lib/seo';
 import { AudienceTabs } from './home/audience-tabs';
+import { LiveBoard, type PulseItem } from './home/live-board';
 import { SearchConsole } from './home/search-console';
 import { hasSessionCookie } from '../../lib/session';
 
 // Job counts and the signed-in state change, so this page renders per request.
 export const dynamic = 'force-dynamic';
-
-interface PulseItem {
-  id: string;
-  kind: PostKind;
-  area: string;
-  at: string;
-  reactions: number;
-  comments: number;
-}
 
 interface HomeStats {
   liveJobs: number;
@@ -184,38 +176,44 @@ export default async function HomePage() {
 
       <main className="flex-1">
         {/* Hero */}
-        <section className="border-b border-border bg-surface">
-          <div className="mx-auto max-w-6xl px-4 pt-10 pb-12 sm:px-6 sm:pt-16 sm:pb-16">
-            <h1 className="text-3xl font-bold tracking-tight text-balance sm:text-5xl">
-              Find work near you.
-              <br />
-              Hire people around you.
-            </h1>
-            <p className="mt-4 max-w-xl text-lg text-muted-foreground">
-              Search jobs by distance, see who is hiring in your area and apply from your phone.
-            </p>
-            <SearchConsole places={businessSectors.map((x) => ({ slug: x.slug, name: x.name }))} />
-            {stats ? (
-              <p className="mt-6 text-sm text-muted-foreground">
-                <Link href="/jobs" className="font-medium text-foreground hover:underline">
-                  {count(stats.liveJobs, 'open job')}
-                </Link>{' '}
-                from {count(stats.companies, 'company', 'companies')}
-                {stats.community?.postsThisWeek ? (
-                  <>
-                    , and{' '}
-                    <Link
-                      href={'/feed' as Route}
-                      className="font-medium text-foreground hover:underline"
-                    >
-                      {count(stats.community.postsThisWeek, 'post')}
-                    </Link>{' '}
-                    in the feed this week
-                  </>
-                ) : null}
-                .
+        <section className="nf-hero-soft relative overflow-hidden">
+          <div aria-hidden className="nf-hero-grid-soft pointer-events-none absolute inset-0" />
+          <div className="relative mx-auto grid max-w-6xl gap-12 px-4 pt-10 pb-16 sm:px-6 sm:pt-16 lg:grid-cols-[1.2fr_1fr] lg:items-center">
+            <div>
+              <h1 className="text-3xl font-bold tracking-tight text-balance sm:text-5xl">
+                Find work near you.
+                <br />
+                Hire people around you.
+              </h1>
+              <p className="mt-4 max-w-xl text-lg text-muted-foreground">
+                Search jobs by distance, see who is hiring in your area and apply from your phone.
               </p>
-            ) : null}
+              <SearchConsole
+                places={businessSectors.map((x) => ({ slug: x.slug, name: x.name }))}
+              />
+              {stats ? (
+                <p className="mt-6 text-sm text-muted-foreground">
+                  <Link href="/jobs" className="font-medium text-foreground hover:underline">
+                    {count(stats.liveJobs, 'open job')}
+                  </Link>{' '}
+                  from {count(stats.companies, 'company', 'companies')}
+                  {stats.community?.postsThisWeek ? (
+                    <>
+                      , and{' '}
+                      <Link
+                        href={'/feed' as Route}
+                        className="font-medium text-foreground hover:underline"
+                      >
+                        {count(stats.community.postsThisWeek, 'post')}
+                      </Link>{' '}
+                      in the feed this week
+                    </>
+                  ) : null}
+                  .
+                </p>
+              ) : null}
+            </div>
+            <LiveBoard jobs={stats?.latest ?? []} places={places} pulse={pulse} />
           </div>
         </section>
 

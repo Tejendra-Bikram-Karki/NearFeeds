@@ -131,7 +131,7 @@ export function SearchConsole({ places }: { places: { slug: string; name: string
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
                 maxLength={100}
-                placeholder="Job title, skill or company"
+                placeholder="Job or company"
                 className="h-12 w-full bg-transparent text-base outline-none placeholder:text-muted-foreground"
               />
             </label>
@@ -181,7 +181,7 @@ export function SearchConsole({ places }: { places: { slug: string; name: string
               key={t}
               type="button"
               onClick={() => jobs({ near: near.trim() }, t)}
-              className="rounded-lg border border-border bg-surface px-3 py-1.5 text-foreground transition hover:border-primary/40 hover:text-primary"
+              className="rounded-lg border border-border bg-surface px-3 py-1.5 text-foreground transition hover:-translate-y-0.5 hover:border-primary/40 hover:text-primary"
             >
               {t}
             </button>

@@ -43,17 +43,24 @@ export async function SiteFooter() {
   const payments = await paymentsOpen();
   const hide = (href: string) => !payments && href === '/pricing';
   return (
-    <footer className="mt-8 border-t border-border bg-surface">
+    <footer className="relative mt-8 overflow-hidden border-t border-primary/10 bg-gradient-to-b from-[#f3eeff] to-surface">
+      <div
+        aria-hidden
+        className="nf-hero-grid-soft pointer-events-none absolute inset-0 opacity-60"
+      />
       <div className="relative mx-auto grid max-w-6xl gap-8 px-4 py-14 sm:px-6 md:grid-cols-[1.3fr_repeat(3,1fr)]">
         <div>
           <Logo />
           <p className="mt-3 max-w-xs text-sm leading-6 text-muted-foreground">
-            Jobs, places and people near you.
+            Opportunities around you. Jobs ranked by fit and distance, and a pipeline your whole
+            team can run.
           </p>
         </div>
         {COLUMNS.map((c) => (
           <nav key={c.title} aria-label={c.title}>
-            <h2 className="text-sm font-semibold">{c.title}</h2>
+            <h2 className="text-xs font-semibold tracking-[0.18em] text-primary uppercase">
+              {c.title}
+            </h2>
             <ul className="mt-4 space-y-2.5 text-sm text-muted-foreground">
               {c.links
                 .filter(([href]) => !hide(href))

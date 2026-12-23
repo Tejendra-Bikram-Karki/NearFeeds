@@ -165,7 +165,7 @@ export const MentionTextarea = forwardRef<HTMLTextAreaElement, Props>(function M
           id={listId}
           role="listbox"
           aria-label="People to mention"
-          className="absolute top-full left-0 z-30 mt-1 max-h-72 w-full max-w-sm overflow-y-auto rounded-xl border border-border bg-surface py-1 shadow-sm"
+          className="absolute top-full left-0 z-30 mt-1 max-h-72 w-full max-w-sm overflow-y-auto rounded-xl border border-border bg-surface py-1 shadow-lg"
         >
           {people.map((p, i) => (
             <li

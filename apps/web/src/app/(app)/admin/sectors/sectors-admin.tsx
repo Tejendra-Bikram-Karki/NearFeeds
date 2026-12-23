@@ -1,7 +1,6 @@
 'use client';
 
-import { Icon, sectorIcon } from '@/components/icon';
-import { BUSINESS_KIND_LABELS, type BusinessKind, SECTOR_ICON_LABELS } from '@nearfeeds/constants';
+import { BUSINESS_KIND_LABELS, type BusinessKind, SECTOR_EMOJI } from '@nearfeeds/constants';
 import { Alert, Button, Card, Field, Input, Select, buttonVariants } from '@nearfeeds/ui';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useState } from 'react';
@@ -100,9 +99,9 @@ function NewSector({ onClose }: { onClose: () => void }) {
           </Field>
           <Field id="new-sector-icon" label="Icon">
             <Select id="new-sector-icon" value={icon} onChange={(e) => setIcon(e.target.value)}>
-              {Object.entries(SECTOR_ICON_LABELS).map(([key, label]) => (
+              {Object.entries(SECTOR_EMOJI).map(([key, emoji]) => (
                 <option key={key} value={key}>
-                  {label}
+                  {emoji} {key.replace('-', ' ')}
                 </option>
               ))}
             </Select>
@@ -177,7 +176,7 @@ export function SectorsAdmin() {
                   aria-hidden
                   className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-xl"
                 >
-                  <Icon name={sectorIcon(s.icon)} />
+                  {SECTOR_EMOJI[s.icon ?? ''] ?? '📍'}
                 </span>
                 <div className="min-w-0 flex-1">
                   <p id={`sector-${s.slug}`} className="font-semibold">

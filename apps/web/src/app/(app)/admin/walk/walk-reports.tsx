@@ -120,7 +120,7 @@ export function WalkReports() {
                   <span className="font-normal text-muted-foreground">{g.walker.email}</span>
                 </p>
                 <p className="text-sm text-muted-foreground">
-                  {p ? p.areaLabel : 'Left Walk Together'} · {g.reports.length} report
+                  {p ? `📍 ${p.areaLabel}` : 'Left Walk Together'} · {g.reports.length} report
                   {g.reports.length === 1 ? '' : 's'}
                 </p>
                 {p?.bio ? <p className="mt-1 text-sm">“{p.bio}”</p> : null}

@@ -1,6 +1,5 @@
 'use client';
 
-import { Icon } from '@/components/icon';
 import { ApiError, api } from '@/lib/api-client';
 import {
   type EventCard,
@@ -10,7 +9,7 @@ import {
   feeLabel,
 } from '@/lib/events';
 import { useApi } from '@/lib/use-api';
-import { EVENT_TYPE_ICON, PLATFORM_PERMISSIONS as P } from '@nearfeeds/constants';
+import { EVENT_TYPE_EMOJI, PLATFORM_PERMISSIONS as P } from '@nearfeeds/constants';
 import { Alert, Badge, Button, Card, Input, cn } from '@nearfeeds/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
@@ -250,7 +249,7 @@ export function EventsAdmin() {
                           // eslint-disable-next-line @next/next/no-img-element
                           <img src={e.posterUrl} alt="" className="size-full object-cover" />
                         ) : (
-                          <Icon name={EVENT_TYPE_ICON[e.type]} />
+                          <span aria-hidden>{EVENT_TYPE_EMOJI[e.type]}</span>
                         )}
                       </div>
                       <div className="min-w-0 flex-1 space-y-1">

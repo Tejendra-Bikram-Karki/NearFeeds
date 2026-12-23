@@ -1,6 +1,5 @@
 'use client';
 
-import { Icon } from '@/components/icon';
 import { Alert, Button, Card } from '@nearfeeds/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
@@ -54,9 +53,7 @@ export function WalkInvitesPanel({
         <span className="text-muted-foreground"> · {i.walker.ageBand}</span>
       ) : null}
       {i.walker.areaLabel ? (
-        <span className="block text-xs text-muted-foreground">
-          <Icon name="map-pin" /> {i.walker.areaLabel}
-        </span>
+        <span className="block text-xs text-muted-foreground">📍 {i.walker.areaLabel}</span>
       ) : null}
     </span>
   );

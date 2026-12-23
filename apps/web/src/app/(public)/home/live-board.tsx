@@ -1,6 +1,5 @@
 'use client';
 
-import { Icon, type IconName } from '@/components/icon';
 import { POST_KIND_LABELS, type PostKind } from '@nearfeeds/constants';
 import type { Route } from 'next';
 import Link from 'next/link';
@@ -16,11 +15,11 @@ export interface PulseItem {
   comments: number;
 }
 
-const KIND_ICON: Record<PostKind, IconName> = {
-  update: 'megaphone',
-  hiring: 'briefcase',
-  seeking: 'hand',
-  question: 'circle-help',
+const KIND_ICON: Record<PostKind, string> = {
+  update: '📣',
+  hiring: '💼',
+  seeking: '🙋',
+  question: '❓',
 };
 
 export function ago(iso: string): string {
@@ -31,7 +30,7 @@ export function ago(iso: string): string {
   return `${Math.floor(s / 86_400)} d ago`;
 }
 
-const money = (j: JobCard) =>
+export const money = (j: JobCard) =>
   j.salaryMin !== null
     ? `${j.currency} ${j.salaryMin.toLocaleString('en-IN')}${j.salaryMax ? `–${j.salaryMax.toLocaleString('en-IN')}` : '+'}`
     : null;
@@ -103,10 +102,10 @@ export function LiveBoard({
           style={{ ['--nf-tilt' as string]: '-2deg' }}
           className="animate-nf-drift nf-glass-light absolute top-0 -left-2 w-60 rounded-2xl border-primary/10 p-3 text-foreground shadow-2xl shadow-primary/20 transition hover:scale-[1.03] sm:-left-6"
         >
-          <p className="flex items-center justify-between text-xs font-semibold text-primary">
-            <span>Hiring nearby</span>
+          <p className="flex items-center justify-between text-[11px] font-semibold tracking-wide text-primary uppercase">
+            <span>💼 Hiring nearby</span>
             {job.distanceKm !== null ? (
-              <span className="text-muted-foreground">{job.distanceKm} km</span>
+              <span className="text-muted-foreground normal-case">{job.distanceKm} km</span>
             ) : null}
           </p>
           <p key={job.id} className="mt-1 animate-nf-fade-up truncate font-semibold">
@@ -128,9 +127,15 @@ export function LiveBoard({
       {posts.length ? (
         <div
           style={{ animationDelay: '1.2s', ['--nf-tilt' as string]: '2deg' }}
-          className="animate-nf-drift nf-hero absolute top-[30%] hidden w-60 sm:block rounded-2xl border border-white/20 p-3 text-white shadow-2xl shadow-primary/30 sm:-right-8"
+          className="animate-nf-drift nf-hero absolute top-[30%] -right-2 w-64 rounded-2xl border border-white/20 p-3 text-white shadow-2xl shadow-primary/30 sm:-right-8"
         >
-          <p className="text-xs font-semibold text-white/80">In the feed</p>
+          <p className="flex items-center gap-2 text-[11px] font-semibold tracking-wide text-violet-200 uppercase">
+            <span className="relative flex size-2">
+              <span className="animate-nf-ping absolute inline-flex size-full rounded-full bg-emerald-400" />
+              <span className="relative inline-flex size-2 rounded-full bg-emerald-400" />
+            </span>
+            Live in the feed
+          </p>
           <ul className="mt-2 space-y-1.5">
             {posts.map((p, k) => (
               <li
@@ -138,7 +143,7 @@ export function LiveBoard({
                 style={{ animationDelay: `${k * 0.08}s` }}
                 className="flex animate-nf-fade-up items-center gap-2 rounded-lg bg-white/5 px-2 py-1.5 text-xs"
               >
-                <Icon name={KIND_ICON[p.kind]} />
+                <span aria-hidden>{KIND_ICON[p.kind]}</span>
                 <span className="min-w-0 flex-1 truncate">
                   {POST_KIND_LABELS[p.kind]} · {p.area}
                 </span>
@@ -166,14 +171,14 @@ export function LiveBoard({
                 loading="lazy"
               />
             ) : (
-              <span className="flex size-full items-center justify-center text-2xl text-primary">
-                <Icon name="map-pin" />
+              <span aria-hidden className="flex size-full items-center justify-center text-2xl">
+                📍
               </span>
             )}
           </span>
           <span className="min-w-0">
-            <span className="block text-xs font-semibold text-accent-hover">
-              {place.sector.name} nearby
+            <span className="block text-[11px] font-semibold tracking-wide text-accent-hover uppercase">
+              📍 {place.sector.name} nearby
             </span>
             <span key={place.id} className="block animate-nf-fade-up truncate font-semibold">
               {place.title}

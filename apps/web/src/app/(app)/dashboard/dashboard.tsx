@@ -1,6 +1,5 @@
 'use client';
 
-import { Icon } from '@/components/icon';
 import {
   APPLICATION_FINAL_STATUSES,
   type ApplicationStatus,
@@ -83,35 +82,35 @@ const SPACE_CARDS = [
   {
     key: 'jobs',
     href: '/jobs',
-    icon: 'briefcase',
+    icon: '💼',
     title: 'Find work',
     text: 'Jobs near you, ranked by fit and distance.',
   },
   {
     key: 'explore',
     href: '/explore',
-    icon: 'compass',
+    icon: '🧭',
     title: 'Explore nearby',
     text: 'Cafes, restaurants, stays, shops, offers and tours around you.',
   },
   {
     key: 'walk',
     href: '/walk',
-    icon: 'footprints',
+    icon: '🚶',
     title: 'Walk together',
     text: 'Find people nearby who want company on a walk.',
   },
   {
     key: 'events',
     href: '/events',
-    icon: 'calendar',
+    icon: '📅',
     title: 'Events',
     text: 'Hackathons, meetups, matches and gigs near you. Host your own.',
   },
   {
     key: 'earn',
     href: '/earn',
-    icon: 'play',
+    icon: '🎬',
     title: 'Earn',
     text: 'Watch short reels, share your own and collect points.',
   },
@@ -124,6 +123,12 @@ function openCards(sectors: Sector[]): string[] {
     if (sectors.some((s) => s.slug === slug)) keys.push(slug);
   return keys;
 }
+
+const STAT_TONES = [
+  'from-primary to-[#9b6bff]',
+  'from-accent to-[#ffb547]',
+  'from-emerald-500 to-teal-400',
+];
 
 export function Dashboard() {
   const me = useApi<CurrentUser>('/me');
@@ -153,19 +158,26 @@ export function Dashboard() {
   const firstName = me.data?.fullName.split(' ')[0];
   return (
     <div className="space-y-6">
-      <section className="nf-hero relative overflow-hidden rounded-2xl p-6 shadow-sm sm:p-8">
+      <section className="nf-hero relative overflow-hidden rounded-3xl p-6 shadow-xl shadow-primary/10 sm:p-8">
+        <div aria-hidden className="nf-hero-grid pointer-events-none absolute inset-0" />
         <h1 className="relative text-2xl font-bold tracking-tight sm:text-3xl">
-          {firstName ? <>Namaste, {firstName}</> : 'Welcome'}
+          {firstName ? (
+            <>
+              Namaste, <span className="nf-gradient-text">{firstName}</span>
+            </>
+          ) : (
+            'Welcome'
+          )}
         </h1>
         <p className="relative mt-1 max-w-xl text-sm text-white/75">
-          Your applications, jobs near you and messages.
+          Find work near you, follow your applications, or hire for your business.
         </p>
         <div className="relative mt-5 flex flex-wrap gap-2">
           <Link
             href="/jobs"
             className={cn(
               buttonVariants(),
-              'border-0 bg-surface text-primary shadow-sm hover:bg-primary-soft',
+              'border-0 bg-surface text-primary shadow-lg shadow-black/10 hover:bg-primary-soft',
             )}
           >
             Find jobs nearby
@@ -174,7 +186,7 @@ export function Dashboard() {
             href={(me.data?.isEmployer ? '/employer' : '/account') as Route}
             className={cn(
               buttonVariants({ variant: 'outline' }),
-              'border-white/25 bg-white/10 text-white hover:bg-white/20',
+              'border-white/25 bg-white/10 text-white backdrop-blur hover:bg-white/20',
             )}
           >
             {me.data?.isEmployer ? 'My organization' : 'Run a business? Turn on organization mode'}
@@ -195,9 +207,9 @@ export function Dashboard() {
             >
               <span
                 aria-hidden
-                className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary-soft text-primary text-2xl transition"
+                className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-primary/15 to-accent/15 text-2xl transition group-hover:scale-110 group-hover:rotate-6"
               >
-                <Icon name={c.icon} />
+                {c.icon}
               </span>
               <span>
                 <span className="block font-semibold group-hover:text-primary">{c.title}</span>
@@ -209,12 +221,16 @@ export function Dashboard() {
       ) : null}
 
       <div className="grid grid-cols-3 gap-3">
-        {stats.map((s) => (
+        {stats.map((s, i) => (
           <Link
             key={s.label}
             href={s.href}
             className="nf-card nf-card-hover relative overflow-hidden p-4 sm:p-5"
           >
+            <span
+              aria-hidden
+              className={cn('absolute inset-x-0 top-0 h-1 bg-gradient-to-r', STAT_TONES[i % 3])}
+            />
             <p className="text-3xl font-bold tracking-tight tabular-nums">
               {s.value ?? <span className="inline-block h-7 w-8 animate-pulse rounded bg-muted" />}
             </p>
@@ -226,10 +242,10 @@ export function Dashboard() {
       {next?.nextInterview ? (
         <Link
           href="/applications"
-          className="nf-card nf-card-hover flex items-center gap-4 border-primary/30 bg-primary-soft p-5"
+          className="nf-card nf-card-hover flex items-center gap-4 border-primary/30 bg-gradient-to-r from-primary/10 to-accent/10 p-5"
         >
           <span aria-hidden className="text-3xl">
-            <Icon name="calendar" />
+            📅
           </span>
           <span className="min-w-0">
             <span className="block text-sm font-medium text-primary">Next interview</span>
@@ -260,9 +276,9 @@ export function Dashboard() {
                 <span className="text-sm font-medium">{profile.data.completeness.percent}%</span>
               </div>
               {profile.data.completeness.missing.length ? (
-                <ul className="mt-4 list-disc space-y-1 pl-5 text-sm text-muted-foreground">
+                <ul className="mt-4 space-y-1 text-sm text-muted-foreground">
                   {profile.data.completeness.missing.slice(0, 3).map((item) => (
-                    <li key={item}>{MISSING_LABEL[item] ?? item}</li>
+                    <li key={item}>• {MISSING_LABEL[item] ?? item}</li>
                   ))}
                 </ul>
               ) : (

@@ -18,7 +18,6 @@
     "@nearfeeds/constants": "workspace:*",
     "@nearfeeds/ui": "workspace:*",
     "@nearfeeds/validation": "workspace:*",
-    "lucide-react": "1.94.0",
     "maplibre-gl": "6.22.0",
     "next": "16.5.1",
     "qrcode": "1.5.4",

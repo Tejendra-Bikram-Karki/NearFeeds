@@ -1,4 +1,3 @@
-import { Icon } from '@/components/icon';
 import { missingOrOffline } from '@/components/missing-or-offline';
 import { LABELS } from '@nearfeeds/constants';
 import { buttonVariants } from '@nearfeeds/ui';
@@ -71,14 +70,17 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
           <Link href="/jobs" className="text-sm text-muted-foreground hover:text-primary">
             ← Jobs near you
           </Link>
-          <header className="nf-hero relative overflow-hidden rounded-2xl p-6 shadow-sm sm:p-8">
+          <header className="nf-hero relative overflow-hidden rounded-3xl p-6 shadow-xl shadow-primary/15 sm:p-8">
+            <div aria-hidden className="nf-hero-grid pointer-events-none absolute inset-0" />
             <div className="relative flex items-start gap-4">
               <CompanyMark
                 name={job.organization.name}
                 className="size-16 text-lg ring-4 ring-white/15"
               />
               <div className="min-w-0">
-                <p className="text-sm font-medium text-white/70">{job.category?.name ?? 'Job'}</p>
+                <p className="text-xs font-semibold tracking-[0.18em] text-violet-200 uppercase">
+                  {job.category?.name ?? 'Job'}
+                </p>
                 <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-4xl">{job.title}</h1>
                 <p className="mt-2 flex flex-wrap items-center gap-2">
                   <Link
@@ -93,7 +95,7 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
                 </p>
                 {place ? (
                   <p className="mt-1 text-sm text-white/75">
-                    <Icon name="map-pin" /> {place}
+                    <span aria-hidden>📍</span> {place}
                   </p>
                 ) : null}
               </div>
@@ -155,12 +157,12 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
               <ul className="mt-3 space-y-1 text-sm">
                 {job.minExperienceYears ? (
                   <li>
-                    <Icon name="briefcase" /> {job.minExperienceYears}+ years of experience
+                    <span aria-hidden>💼</span> {job.minExperienceYears}+ years of experience
                   </li>
                 ) : null}
                 {job.educationLevel ? (
                   <li>
-                    <Icon name="graduation-cap" />{' '}
+                    <span aria-hidden>🎓</span>{' '}
                     {
                       LABELS.educationLevel[
                         job.educationLevel as keyof typeof LABELS.educationLevel
@@ -224,7 +226,7 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
         </aside>
       </main>
       {/* On phones the apply card sits below the description; keep a way to it in reach. */}
-      <div className="sticky bottom-0 border-t border-border bg-surface p-3 lg:hidden">
+      <div className="sticky bottom-0 border-t border-border bg-surface/95 p-3 backdrop-blur lg:hidden">
         <a href="#apply" className={`${buttonVariants()} w-full`}>
           Apply for this job
         </a>

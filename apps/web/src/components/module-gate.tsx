@@ -1,6 +1,5 @@
 'use client';
 
-import { Icon } from '@/components/icon';
 import { MODULE_INFO, type PlatformModule } from '@nearfeeds/constants';
 import { buttonVariants } from '@nearfeeds/ui';
 import type { Route } from 'next';
@@ -28,7 +27,7 @@ export function ModuleOff({ module }: { module: PlatformModule }) {
         aria-hidden
         className="flex size-14 items-center justify-center rounded-2xl bg-primary-soft text-2xl"
       >
-        <Icon name="wrench" />
+        🛠️
       </span>
       <h1 className="text-xl font-semibold tracking-tight">
         {MODULE_INFO[module].label} is switched off for now

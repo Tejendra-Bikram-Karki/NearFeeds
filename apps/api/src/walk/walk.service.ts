@@ -471,7 +471,7 @@ export class WalkService {
         data: {
           conversationId: conv.id,
           senderUserId: inv.fromUserId,
-          body: inv.message ?? 'Hi! Want to go for a walk together?',
+          body: inv.message ?? '👋 Hi! Want to go for a walk together?',
         },
       });
       await tx.conversation.update({ where: { id: conv.id }, data: { lastMessageAt: now } });

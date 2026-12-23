@@ -1,6 +1,5 @@
 'use client';
 
-import { Icon } from '@/components/icon';
 import {
   EMPLOYER_APPLICATION_STATUS_LABELS,
   INTERVIEW_MODE_LABELS,
@@ -64,7 +63,7 @@ function Avatar({ name, className }: { name: string; className?: string }) {
     <span
       aria-hidden
       className={cn(
-        'flex shrink-0 items-center justify-center rounded-full bg-primary-soft font-semibold text-primary',
+        'flex shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary-soft to-primary/20 font-semibold text-primary',
         className ?? 'size-10 text-sm',
       )}
     >
@@ -94,12 +93,12 @@ function Chips({ a }: { a: OrgApplicant }) {
       ) : null}
       {a.assignee ? (
         <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
-          <Icon name="user" /> {a.assignee.name}
+          <span aria-hidden>👤</span> {a.assignee.name}
         </span>
       ) : null}
       {a.nextInterview ? (
         <span className="inline-flex items-center gap-1 rounded-full bg-primary-soft px-2 py-0.5 text-xs font-medium text-primary">
-          <Icon name="calendar" /> {formatWhen(a.nextInterview.scheduledAt)} ·{' '}
+          <span aria-hidden>📅</span> {formatWhen(a.nextInterview.scheduledAt)} ·{' '}
           {INTERVIEW_MODE_LABELS[a.nextInterview.mode as InterviewMode]}
         </span>
       ) : null}
@@ -277,7 +276,7 @@ export function ApplicantsPanel() {
         <Card>
           <div className="py-8 text-center">
             <p className="text-3xl" aria-hidden>
-              <Icon name="inbox" />
+              📭
             </p>
             <p className="mt-2 font-medium">
               {mine ? 'Nothing is assigned to you right now' : 'No applicants here yet'}
@@ -368,7 +367,7 @@ export function ApplicantsPanel() {
                       <li key={a.id}>
                         <Link
                           href={href(a.id)}
-                          className="block space-y-2 rounded-lg border border-border bg-surface p-3 shadow-sm transition hover:border-primary/40"
+                          className="block space-y-2 rounded-lg border border-border bg-surface p-3 shadow-sm transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md"
                         >
                           <span className="flex items-center gap-2">
                             <Avatar name={a.candidate.fullName} className="size-7 text-xs" />

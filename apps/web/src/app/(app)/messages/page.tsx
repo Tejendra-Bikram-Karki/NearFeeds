@@ -1,4 +1,3 @@
-import { Icon } from '@/components/icon';
 import type { Route } from 'next';
 import Link from 'next/link';
 
@@ -7,9 +6,9 @@ export default function MessagesHome() {
     <div className="nf-chat-bg flex flex-1 flex-col items-center justify-center p-8 text-center">
       <span
         aria-hidden
-        className="grid size-16 place-items-center rounded-2xl bg-primary text-3xl text-white shadow-sm"
+        className="grid size-16 place-items-center rounded-2xl bg-gradient-to-br from-primary to-[#8257ff] text-3xl shadow-lg shadow-primary/30"
       >
-        <Icon name="message-circle" />
+        💬
       </span>
       <p className="mt-4 text-lg font-semibold">Your messages</p>
       <p className="mt-1 max-w-sm text-sm text-muted-foreground">

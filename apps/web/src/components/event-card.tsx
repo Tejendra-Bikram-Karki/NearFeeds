@@ -1,5 +1,4 @@
-import { Icon } from '@/components/icon';
-import { EVENT_TYPE_ICON, EVENT_TYPE_LABELS } from '@nearfeeds/constants';
+import { EVENT_TYPE_EMOJI, EVENT_TYPE_LABELS } from '@nearfeeds/constants';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { type EventCard, countdown, dateTile, eventWhen, feeLabel } from '../lib/events';
@@ -11,8 +10,8 @@ export function EventCardView({ event, href }: { event: EventCard; href?: string
   const distance = formatDistance(event.distanceKm);
   const soon = countdown(event);
   return (
-    <article className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-surface transition hover:border-primary/40">
-      <div className="relative aspect-[16/10] overflow-hidden bg-primary-soft">
+    <article className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-surface transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-lg hover:shadow-primary/5">
+      <div className="relative aspect-[16/10] overflow-hidden bg-gradient-to-br from-primary/80 via-[#9b6bff] to-accent/70">
         {event.posterUrl ? (
           // Signed storage URLs behind a redirect; next/image can't optimise them.
           // eslint-disable-next-line @next/next/no-img-element
@@ -20,19 +19,19 @@ export function EventCardView({ event, href }: { event: EventCard; href?: string
             src={event.posterUrl}
             alt=""
             loading="lazy"
-            className="size-full object-cover transition duration-500"
+            className="size-full object-cover transition duration-500 group-hover:scale-105"
           />
         ) : (
           <span aria-hidden className="flex size-full items-center justify-center text-6xl">
-            <Icon name={EVENT_TYPE_ICON[event.type]} />
+            {EVENT_TYPE_EMOJI[event.type]}
           </span>
         )}
-        <span className="absolute top-3 left-3 flex flex-col items-center rounded-xl bg-background px-2.5 py-1 leading-none shadow">
+        <span className="absolute top-3 left-3 flex flex-col items-center rounded-xl bg-background/95 px-2.5 py-1 leading-none shadow backdrop-blur">
           <span className="text-[10px] font-bold tracking-wider text-primary">{tile.month}</span>
           <span className="text-lg font-bold">{tile.day}</span>
         </span>
-        <span className="absolute top-3 right-3 rounded-full bg-background px-2.5 py-1 text-xs font-medium">
-          <Icon name={EVENT_TYPE_ICON[event.type]} /> {EVENT_TYPE_LABELS[event.type]}
+        <span className="absolute top-3 right-3 rounded-full bg-background/90 px-2.5 py-1 text-xs font-medium backdrop-blur">
+          {EVENT_TYPE_EMOJI[event.type]} {EVENT_TYPE_LABELS[event.type]}
         </span>
         {soon === 'Happening now' || soon === 'Tomorrow' || soon.startsWith('Starts') ? (
           <span className="absolute bottom-3 left-3 rounded-full bg-accent px-2.5 py-1 text-xs font-bold text-accent-foreground shadow">

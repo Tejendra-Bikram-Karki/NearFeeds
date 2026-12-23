@@ -1,11 +1,11 @@
-import { Icon, type IconName, sectorIcon } from '@/components/icon';
 import { serverData } from '@/lib/server-api';
-import { APP_NAME, APP_TAGLINE, POST_KIND_LABELS } from '@nearfeeds/constants';
+import { APP_NAME, APP_TAGLINE, POST_KIND_LABELS, SECTOR_EMOJI } from '@nearfeeds/constants';
 import { buttonVariants, cn } from '@nearfeeds/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { JobCardView } from '../../components/job-card';
 import { ListingCardView } from '../../components/listing-card';
+import { SectionHead } from '../../components/page-hero';
 import { SiteFooter } from '../../components/site-footer';
 import { SiteHeader } from '../../components/site-header';
 import { placeSlug } from '../../lib/browse';
@@ -13,11 +13,12 @@ import { PLANNED_SECTORS, openSectors, sectorListings } from '../../lib/sectors'
 import type { JobCard, ListingCard } from '../../lib/types';
 import { jsonLdString, siteUrl } from '@/lib/seo';
 import { AudienceTabs } from './home/audience-tabs';
+import { CountUp } from './home/count-up';
 import { LiveBoard, type PulseItem } from './home/live-board';
 import { SearchConsole } from './home/search-console';
 import { hasSessionCookie } from '../../lib/session';
 
-// Job counts and the signed-in state change, so this page renders per request.
+// Live numbers and the visitor's session show here, so this page renders per request.
 export const dynamic = 'force-dynamic';
 
 interface HomeStats {
@@ -29,6 +30,13 @@ interface HomeStats {
   /** Absent on older API responses. */
   community?: { members: number; postsThisWeek: number; recent: PulseItem[] };
 }
+
+const POST_ICON: Record<PulseItem['kind'], string> = {
+  update: '📣',
+  hiring: '💼',
+  seeking: '🙋',
+  question: '❓',
+};
 
 /** The newest places, offers and tours across the open sectors, newest first. */
 async function latestPlaces(slugs: string[]): Promise<ListingCard[]> {
@@ -43,53 +51,75 @@ async function homeStats(): Promise<HomeStats | null> {
   return serverData<HomeStats>('/stats/home', { timeoutMs: 3000 });
 }
 
-const QUICK_ACTIONS: [string, string, string][] = [
-  ['/profile', 'Build your profile', 'Employers nearby can find you'],
-  ['/employer', 'Post a job', 'Shown first to people who live close'],
-  ['/employer', 'Find candidates', 'Search job seekers around your branch'],
-  ['/employer', 'List your business', 'Appear when people search the area'],
+const QUICK_ACTIONS: [string, string, string, string][] = [
+  ['/profile', '🧑‍💻', 'Build your profile', 'Get matched to jobs near you'],
+  ['/employer', '📣', 'Post a job', 'Reach people who live nearby'],
+  ['/employer', '🧑‍💼', 'Find candidates', 'Search job seekers around your branch'],
+  ['/employer', '🏪', 'List your business', 'Show up when people search nearby'],
 ];
 
-const CATEGORY_ICONS: Record<string, IconName> = {
-  'accounting-finance': 'chart',
-  administration: 'folder',
-  agriculture: 'wheat',
-  'banking-insurance': 'landmark',
-  'beauty-wellness': 'scissors',
-  'cleaning-housekeeping': 'brush',
-  'construction-engineering': 'hard-hat',
-  'customer-service': 'headphones',
-  'delivery-driving': 'bike',
-  'design-media': 'palette',
-  'education-teaching': 'book-open',
-  healthcare: 'stethoscope',
-  'hospitality-tourism': 'bed',
-  'human-resources': 'handshake',
-  'it-software': 'laptop',
-  legal: 'scale',
-  manufacturing: 'factory',
-  'ngo-development': 'heart',
-  'retail-shop': 'shopping-bag',
-  'sales-marketing': 'megaphone',
-  security: 'shield',
+const CATEGORY_ICONS: Record<string, string> = {
+  'accounting-finance': '📊',
+  administration: '🗂️',
+  agriculture: '🌾',
+  'banking-insurance': '🏦',
+  'beauty-wellness': '💇',
+  'cleaning-housekeeping': '🧹',
+  'construction-engineering': '🏗️',
+  'customer-service': '🎧',
+  'delivery-driving': '🛵',
+  'design-media': '🎨',
+  'education-teaching': '📚',
+  healthcare: '🩺',
+  'hospitality-tourism': '🏨',
+  'human-resources': '🤝',
+  'it-software': '💻',
+  legal: '⚖️',
+  manufacturing: '🏭',
+  'ngo-development': '🌱',
+  'retail-shop': '🛍️',
+  'sales-marketing': '📣',
+  security: '🛡️',
 };
 
 const FEATURES = [
-  [
-    'Search by distance',
-    'Every job shows how far away it is. Start at 1 km and widen to the whole district.',
-  ],
-  [
-    'Screening questions',
-    'Employers can ask a few questions first, so they see early who meets the requirements.',
-  ],
-  ['Your profile', 'Add your photo, experience and skills, and choose who can see them.'],
-  ['Feed and messages', 'Post to people in your area and message employers directly.'],
-  ['Saved jobs', 'Keep a list and apply later.'],
-  [
-    'Privacy',
-    'We never track you in the background. Employers get your contact details when you apply.',
-  ],
+  {
+    icon: '🧭',
+    title: 'Distance-first ranking',
+    body: 'Every job shows how far it is. Widen from 1 km to the whole district in one tap.',
+    wide: true,
+  },
+  {
+    icon: '✅',
+    title: 'Screening questions',
+    body: 'Employers ask must-haves up front, so the right people rise to the top.',
+  },
+  {
+    icon: '⚖️',
+    title: 'People decide',
+    body: 'Employers can turn on an AI score from anonymised facts. It never makes the decision.',
+  },
+  {
+    icon: '🪪',
+    title: 'One profile for every application',
+    body: 'Photo, cover, experience and skills, with control over who sees what.',
+    wide: true,
+  },
+  {
+    icon: '💬',
+    title: 'Feed and messages',
+    body: 'Post, react, mention people and chat with employers and neighbours.',
+  },
+  {
+    icon: '🔖',
+    title: 'Save for later',
+    body: 'Keep jobs you like in one list and apply when you are ready.',
+  },
+  {
+    icon: '🔒',
+    title: 'Privacy first',
+    body: 'No background tracking. Contact details are shared only when you apply.',
+  },
 ] as const;
 
 const FAQ = [
@@ -107,16 +137,13 @@ const FAQ = [
   ],
   [
     'How do employers post a job?',
-    'Create an organization, add your branches and post a job for each one. Jobs from verified businesses appear straight away. We check the others first.',
+    'Create an organization, add your branches and post a job for each one. Verified businesses publish instantly; others are checked by our team first.',
   ],
   [
     'Does NearFeeds use AI to judge applicants?',
     'Only if an employer turns it on. It then gives a second opinion from anonymised facts, never names, contact details or photos, and people always make the decision.',
   ],
 ] as const;
-
-const count = (n: number, one: string, many = `${one}s`) =>
-  `${n.toLocaleString('en-IN')} ${n === 1 ? one : many}`;
 
 export default async function HomePage() {
   const base = siteUrl();
@@ -178,61 +205,120 @@ export default async function HomePage() {
         {/* Hero */}
         <section className="nf-hero-soft relative overflow-hidden">
           <div aria-hidden className="nf-hero-grid-soft pointer-events-none absolute inset-0" />
-          <div className="relative mx-auto grid max-w-6xl gap-12 px-4 pt-10 pb-16 sm:px-6 sm:pt-16 lg:grid-cols-[1.2fr_1fr] lg:items-center">
-            <div>
-              <h1 className="text-3xl font-bold tracking-tight text-balance sm:text-5xl">
-                Find work near you.
+          <div className="relative mx-auto grid max-w-6xl gap-12 px-4 pt-14 pb-28 sm:px-6 sm:pt-20 lg:grid-cols-[1.2fr_1fr] lg:items-center">
+            <div className="animate-nf-fade-up">
+              <p className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-surface/80 px-3 py-1 text-sm font-medium shadow-sm backdrop-blur">
+                <span className="relative flex size-2">
+                  <span className="animate-nf-ping absolute inline-flex size-full rounded-full bg-emerald-400" />
+                  <span className="relative inline-flex size-2 rounded-full bg-emerald-400" />
+                </span>
+                {stats ? (
+                  <span>
+                    <CountUp value={stats.liveJobs} /> jobs live · {stats.companies} companies
+                    hiring
+                  </span>
+                ) : (
+                  'Jobs, places and people near you'
+                )}
+              </p>
+              <h1 className="mt-6 text-4xl font-bold tracking-tight text-balance sm:text-5xl lg:text-6xl">
+                Find work <span className="nf-brand-text">near you.</span>
                 <br />
-                Hire people around you.
+                Hire people <span className="text-accent">around you.</span>
               </h1>
-              <p className="mt-4 max-w-xl text-lg text-muted-foreground">
-                Search jobs by distance, see who is hiring in your area and apply from your phone.
+              <p className="mt-5 max-w-xl text-lg text-muted-foreground">
+                {APP_NAME} ranks every opening by how well it fits you and how far it is, and shows
+                the people, places and posts around you too.
               </p>
               <SearchConsole
                 places={businessSectors.map((x) => ({ slug: x.slug, name: x.name }))}
               />
-              {stats ? (
-                <p className="mt-6 text-sm text-muted-foreground">
-                  <Link href="/jobs" className="font-medium text-foreground hover:underline">
-                    {count(stats.liveJobs, 'open job')}
-                  </Link>{' '}
-                  from {count(stats.companies, 'company', 'companies')}
-                  {stats.community?.postsThisWeek ? (
-                    <>
-                      , and{' '}
-                      <Link
-                        href={'/feed' as Route}
-                        className="font-medium text-foreground hover:underline"
-                      >
-                        {count(stats.community.postsThisWeek, 'post')}
-                      </Link>{' '}
-                      in the feed this week
-                    </>
-                  ) : null}
-                  .
-                </p>
-              ) : null}
             </div>
             <LiveBoard jobs={stats?.latest ?? []} places={places} pulse={pulse} />
           </div>
         </section>
 
-        {/* New nearby */}
+        {/* Live numbers */}
+        {stats ? (
+          <section aria-label="NearFeeds in numbers" className="relative z-10 -mt-16 px-4 sm:px-6">
+            <dl className="mx-auto grid max-w-6xl grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+              {(
+                [
+                  ['Live jobs', stats.liveJobs, '💼', 'from-violet-500 to-primary', '/jobs'],
+                  [
+                    'Hiring companies',
+                    stats.companies,
+                    '🏢',
+                    'from-sky-500 to-indigo-500',
+                    '/jobs',
+                  ],
+                  [
+                    'Members nearby',
+                    stats.community?.members ?? 0,
+                    '🧑‍🤝‍🧑',
+                    'from-emerald-500 to-teal-500',
+                    // Members see who is posting nearby; visitors are invited to join.
+                    signedIn ? '/feed' : '/register?next=/feed',
+                  ],
+                  [
+                    'Posts this week',
+                    stats.community?.postsThisWeek ?? 0,
+                    '📣',
+                    'from-amber-500 to-accent',
+                    '/feed',
+                  ],
+                ] as const
+              ).map(([label, value, icon, tone, href]) => (
+                <Link
+                  key={label}
+                  href={href as Route}
+                  className="nf-card nf-card-hover group relative overflow-hidden p-5"
+                >
+                  <span
+                    aria-hidden
+                    className={cn('absolute inset-x-0 top-0 h-1 bg-gradient-to-r opacity-80', tone)}
+                  />
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <dt className="text-sm text-muted-foreground">{label}</dt>
+                      <dd className="mt-1 text-3xl font-bold tracking-tight sm:text-4xl">
+                        <CountUp value={value} />
+                      </dd>
+                    </div>
+                    <span
+                      aria-hidden
+                      className={cn(
+                        'flex size-11 items-center justify-center rounded-xl bg-gradient-to-br text-xl shadow-lg transition group-hover:scale-110',
+                        tone,
+                      )}
+                    >
+                      {icon}
+                    </span>
+                  </div>
+                </Link>
+              ))}
+            </dl>
+          </section>
+        ) : null}
+
+        {/* Around you right now */}
         {stats?.latest.length || places.length || pulse.length ? (
           <section aria-labelledby="nearby" className="mx-auto max-w-6xl px-4 pt-16 sm:px-6">
-            <div className="flex flex-wrap items-end justify-between gap-3">
-              <h2 id="nearby" className="text-2xl font-bold tracking-tight sm:text-3xl">
-                New on NearFeeds
-              </h2>
-              <Link href="/jobs" className="text-sm font-medium text-primary hover:underline">
-                See jobs on the map
-              </Link>
-            </div>
+            <SectionHead
+              eyebrow="Around you right now"
+              title="Jobs, places and people nearby"
+              id="nearby"
+              action={
+                <Link href="/jobs" className="text-sm font-medium text-primary hover:underline">
+                  Open the job map →
+                </Link>
+              }
+            />
             <div className="mt-6 grid gap-4 lg:grid-cols-3">
               <div className="space-y-4 lg:col-span-2">
                 <div className="nf-card p-4">
                   <div className="mb-3 flex items-center justify-between">
-                    <h3 className="font-semibold">Latest jobs</h3>
+                    <h3 className="font-semibold">💼 Just posted</h3>
                     <Link href="/jobs" className="text-xs font-medium text-primary hover:underline">
                       All jobs
                     </Link>
@@ -246,7 +332,7 @@ export default async function HomePage() {
                 {places.length ? (
                   <div className="nf-card p-4">
                     <div className="mb-3 flex items-center justify-between">
-                      <h3 className="font-semibold">Places and offers</h3>
+                      <h3 className="font-semibold">📍 Places and offers nearby</h3>
                       <Link
                         href={'/explore' as Route}
                         className="text-xs font-medium text-primary hover:underline"
@@ -264,53 +350,97 @@ export default async function HomePage() {
               </div>
               <div className="space-y-4">
                 {pulse.length ? (
-                  <div className="nf-card p-4">
+                  <div className="nf-hero relative overflow-hidden rounded-2xl p-4">
                     <div className="flex items-center justify-between">
-                      <h3 className="font-semibold">Recent posts</h3>
+                      <h3 className="flex items-center gap-2 font-semibold">
+                        <span className="relative flex size-2">
+                          <span className="animate-nf-ping absolute inline-flex size-full rounded-full bg-emerald-400" />
+                          <span className="relative inline-flex size-2 rounded-full bg-emerald-400" />
+                        </span>
+                        Live in the feed
+                      </h3>
                       <Link
                         href={'/feed' as Route}
-                        className="text-xs font-medium text-primary hover:underline"
+                        className="text-xs font-medium text-violet-200 hover:underline"
                       >
-                        Open the feed
+                        Join in
                       </Link>
                     </div>
-                    <ul className="mt-2 divide-y divide-border">
+                    <ul className="mt-3 space-y-2">
                       {pulse.slice(0, 5).map((p) => (
-                        <li key={p.id} className="py-2.5 text-sm">
-                          <span className="block truncate font-medium">
-                            {POST_KIND_LABELS[p.kind]} in {p.area}
+                        <li
+                          key={p.id}
+                          className="nf-glass flex items-center gap-3 rounded-xl px-3 py-2 text-sm"
+                        >
+                          <span aria-hidden className="text-lg">
+                            {POST_ICON[p.kind]}
                           </span>
-                          <span className="block truncate text-xs text-muted-foreground">
-                            {count(p.reactions, 'reaction')}, {count(p.comments, 'comment')}
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate font-medium">
+                              {POST_KIND_LABELS[p.kind]}
+                            </span>
+                            <span className="block truncate text-xs text-white/60">
+                              {p.area} · {p.reactions} reactions · {p.comments} comments
+                            </span>
                           </span>
                         </li>
                       ))}
                     </ul>
-                    {signedIn ? null : (
-                      <p className="mt-2 text-xs text-muted-foreground">
-                        Log in to read posts from people near you.
-                      </p>
-                    )}
+                    <p className="mt-3 text-xs text-white/55">
+                      Log in to read posts from people near you.
+                    </p>
                   </div>
                 ) : (
-                  <Link href={'/feed' as Route} className="nf-card nf-card-hover block p-4">
-                    <p className="font-semibold">Nearby feed</p>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      No posts yet. Say that you are hiring or looking for work, or ask your
-                      neighbours a question.
+                  <Link
+                    href={'/feed' as Route}
+                    className="nf-hero group relative block overflow-hidden rounded-2xl p-5"
+                  >
+                    <p className="flex items-center gap-2 text-xs font-semibold tracking-wider text-white/80 uppercase">
+                      <span aria-hidden className="relative flex size-2">
+                        <span className="animate-nf-ping absolute inline-flex size-full rounded-full bg-emerald-300" />
+                        <span className="relative inline-flex size-2 rounded-full bg-emerald-300" />
+                      </span>
+                      Nearby feed
                     </p>
+                    <p className="mt-2 text-lg font-bold">Start the conversation near you</p>
+                    <p className="mt-1 text-sm text-white/80">
+                      Share that you&apos;re hiring, looking for work, or ask your neighbours
+                      anything.
+                    </p>
+                    <span className="mt-4 inline-flex items-center gap-1 rounded-full bg-white px-3 py-1.5 text-sm font-semibold text-primary transition group-hover:gap-2">
+                      Open the feed <span aria-hidden>→</span>
+                    </span>
                   </Link>
                 )}
                 <div className="nf-card p-4">
-                  <h3 className="font-semibold">Get started</h3>
-                  <ul className="mt-2 divide-y divide-border">
-                    {QUICK_ACTIONS.map(([href, title, text]) => (
+                  <h3 className="font-semibold">⚡ Quick start</h3>
+                  <ul className="mt-3 grid gap-2">
+                    {QUICK_ACTIONS.map(([href, icon, title, text]) => (
                       <li key={title}>
-                        <Link href={href as Route} className="group block py-2.5">
-                          <span className="block text-sm font-medium group-hover:text-primary group-hover:underline">
-                            {title}
+                        <Link
+                          href={href as Route}
+                          className="group flex items-center gap-3 rounded-xl border border-transparent p-2 transition hover:border-primary/20 hover:bg-primary/5"
+                        >
+                          <span
+                            aria-hidden
+                            className="grid size-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-primary/15 to-accent/15 text-lg transition group-hover:scale-110"
+                          >
+                            {icon}
                           </span>
-                          <span className="block text-xs text-muted-foreground">{text}</span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block text-sm font-medium group-hover:text-primary">
+                              {title}
+                            </span>
+                            <span className="block truncate text-xs text-muted-foreground">
+                              {text}
+                            </span>
+                          </span>
+                          <span
+                            aria-hidden
+                            className="text-muted-foreground transition group-hover:translate-x-0.5 group-hover:text-primary"
+                          >
+                            →
+                          </span>
                         </Link>
                       </li>
                     ))}
@@ -325,11 +455,16 @@ export default async function HomePage() {
         {categories.length ? (
           <section aria-labelledby="categories" className="mx-auto max-w-6xl px-4 pt-16 sm:px-6">
             <div className="flex flex-wrap items-end justify-between gap-3">
-              <h2 id="categories" className="text-2xl font-bold tracking-tight sm:text-3xl">
-                Jobs by category
-              </h2>
+              <div>
+                <p className="text-sm font-semibold tracking-wide text-primary uppercase">
+                  Explore
+                </p>
+                <h2 id="categories" className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">
+                  Jobs by category
+                </h2>
+              </div>
               <Link href="/jobs" className="text-sm font-medium text-primary hover:underline">
-                See all jobs
+                See all jobs →
               </Link>
             </div>
             <ul className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -341,9 +476,9 @@ export default async function HomePage() {
                   >
                     <span
                       aria-hidden
-                      className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-xl text-primary"
+                      className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-xl transition group-hover:scale-110"
                     >
-                      <Icon name={CATEGORY_ICONS[c.slug] ?? 'briefcase'} />
+                      {CATEGORY_ICONS[c.slug] ?? '💼'}
                     </span>
                     <span className="min-w-0">
                       <span className="block truncate text-sm font-semibold">{c.name}</span>
@@ -364,25 +499,42 @@ export default async function HomePage() {
           aria-labelledby="how-title"
           className="mx-auto max-w-6xl px-4 pt-20 sm:px-6"
         >
-          <h2 id="how-title" className="mb-6 text-2xl font-bold tracking-tight sm:text-3xl">
-            How it works
+          <p className="text-sm font-semibold tracking-wide text-primary uppercase">How it works</p>
+          <h2 id="how-title" className="mt-1 mb-6 text-2xl font-bold tracking-tight sm:text-3xl">
+            For job seekers and employers
           </h2>
-          <AudienceTabs signedIn={signedIn} />
+          <AudienceTabs signedIn={signedIn} jobs={stats?.latest ?? []} />
         </section>
 
         {/* Features */}
         <section aria-labelledby="features" className="mx-auto max-w-6xl px-4 pt-20 sm:px-6">
           <h2 id="features" className="text-2xl font-bold tracking-tight sm:text-3xl">
-            What you can do here
+            What you can do on NearFeeds
           </h2>
-          <dl className="mt-6 grid gap-x-10 gap-y-6 sm:grid-cols-2 lg:grid-cols-3">
-            {FEATURES.map(([title, body]) => (
-              <div key={title} className="border-t border-border pt-4">
-                <dt className="font-semibold">{title}</dt>
-                <dd className="mt-1 text-sm leading-6 text-muted-foreground">{body}</dd>
-              </div>
+          <ul className="mt-6 grid gap-3 md:grid-cols-3">
+            {FEATURES.map((f) => (
+              <li
+                key={f.title}
+                className={cn(
+                  'nf-card nf-card-hover group relative overflow-hidden p-6',
+                  'wide' in f && f.wide && 'md:col-span-2',
+                )}
+              >
+                <span
+                  aria-hidden
+                  className="pointer-events-none absolute -top-10 -right-10 size-32 rounded-full bg-primary/5 transition group-hover:bg-primary/10"
+                />
+                <span
+                  aria-hidden
+                  className="flex size-11 items-center justify-center rounded-xl bg-gradient-to-br from-primary-soft to-white text-2xl ring-1 ring-primary/10"
+                >
+                  {f.icon}
+                </span>
+                <h3 className="mt-3 font-semibold">{f.title}</h3>
+                <p className="mt-1 text-sm leading-6 text-muted-foreground">{f.body}</p>
+              </li>
             ))}
-          </dl>
+          </ul>
         </section>
 
         {/* Areas */}
@@ -398,7 +550,7 @@ export default async function HomePage() {
                     href={`/jobs/in/${placeSlug(a.district)}` as Route}
                     className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-4 py-2 text-sm transition hover:border-primary/40 hover:text-primary"
                   >
-                    <Icon name="map-pin" />
+                    <span aria-hidden>📍</span>
                     Jobs in {a.district}
                     <span className="rounded-full bg-muted px-2 text-xs text-muted-foreground">
                       {a.jobs}
@@ -412,43 +564,53 @@ export default async function HomePage() {
 
         {/* More than jobs */}
         <section aria-labelledby="more" className="mx-auto max-w-6xl px-4 pt-20 sm:px-6">
-          <h2 id="more" className="text-2xl font-bold tracking-tight sm:text-3xl">
-            {openMore.length ? 'Also on NearFeeds' : 'Coming later'}
-          </h2>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
-            Search shops, restaurants, places to stay, offers and trips the same way: by how far
-            they are from you.
-          </p>
-          <ul className="mt-5 flex flex-wrap gap-2">
-            {openMore.map((x) => (
-              <li key={x.slug}>
-                <Link
-                  href={`/explore/${x.slug}` as Route}
-                  className="inline-flex items-center gap-2 rounded-lg border border-border bg-surface px-4 py-2 text-sm font-medium hover:border-primary/40 hover:text-primary"
+          <div className="nf-hero relative overflow-hidden rounded-3xl p-8 sm:p-12">
+            <div aria-hidden className="nf-hero-grid pointer-events-none absolute inset-0" />
+            <p className="relative text-sm font-semibold tracking-wide text-accent uppercase">
+              {openMore.length ? 'Now open' : 'Coming soon'}
+            </p>
+            <h2
+              id="more"
+              className="relative mt-2 max-w-2xl text-2xl font-bold tracking-tight sm:text-3xl"
+            >
+              Shops, food, stays and trips too
+            </h2>
+            <p className="relative mt-3 max-w-2xl text-sm leading-6 text-white/75">
+              The same nearby search for local shops, restaurants, places to stay, offers and trips,
+              so one app shows what is around you.
+            </p>
+            <ul className="relative mt-6 flex flex-wrap gap-2">
+              {openMore.map((x) => (
+                <li key={x.slug}>
+                  <Link
+                    href={`/explore/${x.slug}` as Route}
+                    className="inline-flex items-center gap-2 rounded-full bg-accent px-4 py-2 text-sm font-medium text-accent-foreground hover:bg-accent-hover"
+                  >
+                    <span aria-hidden>{SECTOR_EMOJI[x.icon ?? ''] ?? '📍'}</span>
+                    {x.name}
+                  </Link>
+                </li>
+              ))}
+              {soon.map((x) => (
+                <li
+                  key={x.slug}
+                  className="nf-glass relative inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm"
                 >
-                  <Icon name={sectorIcon(x.icon)} className="text-primary" />
+                  <span aria-hidden>{SECTOR_EMOJI[x.icon]}</span>
                   {x.name}
-                </Link>
-              </li>
-            ))}
-            {soon.map((x) => (
-              <li
-                key={x.slug}
-                className="inline-flex items-center gap-2 rounded-lg border border-dashed border-border px-4 py-2 text-sm text-muted-foreground"
-              >
-                <Icon name={sectorIcon(x.icon)} />
-                {x.name} (soon)
-              </li>
-            ))}
-          </ul>
+                  <span className="text-xs opacity-60">soon</span>
+                </li>
+              ))}
+            </ul>
+          </div>
         </section>
 
         {/* FAQ */}
-        <section aria-labelledby="faq" className="mx-auto max-w-6xl px-4 pt-20 sm:px-6">
-          <h2 id="faq" className="text-2xl font-bold tracking-tight sm:text-3xl">
+        <section aria-labelledby="faq" className="mx-auto max-w-3xl px-4 pt-20 sm:px-6">
+          <h2 id="faq" className="text-center text-2xl font-bold tracking-tight sm:text-3xl">
             Common questions
           </h2>
-          <div className="mt-6 max-w-3xl divide-y divide-border rounded-2xl border border-border bg-surface">
+          <div className="mt-6 divide-y divide-border rounded-2xl border border-border bg-surface">
             {FAQ.map(([q, a]) => (
               <details key={q} className="group px-5 py-4">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-medium">
@@ -468,14 +630,19 @@ export default async function HomePage() {
 
         {/* CTA */}
         <section className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
-          <div className="nf-hero relative overflow-hidden rounded-2xl px-6 py-14 text-center sm:px-12">
-            <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
-              {signedIn ? 'Back to your account' : 'Looking for work, or hiring?'}
+          <div className="nf-hero relative overflow-hidden rounded-3xl px-6 py-14 text-center sm:px-12">
+            <div aria-hidden className="nf-hero-grid pointer-events-none absolute inset-0" />
+            <div
+              aria-hidden
+              className="pointer-events-none absolute -top-20 -right-20 size-72 rounded-full bg-accent/30 blur-3xl"
+            />
+            <h2 className="relative text-2xl font-bold tracking-tight sm:text-4xl">
+              Looking for work, or looking to hire?
             </h2>
-            <p className="mx-auto mt-3 max-w-xl text-white/85">
+            <p className="relative mx-auto mt-3 max-w-xl opacity-90">
               {signedIn
-                ? 'See your applications, messages and new jobs near you.'
-                : 'An account is free, for job seekers and for employers.'}
+                ? 'Pick up where you left off: new matches, messages and posts are waiting.'
+                : 'Join free in a minute. Find work nearby, or post your first job today.'}
             </p>
             <div className="relative mt-8 flex flex-wrap justify-center gap-3">
               <Link
@@ -485,7 +652,7 @@ export default async function HomePage() {
                   'bg-surface text-primary hover:bg-primary-soft',
                 )}
               >
-                {signedIn ? 'Go to your dashboard' : 'Create an account'}
+                {signedIn ? 'Go to your dashboard' : 'Get started free'}
               </Link>
               <Link
                 href="/employer"

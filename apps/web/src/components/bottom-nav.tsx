@@ -40,7 +40,7 @@ export function BottomNav() {
   return (
     <nav
       aria-label="App"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-border/70 bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-border/70 bg-surface/90 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_-12px_rgb(102_41_250/0.25)] backdrop-blur-xl md:hidden"
     >
       <ul className="mx-auto flex max-w-md items-stretch justify-around px-2">
         {items.map((item) => {

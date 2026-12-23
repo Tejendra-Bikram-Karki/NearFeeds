@@ -90,7 +90,7 @@ export function PhotosCard() {
       <h2 id="photos-title" className="sr-only">
         Profile photo and cover image
       </h2>
-      <div className="relative h-28 bg-primary-soft sm:h-40">
+      <div className="relative h-28 bg-gradient-to-r from-primary/80 via-primary/50 to-success/50 sm:h-40">
         {coverId ? (
           // eslint-disable-next-line @next/next/no-img-element -- signed, short-lived storage URLs
           <img src={mediaUrl(coverId)} alt="" className="absolute inset-0 size-full object-cover" />

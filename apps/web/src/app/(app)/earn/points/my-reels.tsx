@@ -1,6 +1,5 @@
 'use client';
 
-import { Icon } from '@/components/icon';
 import { compactCount } from '@nearfeeds/constants';
 import { Card } from '@nearfeeds/ui';
 import type { Route } from 'next';
@@ -26,7 +25,7 @@ function Grid({ reels, empty }: { reels: Reel[]; empty: string }) {
               preload="metadata"
             />
             <span className="absolute bottom-1 left-1.5 text-xs font-semibold text-white drop-shadow">
-              <Icon name="play" /> {compactCount(r.counts.views)}
+              ▶ {compactCount(r.counts.views)}
             </span>
             {r.status === 'hidden' ? (
               <span className="absolute top-1 left-1 rounded bg-amber-400 px-1.5 text-[10px] font-semibold text-black">

@@ -4,9 +4,9 @@ import Link from 'next/link';
 
 export type Space = 'jobs' | 'explore';
 
-const SPACES: { key: Space; href: Route; label: string }[] = [
-  { key: 'jobs', href: '/jobs', label: 'Jobs' },
-  { key: 'explore', href: '/explore' as Route, label: 'Explore' },
+const SPACES: { key: Space; href: Route; label: string; icon: string }[] = [
+  { key: 'jobs', href: '/jobs', label: 'Jobs', icon: '💼' },
+  { key: 'explore', href: '/explore' as Route, label: 'Explore', icon: '🧭' },
 ];
 
 /**
@@ -38,6 +38,7 @@ export function SpaceSwitcher({
               : 'text-muted-foreground hover:text-foreground',
           )}
         >
+          <span aria-hidden>{s.icon}</span>
           {s.label}
         </Link>
       ))}

@@ -1,6 +1,5 @@
 'use client';
 
-import { Icon } from '@/components/icon';
 import { useEffect, useState } from 'react';
 import { PlaceSearch } from '@/components/place-search';
 import { api } from '@/lib/api-client';
@@ -54,7 +53,7 @@ export function AreaPicker({
           onClick={() => void locateMe()}
           className="text-xs font-medium text-primary hover:underline"
         >
-          <Icon name="map-pin" /> Use my location
+          📍 Use my location
         </button>
       ) : null}
       {status ? <p className="text-xs text-muted-foreground">{status}</p> : null}

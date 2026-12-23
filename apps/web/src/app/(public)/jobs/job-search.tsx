@@ -235,20 +235,33 @@ export function JobSearch({
 
   return (
     <div className="space-y-6">
-      <div className="nf-hero relative overflow-hidden rounded-2xl px-6 pt-8 pb-20 shadow-sm sm:px-10">
+      <div className="nf-hero relative overflow-hidden rounded-3xl px-6 pt-8 pb-20 shadow-xl shadow-primary/10 sm:px-10">
+        <div aria-hidden className="nf-hero-grid pointer-events-none absolute inset-0" />
         <div className="relative flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Jobs near you</h1>
+            <p className="text-xs font-semibold tracking-[0.18em] text-violet-200 uppercase">
+              Job search
+            </p>
+            <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">
+              Jobs <span className="nf-gradient-text">near you</span>
+            </h1>
             <p className="mt-2 max-w-xl text-sm text-white/75 sm:text-base">
               Pick a place and how far you can travel. Your location is used for this search only.
             </p>
+          </div>
+          <div className="nf-glass flex items-center gap-2 rounded-full px-4 py-2 text-sm">
+            <span aria-hidden className="relative flex size-2">
+              <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+              <span className="relative inline-flex size-2 rounded-full bg-emerald-400" />
+            </span>
+            Newest first, sort any way you like
           </div>
         </div>
       </div>
 
       <section
         aria-label="Search"
-        className="nf-card relative z-10 mx-2 -mt-20 space-y-4 p-4 shadow-sm sm:mx-6 sm:p-5"
+        className="nf-card relative z-10 mx-2 -mt-20 space-y-4 p-4 shadow-xl shadow-primary/10 sm:mx-6 sm:p-5"
       >
         <PlacePicker
           value={origin}
@@ -444,7 +457,7 @@ export function JobSearch({
           ) : null}
         </div>
         <div className={cn(view === 'list' && 'hidden lg:block')}>
-          <div className="overflow-hidden rounded-2xl border border-border shadow-sm lg:sticky lg:top-20">
+          <div className="overflow-hidden rounded-2xl border border-border shadow-lg shadow-primary/5 lg:sticky lg:top-20">
             <JobMap
               pins={pins}
               origin={mapOrigin}

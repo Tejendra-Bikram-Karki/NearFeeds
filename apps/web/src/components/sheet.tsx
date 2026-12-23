@@ -1,6 +1,5 @@
 'use client';
 
-import { Icon } from '@/components/icon';
 import { cn } from '@nearfeeds/ui';
 import { type ReactNode, useEffect } from 'react';
 
@@ -31,7 +30,7 @@ export function Sheet({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-sm sm:items-center sm:p-4"
       onClick={onClose}
     >
       <div
@@ -40,7 +39,7 @@ export function Sheet({
         aria-label={title}
         onClick={(e) => e.stopPropagation()}
         className={cn(
-          'flex max-h-[85dvh] w-full flex-col rounded-t-3xl bg-surface shadow-2xl sm:max-w-md sm:rounded-2xl',
+          'flex max-h-[85dvh] w-full flex-col rounded-t-3xl bg-surface shadow-2xl sm:max-w-md sm:rounded-3xl',
           'nf-sheet-in',
           className,
         )}
@@ -54,7 +53,7 @@ export function Sheet({
             onClick={onClose}
             className="rounded-full px-2 py-1 text-lg text-muted-foreground hover:bg-muted"
           >
-            <Icon name="x" />
+            ✕
           </button>
         </div>
         {children}

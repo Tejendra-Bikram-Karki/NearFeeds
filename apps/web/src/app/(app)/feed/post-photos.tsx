@@ -1,6 +1,5 @@
 'use client';
 
-import { Icon } from '@/components/icon';
 import { cn } from '@nearfeeds/ui';
 import { useCallback, useEffect, useState } from 'react';
 import { mediaUrl } from '@/components/avatar';
@@ -38,7 +37,7 @@ export function PostPhotos({ ids, label }: { ids: string[]; label: string }) {
               loading="lazy"
               decoding="async"
               className={cn(
-                'size-full object-cover transition-transform duration-300',
+                'size-full object-cover transition-transform duration-300 hover:scale-[1.02]',
                 n === 1 && 'max-h-[32rem] object-contain',
               )}
             />
@@ -102,7 +101,7 @@ function Lightbox({
         onClick={() => onIndex(null)}
         className="absolute top-4 right-4 rounded-full bg-white/15 px-3 py-1.5 text-xl text-white hover:bg-white/25"
       >
-        <Icon name="x" />
+        ✕
       </button>
       {ids.length > 1 ? (
         <>

@@ -21,7 +21,7 @@ export function PointsView() {
   return (
     <div className="grid gap-5 lg:grid-cols-[1fr_320px]">
       <div className="space-y-5">
-        <section className="overflow-hidden rounded-2xl bg-primary p-6 text-white shadow-sm">
+        <section className="overflow-hidden rounded-3xl bg-gradient-to-br from-primary to-violet-500 p-6 text-white shadow-lg shadow-primary/20">
           <p className="text-sm text-white/80">Your balance</p>
           <p className="mt-1 text-5xl font-bold tracking-tight">
             {data.balance.toLocaleString()}

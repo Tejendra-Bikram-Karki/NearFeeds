@@ -1,11 +1,11 @@
 'use client';
 
+import { Icon, sectorIcon } from '@/components/icon';
 import {
   BUSINESS_LISTING_RULES as R,
   CURRENCY_CODES,
   currencyForCountry,
   DOCUMENT_RULES,
-  SECTOR_EMOJI,
   isBusinessKind,
 } from '@nearfeeds/constants';
 import { Alert, Button, Field, Input, Select, Textarea, cn } from '@nearfeeds/ui';
@@ -319,7 +319,7 @@ function ListingFields({
                     })}
                   />
                   <span aria-hidden className="text-2xl">
-                    {SECTOR_EMOJI[s.icon ?? ''] ?? '📍'}
+                    <Icon name={sectorIcon(s.icon)} />
                   </span>
                   <span className="font-medium">{s.name}</span>
                 </label>
@@ -394,7 +394,7 @@ function ListingFields({
                         className="px-1.5 py-0.5"
                         onClick={() => setImages((cur) => cur.filter((x) => x !== id))}
                       >
-                        ✕
+                        <Icon name="x" />
                       </button>
                       <button
                         type="button"

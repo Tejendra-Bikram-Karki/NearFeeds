@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/icon';
 import { EventCardView } from '@/components/event-card';
 import {
   type EventCard,
@@ -70,7 +71,7 @@ export function MyEvents() {
             ) : hosting.data.length === 0 ? (
               <div className="nf-card p-8 text-center">
                 <p className="text-4xl" aria-hidden>
-                  📅
+                  <Icon name="calendar" />
                 </p>
                 <p className="mt-2 font-semibold">You have not hosted an event yet</p>
                 <p className="mt-1 text-sm text-muted-foreground">

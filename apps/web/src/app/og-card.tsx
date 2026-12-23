@@ -22,7 +22,7 @@ export function ogCard({
         justifyContent: 'space-between',
         padding: 72,
         color: '#fff',
-        background: 'linear-gradient(135deg, #7c4dff 0%, #5419e0 60%, #2a0b7a 100%)',
+        background: '#5420d6',
       }}
     >
       <div
@@ -46,9 +46,7 @@ export function ogCard({
         NearFeeds
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-        <div style={{ fontSize: 28, opacity: 0.8, textTransform: 'uppercase', letterSpacing: 2 }}>
-          {eyebrow}
-        </div>
+        <div style={{ fontSize: 28, opacity: 0.8 }}>{eyebrow}</div>
         <div style={{ fontSize: title.length > 40 ? 60 : 76, fontWeight: 800, lineHeight: 1.05 }}>
           {title}
         </div>
@@ -58,7 +56,7 @@ export function ogCard({
           </div>
         ))}
       </div>
-      <div style={{ fontSize: 26, opacity: 0.75 }}>Opportunities around you · Worldwide</div>
+      <div style={{ fontSize: 26, opacity: 0.75 }}>Opportunities around you</div>
     </div>,
     OG_SIZE,
   );

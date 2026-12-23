@@ -1,10 +1,11 @@
 'use client';
 
+import { Icon } from '@/components/icon';
 import {
   CHOICE_FIELD_TYPES,
   EVENT_FACILITY_SUGGESTIONS,
   EVENT_RULES as R,
-  EVENT_TYPE_EMOJI,
+  EVENT_TYPE_ICON,
   EVENT_TYPE_LABELS,
   EVENT_TYPES,
   type EventType,
@@ -282,7 +283,7 @@ export function EventForm({ initial }: { initial?: ManagedEvent }) {
                   className={chip(type === t)}
                   onClick={() => setType(t)}
                 >
-                  <span aria-hidden>{EVENT_TYPE_EMOJI[t]}</span> {EVENT_TYPE_LABELS[t]}
+                  <Icon name={EVENT_TYPE_ICON[t]} /> {EVENT_TYPE_LABELS[t]}
                 </button>
               ))}
             </div>
@@ -333,7 +334,7 @@ export function EventForm({ initial }: { initial?: ManagedEvent }) {
               <img src={posterPreview} alt="Poster preview" className="size-full object-cover" />
             ) : (
               <span aria-hidden className="text-4xl">
-                {EVENT_TYPE_EMOJI[type]}
+                <Icon name={EVENT_TYPE_ICON[type]} />
               </span>
             )}
           </div>

@@ -174,7 +174,7 @@ export function JoinForm({
               onPick={pickPlace}
             />
             <Button variant="outline" onClick={() => void locate()} disabled={locating}>
-              {locating ? 'Locating…' : '📍 Use my location'}
+              {locating ? 'Locating…' : 'Use my location'}
             </Button>
           </div>
           <p className="mt-1.5 text-sm text-muted-foreground">

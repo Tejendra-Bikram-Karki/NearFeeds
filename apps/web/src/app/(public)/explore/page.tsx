@@ -1,4 +1,5 @@
-import { isBusinessKind, SECTOR_EMOJI } from '@nearfeeds/constants';
+import { Icon, sectorIcon } from '@/components/icon';
+import { isBusinessKind } from '@nearfeeds/constants';
 import type { Metadata, Route } from 'next';
 import Link from 'next/link';
 import { HeroStat, PageHero, SectionHead } from '../../../components/page-hero';
@@ -37,17 +38,12 @@ export default async function ExplorePage() {
       <SiteHeader space="explore" />
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">
         <PageHero
-          eyebrow="Explore"
-          title={
-            <>
-              Explore <span className="nf-gradient-text">near you</span>
-            </>
-          }
-          description="One nearby search for everything around you: jobs, shops, restaurants, stays, offers and trips. Pick a sector to search on a map."
+          title="Explore near you"
+          description="Jobs, shops, restaurants, stays, offers and trips around you. Pick one to search it on a map."
           aside={
             <div className="grid grid-cols-2 gap-3 sm:w-72">
-              <HeroStat icon="🧭" label="Open sectors" value={open.length} />
-              <HeroStat icon="📍" label="Live listings" value={totalLive.toLocaleString('en-IN')} />
+              <HeroStat label="Open sectors" value={open.length} />
+              <HeroStat label="Live listings" value={totalLive.toLocaleString('en-IN')} />
             </div>
           }
         />
@@ -66,9 +62,9 @@ export default async function ExplorePage() {
               >
                 <span
                   aria-hidden
-                  className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-primary/15 to-accent/15 text-2xl transition group-hover:scale-110 group-hover:rotate-6"
+                  className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-primary-soft text-primary text-2xl transition"
                 >
-                  {SECTOR_EMOJI[s.icon ?? ''] ?? '📍'}
+                  <Icon name={sectorIcon(s.icon)} />
                 </span>
                 <span>
                   <span className="flex items-center gap-2 font-semibold">
@@ -88,7 +84,6 @@ export default async function ExplorePage() {
         {fresh.length ? (
           <section aria-labelledby="fresh" className="mt-12">
             <SectionHead
-              eyebrow="Fresh"
               title="Just added"
               id="fresh"
               description="New places, offers and trips. Open a sector to search near you or see them on a map."
@@ -104,14 +99,14 @@ export default async function ExplorePage() {
         ) : null}
         {soon.length ? (
           <section aria-labelledby="soon" className="mt-12">
-            <SectionHead eyebrow="On the way" title="Coming soon" id="soon" />
+            <SectionHead title="Coming soon" id="soon" />
             <ul className="mt-3 flex flex-wrap gap-2">
               {soon.map((s) => (
                 <li
                   key={s.slug}
                   className="inline-flex items-center gap-2 rounded-full border border-dashed border-border px-4 py-2 text-sm text-muted-foreground"
                 >
-                  <span aria-hidden>{SECTOR_EMOJI[s.icon]}</span>
+                  <Icon name={sectorIcon(s.icon)} />
                   {s.name}
                 </li>
               ))}

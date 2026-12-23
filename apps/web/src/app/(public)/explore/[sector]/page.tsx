@@ -1,6 +1,7 @@
+import { Icon, sectorIcon } from '@/components/icon';
 import { missingOrOffline } from '@/components/missing-or-offline';
-import { isBusinessKind, SECTOR_EMOJI } from '@nearfeeds/constants';
-import { buttonVariants } from '@nearfeeds/ui';
+import { isBusinessKind } from '@nearfeeds/constants';
+import { buttonVariants, cn } from '@nearfeeds/ui';
 import type { Metadata, Route } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
@@ -15,7 +16,7 @@ export const revalidate = 60;
 const chip = (on: boolean) =>
   `inline-block rounded-full border px-4 py-2 text-sm font-medium transition ${
     on
-      ? 'border-transparent bg-gradient-to-r from-primary to-[#9b6bff] text-white shadow-md shadow-primary/30'
+      ? 'border-transparent bg-primary text-white shadow-sm'
       : 'border-border bg-surface hover:border-primary/40 hover:bg-primary/5'
   }`;
 
@@ -67,8 +68,7 @@ export default async function SectorPage({ params, searchParams }: Props) {
     <div className="flex min-h-dvh flex-col">
       <SiteHeader space="explore" />
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">
-        <section className="nf-hero relative overflow-hidden rounded-3xl px-6 py-8 shadow-xl shadow-primary/10 sm:px-10">
-          <div aria-hidden className="nf-hero-grid pointer-events-none absolute inset-0" />
+        <section className="nf-hero relative overflow-hidden rounded-2xl px-6 py-8 shadow-sm sm:px-10">
           <div className="relative">
             <nav aria-label="Breadcrumb" className="text-sm text-white/60">
               <Link href="/explore" className="hover:text-white">
@@ -81,12 +81,10 @@ export default async function SectorPage({ params, searchParams }: Props) {
                 aria-hidden
                 className="nf-glass flex size-16 shrink-0 items-center justify-center rounded-2xl text-3xl"
               >
-                {SECTOR_EMOJI[s.icon ?? ''] ?? '📍'}
+                <Icon name={sectorIcon(s.icon)} />
               </span>
               <div>
-                <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
-                  {s.name} <span className="nf-gradient-text">near you</span>
-                </h1>
+                <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{s.name} near you</h1>
                 {s.description ? <p className="mt-1 text-white/75">{s.description}</p> : null}
               </div>
             </div>
@@ -102,11 +100,11 @@ export default async function SectorPage({ params, searchParams }: Props) {
                     aria-current={x.slug === s.slug ? 'page' : undefined}
                     className={`flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-medium transition ${
                       x.slug === s.slug
-                        ? 'bg-white text-[#2a1170] shadow-md'
+                        ? 'bg-white text-[#2a1170] shadow-sm'
                         : 'nf-glass text-white/85 hover:bg-white/15 hover:text-white'
                     }`}
                   >
-                    <span aria-hidden>{SECTOR_EMOJI[x.icon ?? ''] ?? '📍'}</span>
+                    <Icon name={sectorIcon(x.icon)} />
                     {x.name}
                   </Link>
                 ))}
@@ -155,7 +153,7 @@ export default async function SectorPage({ params, searchParams }: Props) {
             />
           </div>
         ) : null}
-        <div className="nf-hero relative mt-12 overflow-hidden rounded-3xl p-10 text-center">
+        <div className="nf-hero relative mt-12 overflow-hidden rounded-2xl p-10 text-center">
           <p className="text-xl font-bold">
             {first?.total
               ? `Own a business in ${s.name.toLowerCase()}?`
@@ -167,7 +165,7 @@ export default async function SectorPage({ params, searchParams }: Props) {
           </p>
           <Link
             href="/employer"
-            className={`${buttonVariants()} mt-5 border-0 bg-gradient-to-r from-primary to-accent shadow-lg shadow-primary/30`}
+            className={cn(buttonVariants(), 'mt-5 bg-white text-primary hover:bg-primary-soft')}
           >
             List your business
           </Link>

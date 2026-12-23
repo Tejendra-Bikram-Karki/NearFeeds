@@ -120,16 +120,7 @@ export function AdminHome() {
   return (
     <div className="space-y-6">
       {/* Hero */}
-      <section className="nf-hero relative overflow-hidden rounded-3xl p-6 shadow-xl shadow-primary/15 sm:p-8">
-        <div aria-hidden className="nf-hero-grid pointer-events-none absolute inset-0" />
-        <div
-          aria-hidden
-          className="pointer-events-none absolute -top-16 -right-10 size-64 rounded-full bg-white/10 blur-2xl"
-        />
-        <div
-          aria-hidden
-          className="pointer-events-none absolute -bottom-20 left-1/3 size-56 rounded-full bg-accent/30 blur-3xl"
-        />
+      <section className="nf-hero relative overflow-hidden rounded-2xl p-6 shadow-sm sm:p-8">
         <div className="relative flex flex-wrap items-end justify-between gap-6">
           <div className="space-y-2">
             <p className="text-sm font-medium text-white/80">
@@ -141,21 +132,17 @@ export function AdminHome() {
             </p>
             <h1 className="text-2xl font-bold tracking-tight sm:text-4xl">
               {greeting()}
-              {firstName ? (
-                <>
-                  , <span className="nf-gradient-text">{firstName}</span>
-                </>
-              ) : null}
+              {firstName ? <>, {firstName}</> : null}
             </h1>
             <p className="max-w-xl text-sm text-white/85">
               {total
                 ? `${n(total)} ${total === 1 ? 'item needs' : 'items need'} a decision. Start with the oldest; every decision is recorded in the audit log.`
-                : 'All caught up. New jobs, reports and verification requests will show up here.'}
+                : 'Nothing is waiting. New jobs, reports and verification requests will show up here.'}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
             <HealthPill health={health} />
-            <span className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1.5 text-xs font-medium backdrop-blur">
+            <span className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1.5 text-xs font-medium">
               <AdminIcon name="layers" className="size-4" />
               {o.sectors ? `${o.sectors.active} of ${o.sectors.total} sectors open` : 'Sectors'}
             </span>
@@ -354,7 +341,7 @@ export function AdminHome() {
                   <Link
                     key={href}
                     href={href as Route}
-                    className="flex flex-col items-start gap-2 rounded-xl border border-border p-3 text-sm font-medium transition hover:-translate-y-0.5 hover:border-primary hover:text-primary hover:shadow-sm"
+                    className="flex flex-col items-start gap-2 rounded-xl border border-border p-3 text-sm font-medium transition hover:border-primary hover:text-primary"
                   >
                     <AdminIcon name={icon} className="size-5 text-primary" />
                     {label}
@@ -386,22 +373,16 @@ function useHealth(): Health {
 }
 
 function HealthPill({ health }: { health: Health }) {
+  // Only shown when something needs attention.
+  if (health.state === 'ok' || health.state === 'checking') return null;
   const text = {
-    checking: 'Checking systems…',
-    ok: 'All systems running',
     degraded: 'Some systems slow',
     down: 'A system is down',
     unreachable: 'Health check failed',
   }[health.state];
-  const dot =
-    health.state === 'ok'
-      ? 'bg-emerald-300'
-      : health.state === 'checking'
-        ? 'bg-white/60'
-        : 'bg-amber-300';
   return (
-    <span className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1.5 text-xs font-medium backdrop-blur">
-      <span aria-hidden className={cn('size-2 rounded-full', dot)} />
+    <span className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1.5 text-xs font-medium">
+      <span aria-hidden className="size-2 rounded-full bg-amber-300" />
       {text}
     </span>
   );
@@ -454,24 +435,20 @@ function Panel({
 
 const TONES = {
   violet: {
-    tile: 'from-primary to-[#9b6bff] shadow-primary/30',
+    tile: 'bg-primary',
     bar: 'bg-primary',
-    line: 'from-primary to-[#9b6bff]',
   },
   amber: {
-    tile: 'from-accent to-[#ffb547] shadow-accent/30',
+    tile: 'bg-accent',
     bar: 'bg-accent',
-    line: 'from-accent to-[#ffb547]',
   },
   emerald: {
-    tile: 'from-emerald-500 to-teal-400 shadow-emerald-500/30',
+    tile: 'bg-emerald-500',
     bar: 'bg-emerald-500',
-    line: 'from-emerald-500 to-teal-400',
   },
   sky: {
-    tile: 'from-sky-500 to-cyan-400 shadow-sky-500/30',
+    tile: 'bg-sky-500',
     bar: 'bg-sky-500',
-    line: 'from-sky-500 to-cyan-400',
   },
 } as const;
 
@@ -500,10 +477,9 @@ function Kpi({
         href && 'nf-card-hover',
       )}
     >
-      <div aria-hidden className={cn('absolute inset-x-0 top-0 h-1 bg-gradient-to-r', t.line)} />
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="truncate text-[11px] font-semibold tracking-wider text-muted-foreground uppercase sm:text-xs">
+          <p className="truncate text-[11px] font-semibold text-muted-foreground sm:text-xs">
             {label}
           </p>
           <p className="mt-1 text-3xl font-bold tracking-tight tabular-nums sm:text-4xl">
@@ -512,7 +488,7 @@ function Kpi({
         </div>
         <span
           className={cn(
-            'flex size-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br text-white shadow-lg transition group-hover:scale-110 group-hover:rotate-3 sm:size-11 sm:rounded-2xl [&_svg]:size-4 sm:[&_svg]:size-5',
+            'flex size-8 shrink-0 items-center justify-center rounded-xl text-white shadow-sm transition sm:size-11 sm:rounded-2xl [&_svg]:size-4 sm:[&_svg]:size-5',
             t.tile,
           )}
         >
@@ -705,7 +681,7 @@ function ActivityChart({ trend }: { trend: Trend }) {
           </svg>
           {hover !== null ? (
             <div
-              className="pointer-events-none absolute top-0 -translate-x-1/2 rounded-lg border border-border bg-surface px-3 py-1.5 text-xs shadow-md"
+              className="pointer-events-none absolute top-0 -translate-x-1/2 rounded-lg border border-border bg-surface px-3 py-1.5 text-xs shadow-sm"
               style={{ left: `${((hover + 0.5) / values.length) * 100}%` }}
             >
               <p className="text-muted-foreground">{shortDay(trend.days[hover]!)}</p>

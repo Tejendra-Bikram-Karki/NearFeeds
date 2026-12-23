@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon, type IconName } from '@/components/icon';
 import {
   EMPLOYER_APPLICATION_STATUS_LABELS,
   INTERVIEW_MODE_LABELS,
@@ -19,49 +20,54 @@ type Event = OrgApplicationDetail['events'][number];
 const label = (s: string | null) =>
   s ? (EMPLOYER_APPLICATION_STATUS_LABELS[s as ApplicationStatus] ?? s) : '';
 
-function describe(e: Event): { icon: string; text: string; tone: string } {
+function describe(e: Event): { icon: IconName; text: string; tone: string } {
   const who = e.actorName ?? 'Your team';
   const m = (e.metadata ?? {}) as Record<string, string>;
   switch (e.type) {
     case 'submitted':
-      return { icon: '📨', text: 'Applied', tone: 'bg-primary-soft' };
+      return { icon: 'inbox', text: 'Applied', tone: 'bg-primary-soft' };
     case 'resubmitted':
-      return { icon: '📨', text: 'Applied again', tone: 'bg-primary-soft' };
+      return { icon: 'inbox', text: 'Applied again', tone: 'bg-primary-soft' };
     case 'withdrawn':
-      return { icon: '↩️', text: 'The candidate withdrew', tone: 'bg-muted' };
+      return { icon: 'undo', text: 'The candidate withdrew', tone: 'bg-muted' };
     case 'viewed':
       return {
-        icon: '👀',
+        icon: 'eye',
         text: `${who} opened it and started screening`,
         tone: 'bg-warning-soft',
       };
     case 'assigned':
       return {
-        icon: '🤝',
+        icon: 'handshake',
         text: `${who} assigned it to ${m['name'] ?? 'a teammate'}`,
         tone: 'bg-muted',
       };
     case 'unassigned':
-      return { icon: '🤝', text: `${who} took it off everyone's list`, tone: 'bg-muted' };
+      return { icon: 'handshake', text: `${who} took it off everyone's list`, tone: 'bg-muted' };
     case 'note':
-      return { icon: '📝', text: `${who} added a note`, tone: 'bg-muted' };
+      return { icon: 'notebook-pen', text: `${who} added a note`, tone: 'bg-muted' };
     case 'interview_scheduled':
       return {
-        icon: '📅',
+        icon: 'calendar',
         text: `${who} scheduled ${INTERVIEW_MODE_LABELS[m['mode'] as InterviewMode]?.toLowerCase() ?? 'an interview'} for ${m['scheduledAt'] ? formatWhen(m['scheduledAt']) : 'later'}${m['interviewer'] ? ` with ${m['interviewer']}` : ''}`,
         tone: 'bg-primary-soft',
       };
     case 'interview_completed':
       return {
-        icon: '✅',
+        icon: 'circle-check',
         text: `${who} recorded interview feedback${m['recommendation'] ? `: ${INTERVIEW_RECOMMENDATION_LABELS[m['recommendation'] as InterviewRecommendation]}` : ''}`,
         tone: 'bg-success-soft',
       };
     case 'interview_cancelled':
-      return { icon: '✖️', text: `${who} cancelled the interview`, tone: 'bg-muted' };
+      return { icon: 'x', text: `${who} cancelled the interview`, tone: 'bg-muted' };
     default:
       return {
-        icon: e.toStatus === 'hired' ? '🎉' : e.toStatus === 'rejected' ? '⛔' : '➡️',
+        icon:
+          e.toStatus === 'hired'
+            ? 'circle-check'
+            : e.toStatus === 'rejected'
+              ? 'ban'
+              : 'arrow-right',
         text: `${who} moved it from ${label(e.fromStatus)} to ${label(e.toStatus)}`,
         tone:
           e.toStatus === 'hired'
@@ -123,7 +129,7 @@ export function Activity({ app, act }: { app: OrgApplicationDetail; act: Act }) 
                   d.tone,
                 )}
               >
-                {d.icon}
+                <Icon name={d.icon} />
               </span>
               <div className="min-w-0 flex-1 pt-1">
                 <p className="text-sm">{d.text}</p>

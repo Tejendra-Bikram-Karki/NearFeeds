@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/icon';
 import { cn } from '@nearfeeds/ui';
 import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
@@ -56,14 +57,14 @@ export function SearchConsole({ places }: { places: { slug: string; name: string
       );
   };
 
-  const tabs: { key: Mode; label: string; icon: string; show: boolean }[] = [
-    { key: 'jobs', label: 'Find jobs', icon: '💼', show: true },
-    { key: 'people', label: 'Find candidates', icon: '🧑‍💼', show: true },
-    { key: 'places', label: 'Places nearby', icon: '📍', show: places.length > 0 },
+  const tabs: { key: Mode; label: string; show: boolean }[] = [
+    { key: 'jobs', label: 'Find jobs', show: true },
+    { key: 'people', label: 'Find candidates', show: true },
+    { key: 'places', label: 'Places nearby', show: places.length > 0 },
   ];
 
   return (
-    <div className="mt-8 max-w-2xl">
+    <div className="mt-8 max-w-3xl">
       <div role="tablist" aria-label="What are you looking for" className="flex flex-wrap gap-1">
         {tabs
           .filter((t) => t.show)
@@ -75,13 +76,12 @@ export function SearchConsole({ places }: { places: { slug: string; name: string
               aria-selected={mode === t.key}
               onClick={() => setMode(t.key)}
               className={cn(
-                'inline-flex items-center gap-1.5 rounded-t-xl px-4 py-2 text-sm font-medium transition',
+                'inline-flex items-center gap-1.5 rounded-t-xl px-2.5 py-2 text-sm sm:px-4 font-medium transition',
                 mode === t.key
-                  ? 'bg-surface text-primary shadow-[0_-4px_12px_-6px_rgb(102_41_250/0.25)]'
+                  ? 'bg-surface text-primary'
                   : 'text-muted-foreground hover:bg-primary/5 hover:text-primary',
               )}
             >
-              <span aria-hidden>{t.icon}</span>
               {t.label}
             </button>
           ))}
@@ -95,7 +95,7 @@ export function SearchConsole({ places }: { places: { slug: string; name: string
           e.preventDefault();
           submit();
         }}
-        className="flex flex-col gap-2 rounded-2xl rounded-tl-none bg-white p-2 text-foreground border border-primary/10 shadow-2xl shadow-primary/15 sm:flex-row sm:items-center"
+        className="flex flex-col gap-2 rounded-xl rounded-tl-none bg-white p-2 text-foreground border border-border sm:flex-row sm:items-center"
       >
         {mode === 'people' ? (
           <p className="flex-1 px-3 py-3 text-sm text-muted-foreground">
@@ -103,8 +103,8 @@ export function SearchConsole({ places }: { places: { slug: string; name: string
           </p>
         ) : mode === 'places' ? (
           <label className="flex flex-1 items-center gap-2 rounded-xl px-3 focus-within:bg-muted">
-            <span aria-hidden className="text-lg">
-              🧭
+            <span aria-hidden className="text-lg text-muted-foreground">
+              <Icon name="compass" />
             </span>
             <span className="sr-only">What kind of place</span>
             <select
@@ -122,8 +122,8 @@ export function SearchConsole({ places }: { places: { slug: string; name: string
         ) : (
           <>
             <label className="flex flex-1 items-center gap-2 rounded-xl px-3 focus-within:bg-muted">
-              <span aria-hidden className="text-lg">
-                🔎
+              <span aria-hidden className="text-lg text-muted-foreground">
+                <Icon name="search" />
               </span>
               <span className="sr-only">Job title or keyword</span>
               <input
@@ -137,8 +137,8 @@ export function SearchConsole({ places }: { places: { slug: string; name: string
             </label>
             <span aria-hidden className="hidden h-8 w-px bg-border sm:block" />
             <label className="flex flex-1 items-center gap-2 rounded-xl px-3 focus-within:bg-muted">
-              <span aria-hidden className="text-lg">
-                📍
+              <span aria-hidden className="text-lg text-muted-foreground">
+                <Icon name="map-pin" />
               </span>
               <span className="sr-only">Town or area</span>
               <input
@@ -160,7 +160,7 @@ export function SearchConsole({ places }: { places: { slug: string; name: string
         )}
         <button
           type="submit"
-          className="h-12 rounded-xl bg-gradient-to-r from-primary to-[#8b5cf6] px-6 font-semibold text-white shadow-lg shadow-primary/30 transition hover:brightness-110"
+          className="h-12 rounded-xl bg-primary px-6 font-semibold text-white shadow-sm transition"
         >
           {mode === 'jobs' ? 'Search jobs' : mode === 'people' ? 'Find candidates' : 'Explore'}
         </button>
@@ -171,9 +171,9 @@ export function SearchConsole({ places }: { places: { slug: string; name: string
             type="button"
             onClick={() => void locate()}
             disabled={locating}
-            className="inline-flex items-center gap-1.5 rounded-full bg-accent px-3 py-1.5 font-semibold text-accent-foreground shadow-md shadow-accent/30 transition hover:bg-accent-hover disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 font-semibold text-accent-foreground transition hover:bg-accent-hover disabled:opacity-60"
           >
-            <span aria-hidden>◎</span> {locating ? 'Finding you…' : 'Jobs near my location'}
+            {locating ? 'Finding your location…' : 'Jobs near my location'}
           </button>
           <span className="text-muted-foreground">Popular:</span>
           {POPULAR.map((t) => (
@@ -181,7 +181,7 @@ export function SearchConsole({ places }: { places: { slug: string; name: string
               key={t}
               type="button"
               onClick={() => jobs({ near: near.trim() }, t)}
-              className="rounded-full border border-border bg-surface px-3 py-1.5 text-foreground transition hover:-translate-y-0.5 hover:border-primary/40 hover:text-primary"
+              className="rounded-lg border border-border bg-surface px-3 py-1.5 text-foreground transition hover:border-primary/40 hover:text-primary"
             >
               {t}
             </button>

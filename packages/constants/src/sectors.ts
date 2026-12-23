@@ -26,24 +26,25 @@ export const SECTOR_SLUGS = {
 export const SECTOR_KINDS = ['job', 'place', 'offer', 'tour', 'people', 'media', 'event'] as const;
 export type SectorKind = (typeof SECTOR_KINDS)[number];
 
-/** Emoji per sector icon name, for the web. */
-export const SECTOR_EMOJI: Record<string, string> = {
-  briefcase: '💼',
-  store: '🛍️',
-  utensils: '🍜',
-  bed: '🏨',
-  tag: '🏷️',
-  map: '🧳',
-  wrench: '🔧',
-  home: '🏠',
-  calendar: '📅',
-  'graduation-cap': '🎓',
-  package: '📦',
-  laptop: '💻',
-  users: '👥',
-  footprints: '🚶',
-  play: '🎬',
-};
+/** The icons an admin can give a sector (drawn by the web's Icon component), with their names. */
+export const SECTOR_ICON_LABELS = {
+  briefcase: 'Briefcase',
+  store: 'Shop',
+  utensils: 'Food',
+  bed: 'Bed',
+  tag: 'Price tag',
+  map: 'Luggage',
+  wrench: 'Tools',
+  home: 'House',
+  calendar: 'Calendar',
+  'graduation-cap': 'Education',
+  package: 'Parcel',
+  laptop: 'Laptop',
+  users: 'People',
+  footprints: 'Walking',
+  play: 'Video',
+} as const;
+export type SectorIcon = keyof typeof SECTOR_ICON_LABELS;
 
 /** Sector kinds that businesses list themselves (everything except jobs). */
 export const BUSINESS_KINDS = ['place', 'offer', 'tour'] as const;

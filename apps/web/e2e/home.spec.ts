@@ -3,7 +3,6 @@ import { expect, test } from '@playwright/test';
 test('home page searches by keyword and town, and explains both sides', async ({ page }) => {
   await page.goto('/');
   await expect(page).toHaveTitle(/NearFeeds/);
-  await expect(page.getByRole('status')).toBeVisible();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(
     /Find work near you\.\s*Hire people around you\./,
   );
@@ -14,9 +13,7 @@ test('home page searches by keyword and town, and explains both sides', async ({
     'true',
   );
   await page.getByRole('tab', { name: 'For employers' }).click();
-  await expect(
-    page.getByRole('heading', { name: 'Hire people who live nearby, fast' }),
-  ).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Hire people who live nearby' })).toBeVisible();
 
   // FAQ answers open in place.
   await page.getByText('Can employers see my phone number?').click();

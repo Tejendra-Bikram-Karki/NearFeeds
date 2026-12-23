@@ -6,7 +6,7 @@ export function Logo() {
     <Link href="/" className="group flex items-center gap-2 text-lg font-bold tracking-tight">
       <span
         aria-hidden
-        className="relative flex size-8 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-[#9b6bff] shadow-md shadow-primary/30 transition group-hover:rotate-6"
+        className="relative flex size-8 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-[#9b6bff] shadow-sm transition"
       >
         <svg viewBox="0 0 24 24" className="size-4 text-white" fill="none">
           <path

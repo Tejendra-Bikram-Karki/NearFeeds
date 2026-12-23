@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/icon';
 import { SortToggle } from '@/components/sort-toggle';
 import {
   WALK_LABELS,
@@ -186,7 +187,7 @@ function WalkerCard({ walker: w, onChanged }: { walker: Walker; onChanged: () =>
     );
 
   return (
-    <article className="flex h-full flex-col rounded-2xl border border-border bg-surface p-4 transition hover:border-primary/40 hover:shadow-lg hover:shadow-primary/5">
+    <article className="flex h-full flex-col rounded-2xl border border-border bg-surface p-4 transition hover:border-primary/40">
       <div className="flex items-start gap-3">
         <span
           aria-hidden
@@ -198,7 +199,9 @@ function WalkerCard({ walker: w, onChanged }: { walker: Walker; onChanged: () =>
           <h3 className="font-semibold">
             {w.firstName} <span className="font-normal text-muted-foreground">· {w.ageBand}</span>
           </h3>
-          <p className="truncate text-sm text-muted-foreground">📍 {w.areaLabel}</p>
+          <p className="truncate text-sm text-muted-foreground">
+            <Icon name="map-pin" /> {w.areaLabel}
+          </p>
           <p className="text-xs font-medium text-primary">{w.distance}</p>
         </div>
       </div>
@@ -283,7 +286,7 @@ function WalkerCard({ walker: w, onChanged }: { walker: Walker; onChanged: () =>
         <div className="mt-auto flex flex-wrap items-center gap-2 pt-4">
           {w.invite.state === 'none' ? (
             <Button size="sm" onClick={() => setMode('invite')}>
-              👋 Invite to walk
+              Invite to walk
             </Button>
           ) : w.invite.state === 'invited' ? (
             <Badge tone="warning">Invite sent</Badge>

@@ -259,7 +259,7 @@ export function ManageView() {
       ) : null}
 
       {selected.size ? (
-        <div className="sticky top-28 z-20 space-y-3 rounded-2xl border border-primary/30 bg-surface/95 p-3 shadow-lg shadow-primary/10 backdrop-blur md:top-32">
+        <div className="sticky top-28 z-20 space-y-3 rounded-2xl border border-primary/30 bg-surface p-3 shadow-sm md:top-32">
           <div className="flex flex-wrap items-center gap-2">
             <span className="mr-1 text-sm font-semibold">{selected.size} selected</span>
             {MANAGE_ACTIONS[type].map((a) => (

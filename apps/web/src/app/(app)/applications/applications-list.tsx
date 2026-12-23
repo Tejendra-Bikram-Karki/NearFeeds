@@ -1,5 +1,6 @@
 'use client';
 
+import { Icon } from '@/components/icon';
 import { INTERVIEW_MODE_LABELS, type InterviewMode, LABELS } from '@nearfeeds/constants';
 import { Alert, Button, Card, buttonVariants } from '@nearfeeds/ui';
 import type { Route } from 'next';
@@ -93,7 +94,7 @@ export function ApplicationsList() {
               {app.nextInterview ? (
                 <div className="mt-4 flex gap-3 rounded-xl border border-primary/30 bg-primary-soft/60 p-4">
                   <span aria-hidden className="text-2xl">
-                    📅
+                    <Icon name="calendar" />
                   </span>
                   <div className="min-w-0 space-y-1 text-sm">
                     <p className="font-semibold">

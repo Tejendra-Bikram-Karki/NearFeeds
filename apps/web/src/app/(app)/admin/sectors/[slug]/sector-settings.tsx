@@ -1,8 +1,9 @@
 'use client';
 
+import { Icon, sectorIcon } from '@/components/icon';
 import {
   BUSINESS_KIND_LABELS,
-  SECTOR_EMOJI,
+  SECTOR_ICON_LABELS,
   SECTOR_FIELD_RULES,
   SECTOR_FIELD_TYPES,
   SECTOR_FIELD_TYPE_LABELS,
@@ -55,7 +56,7 @@ export function SectorSettings({ slug }: { slug: string }) {
           aria-hidden
           className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-2xl"
         >
-          {SECTOR_EMOJI[s.icon ?? ''] ?? '📍'}
+          <Icon name={sectorIcon(s.icon)} />
         </span>
         <div className="min-w-0">
           <h2 className="truncate text-xl font-semibold">{s.name}</h2>
@@ -173,9 +174,9 @@ function DetailsCard({ sector, onSaved }: { sector: AdminSectorDetail; onSaved: 
           </Field>
           <Field id="sector-icon" label="Icon">
             <Select id="sector-icon" value={icon} onChange={(e) => setIcon(e.target.value)}>
-              {Object.entries(SECTOR_EMOJI).map(([key, emoji]) => (
+              {Object.entries(SECTOR_ICON_LABELS).map(([key, label]) => (
                 <option key={key} value={key}>
-                  {emoji} {key.replace('-', ' ')}
+                  {label}
                 </option>
               ))}
             </Select>
@@ -392,7 +393,7 @@ function FieldsCard({ sector, onSaved }: { sector: AdminSectorDetail; onSaved: (
                     aria-label={`Remove ${r.label || 'field'}`}
                     onClick={() => setRows((cur) => cur.filter((_, j) => j !== i))}
                   >
-                    ✕
+                    <Icon name="x" />
                   </Button>
                 </div>
                 {expanded ? (

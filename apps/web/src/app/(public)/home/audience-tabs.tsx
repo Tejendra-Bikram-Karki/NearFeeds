@@ -7,43 +7,31 @@ import { useId, useState } from 'react';
 const TABS = {
   seekers: {
     label: 'For job seekers',
-    title: 'Your next job is closer than you think',
+    title: 'Find a job close to home',
     steps: [
-      ['📍', 'Pick a place', 'A town, the map or your location, and how far you can travel.'],
+      ['Pick a place', 'A town, a point on the map or your location, and how far you can travel.'],
       [
-        '🎯',
-        'See your best matches',
-        'Ranked by skills, experience, pay and distance, with reasons.',
+        'Compare jobs',
+        'Jobs are sorted by your skills, experience, pay and distance, and we show why.',
       ],
-      ['⚡', 'Apply in one tap', 'Answer a few quick questions and send your profile.'],
+      ['Apply', 'Answer the employer’s questions and send your profile.'],
       [
-        '📈',
-        'Track every step',
-        'From screening to interview to offer, with updates as they happen.',
+        'Follow your application',
+        'We tell you when its status changes and when an interview is set.',
       ],
     ],
-    cta: { href: '/register', label: 'Create your free profile' },
-    preview: [
-      ['Cashier', 'Bhatbhateni · 1.2 km', '92% match'],
-      ['Accountant', 'Valley Traders · 3.4 km', '88% match'],
-      ['Delivery rider', 'QuickMart · 0.8 km', '81% match'],
-    ],
+    cta: { href: '/register', label: 'Create your profile' },
   },
   employers: {
     label: 'For employers',
-    title: 'Hire people who live nearby, fast',
+    title: 'Hire people who live nearby',
     steps: [
-      ['🏢', 'Post for each branch', 'Jobs show to people near that branch first.'],
-      ['✅', 'Screen in seconds', 'Must-have questions and an optional AI second opinion.'],
-      ['🗂️', 'Run one pipeline', 'Shortlist, schedule interviews and hand off with notes.'],
-      ['🔎', 'Find candidates', 'Search open-to-work profiles around any location.'],
+      ['Post for each branch', 'People who live near that branch see the job first.'],
+      ['Ask what matters', 'Set must-have questions and see who meets them.'],
+      ['Work as a team', 'Shortlist, schedule interviews and leave notes for each other.'],
+      ['Find candidates', 'Search people who are open to work around any location.'],
     ],
-    cta: { href: '/employer', label: 'Start hiring free' },
-    preview: [
-      ['Anjali S.', 'Meets must-haves', 'Interview set'],
-      ['Bikash T.', 'AI 84/100', 'Shortlisted'],
-      ['Pooja K.', '2.1 km away', 'Hired'],
-    ],
+    cta: { href: '/employer', label: 'Post a job' },
   },
 } as const;
 
@@ -99,59 +87,25 @@ export function AudienceTabs({ signedIn = false }: { signedIn?: boolean }) {
         role="tabpanel"
         aria-labelledby={`${id}-${tab}`}
         key={tab}
-        className="animate-nf-fade-up mt-8 grid gap-8 lg:grid-cols-[1.1fr_0.9fr] lg:items-center"
+        className="mt-6"
       >
-        <div>
-          <h3 className="text-2xl font-bold tracking-tight sm:text-3xl">{t.title}</h3>
-          <ol className="mt-6 grid gap-3 sm:grid-cols-2">
-            {t.steps.map(([icon, title, body], i) => (
-              <li key={title} className="rounded-2xl border border-border bg-surface p-5">
-                <div className="flex items-center justify-between">
-                  <span
-                    aria-hidden
-                    className="flex size-10 items-center justify-center rounded-xl bg-primary-soft text-lg"
-                  >
-                    {icon}
-                  </span>
-                  <span className="text-xs font-semibold text-muted-foreground">0{i + 1}</span>
-                </div>
-                <p className="mt-3 font-semibold">{title}</p>
-                <p className="mt-1 text-sm leading-6 text-muted-foreground">{body}</p>
-              </li>
-            ))}
-          </ol>
-          <Link
-            href={signedIn && tab === 'seekers' ? '/profile' : t.cta.href}
-            className={cn(buttonVariants({ size: 'lg' }), 'mt-6')}
-          >
-            {signedIn && tab === 'seekers' ? 'Update your profile' : t.cta.label}
-          </Link>
-        </div>
-        <div
-          aria-hidden
-          className="rounded-3xl bg-gradient-to-br from-primary to-primary-hover p-6 shadow-xl shadow-primary/20"
+        <h3 className="text-xl font-semibold tracking-tight">{t.title}</h3>
+        <ol className="mt-5 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          {t.steps.map(([title, body], i) => (
+            <li key={title}>
+              <p className="font-semibold">
+                <span className="text-primary">{i + 1}.</span> {title}
+              </p>
+              <p className="mt-1 text-sm leading-6 text-muted-foreground">{body}</p>
+            </li>
+          ))}
+        </ol>
+        <Link
+          href={signedIn && tab === 'seekers' ? '/profile' : t.cta.href}
+          className={cn(buttonVariants({ size: 'lg' }), 'mt-6')}
         >
-          <div className="space-y-3">
-            {t.preview.map(([a, b, c], i) => (
-              <div
-                key={a}
-                style={{ animationDelay: `${i * 0.6}s` }}
-                className="animate-nf-float flex items-center gap-3 rounded-2xl bg-surface p-4 shadow-lg"
-              >
-                <span className="flex size-10 items-center justify-center rounded-full bg-primary-soft text-sm font-semibold text-primary">
-                  {a.slice(0, 1)}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-semibold">{a}</span>
-                  <span className="block truncate text-xs text-muted-foreground">{b}</span>
-                </span>
-                <span className="rounded-full bg-success-soft px-2 py-0.5 text-xs font-medium text-success">
-                  {c}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
+          {signedIn && tab === 'seekers' ? 'Update your profile' : t.cta.label}
+        </Link>
       </div>
     </div>
   );

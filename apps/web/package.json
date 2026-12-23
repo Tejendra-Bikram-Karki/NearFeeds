@@ -14,7 +14,7 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
-    "@hookform/resolvers": "7.0.16",
+    "@hookform/resolvers": "7.0.22",
     "@nearfeeds/constants": "workspace:*",
     "@nearfeeds/ui": "workspace:*",
     "@nearfeeds/validation": "workspace:*",

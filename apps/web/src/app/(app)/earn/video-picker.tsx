@@ -1,6 +1,5 @@
 'use client';
 
-import { Icon } from '@/components/icon';
 import { DOCUMENT_RULES } from '@nearfeeds/constants';
 import { cn } from '@nearfeeds/ui';
 import { useEffect, useState } from 'react';
@@ -60,7 +59,7 @@ export function VideoPicker({
         ) : (
           <span className="px-4">
             <span aria-hidden className="block text-4xl">
-              <Icon name="video" />
+              🎥
             </span>
             <span className="mt-2 block font-medium text-foreground">Choose a video</span>
             <span className="block text-xs">

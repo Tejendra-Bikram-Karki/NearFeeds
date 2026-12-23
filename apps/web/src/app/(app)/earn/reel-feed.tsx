@@ -1,6 +1,5 @@
 'use client';
 
-import { Icon } from '@/components/icon';
 import { NEWEST_OLDEST, SortToggle } from '@/components/sort-toggle';
 import { Alert, Button } from '@nearfeeds/ui';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -136,7 +135,7 @@ export function ReelFeed({ initial, single }: { initial?: Reel[]; single?: boole
       <div
         ref={frame}
         aria-label="Reels"
-        className="h-[calc(100dvh-17rem)] min-h-[440px] sm:h-[calc(100dvh-12rem)] sm:min-h-[520px] snap-y snap-mandatory overflow-y-auto overscroll-contain rounded-2xl bg-black shadow-2xl [scrollbar-width:none]"
+        className="h-[calc(100dvh-17rem)] min-h-[440px] sm:h-[calc(100dvh-12rem)] sm:min-h-[520px] snap-y snap-mandatory overflow-y-auto overscroll-contain rounded-3xl bg-black shadow-2xl shadow-primary/10 [scrollbar-width:none]"
       >
         {reels.map((r, i) => (
           <div key={r.id} data-index={i} className="h-full">
@@ -153,7 +152,7 @@ export function ReelFeed({ initial, single }: { initial?: Reel[]; single?: boole
         {!loading && !error && reels.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center gap-3 p-8 text-center text-white">
             <span aria-hidden className="text-5xl">
-              <Icon name="play" />
+              🎬
             </span>
             <p className="text-lg font-semibold">No reels yet</p>
             <p className="text-sm text-white/70">Be the first to post one.</p>

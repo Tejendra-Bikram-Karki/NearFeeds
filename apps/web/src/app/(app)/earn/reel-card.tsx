@@ -1,6 +1,5 @@
 'use client';
 
-import { Icon, type IconName } from '@/components/icon';
 import { copyText } from '@/lib/clipboard';
 import { compactCount } from '@nearfeeds/constants';
 import { cn } from '@nearfeeds/ui';
@@ -113,7 +112,7 @@ function RailButton({
   onClick,
 }: {
   label: string;
-  icon: IconName;
+  icon: string;
   count?: number;
   pressed?: boolean;
   onClick: () => void;
@@ -132,14 +131,11 @@ function RailButton({
       <span
         aria-hidden
         className={cn(
-          'flex size-12 items-center justify-center rounded-full bg-black/35 text-2xl transition group-hover:bg-black/55 group-active:scale-90',
+          'flex size-12 items-center justify-center rounded-full bg-black/35 text-2xl backdrop-blur transition group-hover:bg-black/55 group-active:scale-90',
           pressed && 'bg-white/20',
         )}
       >
-        <Icon
-          name={icon}
-          className={cn(icon === 'heart' && pressed && 'fill-current text-red-500')}
-        />
+        {icon}
       </span>
       {count !== undefined ? (
         <span className="text-xs font-semibold drop-shadow">{compactCount(count)}</span>
@@ -288,7 +284,7 @@ export function ReelCard({
           aria-hidden
           className="animate-nf-heart pointer-events-none absolute inset-0 m-auto flex size-32 items-center justify-center text-8xl drop-shadow-lg"
         >
-          <Icon name="heart" className="fill-current text-red-500" />
+          ❤️
         </span>
       ) : null}
       {paused ? (
@@ -296,7 +292,7 @@ export function ReelCard({
           aria-hidden
           className="pointer-events-none absolute inset-0 m-auto flex size-20 items-center justify-center rounded-full bg-black/40 text-4xl text-white"
         >
-          <Icon name="play" className="fill-current" />
+          ▶
         </span>
       ) : null}
 
@@ -307,9 +303,9 @@ export function ReelCard({
         type="button"
         onClick={() => onMutedChange(!muted)}
         aria-label={muted ? 'Turn sound on' : 'Mute'}
-        className="absolute top-3 right-3 rounded-full bg-black/40 px-3 py-1.5 text-sm text-white hover:bg-black/60"
+        className="absolute top-3 right-3 rounded-full bg-black/40 px-3 py-1.5 text-sm text-white backdrop-blur hover:bg-black/60"
       >
-        <Icon name={muted ? 'volume-off' : 'volume'} />
+        {muted ? '🔇' : '🔊'}
       </button>
 
       {reel.sponsored ? (
@@ -342,21 +338,21 @@ export function ReelCard({
       <div className="absolute right-3 bottom-24 flex flex-col items-center gap-4">
         <RailButton
           label={reel.liked ? 'Unlike' : 'Like'}
-          icon="heart"
+          icon={reel.liked ? '❤️' : '🤍'}
           count={reel.counts.likes}
           pressed={reel.liked}
           onClick={() => void like()}
         />
         <RailButton
           label="Comments"
-          icon="message-circle"
+          icon="💬"
           count={reel.counts.comments}
           onClick={() => setSheet('comments')}
         />
         {reel.mine ? null : (
           <RailButton
             label={reel.reposted ? 'Undo repost' : 'Repost'}
-            icon="repeat"
+            icon="🔁"
             count={reel.counts.reposts}
             pressed={reel.reposted}
             onClick={() => void repost()}
@@ -364,11 +360,11 @@ export function ReelCard({
         )}
         <RailButton
           label="Share"
-          icon="share"
+          icon="📤"
           count={reel.counts.shares}
           onClick={() => setSheet('share')}
         />
-        <RailButton label="More" icon="ellipsis" onClick={() => setSheet('more')} />
+        <RailButton label="More" icon="⋯" onClick={() => setSheet('more')} />
       </div>
 
       <div className="absolute inset-x-0 bottom-0 space-y-2 p-4 pr-20 text-white">
@@ -481,12 +477,12 @@ function MoreSheet({
     <Sheet title="More options" onClose={onClose}>
       <div className="pb-4">
         <button type="button" className={item} onClick={() => void copy()}>
-          <Icon name="link" /> Copy link
+          🔗 Copy link
         </button>
         {reel.mine ? (
           confirm ? (
             <button type="button" className={cn(item, 'text-danger')} onClick={onDelete}>
-              <Icon name="trash" /> Yes, delete this reel
+              🗑️ Yes, delete this reel
             </button>
           ) : (
             <button
@@ -494,12 +490,12 @@ function MoreSheet({
               className={cn(item, 'text-danger')}
               onClick={() => setConfirm(true)}
             >
-              <Icon name="trash" /> Delete reel
+              🗑️ Delete reel
             </button>
           )
         ) : (
           <button type="button" className={cn(item, 'text-danger')} onClick={onReport}>
-            <Icon name="flag" /> Report
+            🚩 Report
           </button>
         )}
       </div>

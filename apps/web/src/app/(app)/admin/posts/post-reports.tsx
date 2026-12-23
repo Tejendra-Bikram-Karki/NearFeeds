@@ -171,7 +171,7 @@ function ReportCard({
             ) : null}
           </p>
           <p className="text-xs text-muted-foreground">
-            {POST_KIND_LABELS[post.kind]} · {post.area} · posted {timeAgo(post.createdAt)}
+            {POST_KIND_LABELS[post.kind]} · 📍 {post.area} · posted {timeAgo(post.createdAt)}
           </p>
         </div>
         <div className="flex items-center gap-2">

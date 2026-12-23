@@ -1,4 +1,3 @@
-import { Icon, type IconName } from '@/components/icon';
 import { JobMapStatic } from '@/components/map/job-map-static';
 import { missingOrOffline } from '@/components/missing-or-offline';
 import { SiteFooter } from '@/components/site-footer';
@@ -6,7 +5,7 @@ import { SiteHeader } from '@/components/site-header';
 import { type EventDetail, countdown, eventWhen, feeLabel } from '@/lib/events';
 import { serverData } from '@/lib/server-api';
 import { jsonLdString, summary } from '@/lib/seo';
-import { EVENT_TYPE_ICON, EVENT_TYPE_LABELS } from '@nearfeeds/constants';
+import { EVENT_TYPE_EMOJI, EVENT_TYPE_LABELS } from '@nearfeeds/constants';
 import type { Metadata, Route } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
@@ -40,11 +39,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-function Row({ icon, label, children }: { icon: IconName; label: string; children: ReactNode }) {
+function Row({ icon, label, children }: { icon: string; label: string; children: ReactNode }) {
   return (
     <div className="flex gap-3">
       <span aria-hidden className="mt-0.5 text-lg">
-        <Icon name={icon} />
+        {icon}
       </span>
       <div className="min-w-0">
         <dt className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
@@ -110,8 +109,8 @@ export default async function EventPage({ params }: Props) {
               <strong>This event is cancelled.</strong> {e.statusReason}
             </div>
           ) : null}
-          <header className="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
-            <div className="relative aspect-[16/9] bg-primary">
+          <header className="overflow-hidden rounded-3xl border border-border bg-surface shadow-xl shadow-primary/10">
+            <div className="relative aspect-[16/9] bg-gradient-to-br from-primary via-[#9b6bff] to-accent">
               {e.posterUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
@@ -121,11 +120,11 @@ export default async function EventPage({ params }: Props) {
                 />
               ) : (
                 <span aria-hidden className="flex size-full items-center justify-center text-8xl">
-                  <Icon name={EVENT_TYPE_ICON[e.type]} />
+                  {EVENT_TYPE_EMOJI[e.type]}
                 </span>
               )}
-              <span className="absolute top-4 left-4 rounded-full bg-background px-3 py-1 text-sm font-medium">
-                <Icon name={EVENT_TYPE_ICON[e.type]} /> {EVENT_TYPE_LABELS[e.type]}
+              <span className="absolute top-4 left-4 rounded-full bg-background/90 px-3 py-1 text-sm font-medium backdrop-blur">
+                {EVENT_TYPE_EMOJI[e.type]} {EVENT_TYPE_LABELS[e.type]}
               </span>
               <span className="absolute top-4 right-4 rounded-full bg-accent px-3 py-1 text-sm font-bold text-accent-foreground shadow">
                 {status === 'cancelled' ? 'Cancelled' : status === 'ended' ? 'Ended' : status}
@@ -207,7 +206,7 @@ export default async function EventPage({ params }: Props) {
                   <li key={`${t.name}-${t.role}`} className="flex items-center gap-3">
                     <span
                       aria-hidden
-                      className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-bold text-white"
+                      className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-primary to-[#9b6bff] text-sm font-bold text-white"
                     >
                       {t.name
                         .split(/\s+/)
@@ -232,10 +231,10 @@ export default async function EventPage({ params }: Props) {
         <aside className="space-y-4 lg:sticky lg:top-20 lg:self-start">
           <EventActions initial={e} />
           <dl className="nf-card space-y-4 p-5">
-            <Row icon="calendar" label="When">
+            <Row icon="🗓️" label="When">
               {eventWhen(e)}
             </Row>
-            <Row icon="map-pin" label="Where">
+            <Row icon="📍" label="Where">
               <span className="font-medium">{e.venueName}</span>
               <br />
               {[e.addressLine, e.areaLabel].filter(Boolean).join(', ')}
@@ -249,17 +248,17 @@ export default async function EventPage({ params }: Props) {
                 Get directions
               </a>
             </Row>
-            <Row icon="ticket" label="Entry">
+            <Row icon="🎟️" label="Entry">
               {feeLabel(e)}
               {e.feeNote ? <span className="block text-muted-foreground">{e.feeNote}</span> : null}
             </Row>
             {e.capacity ? (
-              <Row icon="users" label="Places">
+              <Row icon="👥" label="Places">
                 {Math.max(0, e.capacity - e.goingCount)} of {e.capacity} left
               </Row>
             ) : null}
             {e.contactPhone || e.contactEmail ? (
-              <Row icon="phone" label="Contact the organizer">
+              <Row icon="☎️" label="Contact the organizer">
                 {e.contactPhone ? (
                   <a href={`tel:${e.contactPhone}`} className="block text-primary hover:underline">
                     {e.contactPhone}

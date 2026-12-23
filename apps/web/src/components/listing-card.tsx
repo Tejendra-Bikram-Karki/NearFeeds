@@ -1,10 +1,10 @@
-import { Icon, type IconName, sectorIcon } from '@/components/icon';
+import { SECTOR_EMOJI } from '@nearfeeds/constants';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { formatFieldValue } from '../lib/field-format';
 import { formatDistance, formatPrice, listingImageUrl, type ListingCard } from '../lib/types';
 
-const SECTOR_ICON: Record<string, IconName> = {
+const SECTOR_ICON: Record<string, string> = {
   shops: 'store',
   restaurants: 'utensils',
   stays: 'bed',
@@ -33,8 +33,8 @@ export function ListingCardView({ listing }: { listing: ListingCard }) {
   const distance = formatDistance(listing.distanceKm);
   const ends = listing.kind === 'offer' ? endsLabel(listing.endsAt) : null;
   return (
-    <article className="group relative flex flex-col overflow-hidden rounded-2xl border border-border bg-surface transition hover:border-primary/40">
-      <div className="relative aspect-[4/3] overflow-hidden bg-primary-soft">
+    <article className="group relative flex flex-col overflow-hidden rounded-2xl border border-border bg-surface transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-lg hover:shadow-primary/5">
+      <div className="relative aspect-[4/3] overflow-hidden bg-gradient-to-br from-primary-soft to-primary/10">
         {listing.imageId ? (
           // Signed storage URLs behind a redirect; next/image can't optimise them.
           // eslint-disable-next-line @next/next/no-img-element
@@ -42,11 +42,11 @@ export function ListingCardView({ listing }: { listing: ListingCard }) {
             src={listingImageUrl(listing.imageId)}
             alt=""
             loading="lazy"
-            className="size-full object-cover transition duration-500"
+            className="size-full object-cover transition duration-500 group-hover:scale-105"
           />
         ) : (
           <span aria-hidden className="flex size-full items-center justify-center text-5xl">
-            <Icon name={sectorIcon(SECTOR_ICON[listing.sector.slug])} />
+            {SECTOR_EMOJI[SECTOR_ICON[listing.sector.slug] ?? ''] ?? '📍'}
           </span>
         )}
         {listing.boost ? (
@@ -60,7 +60,7 @@ export function ListingCardView({ listing }: { listing: ListingCard }) {
           </span>
         ) : null}
         {listing.category ? (
-          <span className="absolute right-3 bottom-3 rounded-full bg-background px-2.5 py-1 text-xs font-medium">
+          <span className="absolute right-3 bottom-3 rounded-full bg-background/90 px-2.5 py-1 text-xs font-medium backdrop-blur">
             {listing.category.name}
           </span>
         ) : null}

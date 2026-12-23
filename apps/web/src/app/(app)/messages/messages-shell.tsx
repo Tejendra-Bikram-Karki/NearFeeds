@@ -1,6 +1,5 @@
 'use client';
 
-import { Icon } from '@/components/icon';
 import { cn } from '@nearfeeds/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
@@ -51,7 +50,7 @@ export function MessagesShell({ children }: { children: ReactNode }) {
   }, [load, pathname]);
 
   return (
-    <div className="grid h-[calc(100dvh-14.5rem-env(safe-area-inset-bottom))] min-h-[26rem] md:h-[calc(100dvh-11rem)] grid-cols-[minmax(0,1fr)] overflow-hidden rounded-2xl border border-border bg-surface shadow-sm md:grid-cols-[20rem_minmax(0,1fr)] xl:-mx-16 xl:grid-cols-[22rem_minmax(0,1fr)]">
+    <div className="grid h-[calc(100dvh-14.5rem-env(safe-area-inset-bottom))] min-h-[26rem] md:h-[calc(100dvh-11rem)] grid-cols-[minmax(0,1fr)] overflow-hidden rounded-2xl border border-border bg-surface shadow-lg shadow-primary/5 md:grid-cols-[20rem_minmax(0,1fr)] xl:-mx-16 xl:grid-cols-[22rem_minmax(0,1fr)]">
       <aside
         aria-label="Conversations"
         className={cn(
@@ -66,7 +65,7 @@ export function MessagesShell({ children }: { children: ReactNode }) {
               href={'/messages/new' as Route}
               className="inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:bg-primary-hover"
             >
-              <Icon name="pencil" /> New message
+              <span aria-hidden>✏️</span> New message
             </Link>
           </div>
           <label htmlFor="conversation-filter" className="sr-only">

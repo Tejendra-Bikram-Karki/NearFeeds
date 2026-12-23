@@ -1,4 +1,3 @@
-import { Icon } from '@/components/icon';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Logo } from '@/components/logo';
@@ -12,7 +11,7 @@ export default function OfflinePage() {
       <Logo />
       <div className="nf-card max-w-md p-8">
         <p className="text-4xl" aria-hidden>
-          <Icon name="wifi-off" />
+          📡
         </p>
         <h1 className="mt-3 text-2xl font-bold tracking-tight">No internet connection</h1>
         <p className="mt-2 text-muted-foreground">
@@ -21,7 +20,7 @@ export default function OfflinePage() {
         <Link
           href="/"
           prefetch={false}
-          className="mt-6 inline-flex rounded-xl bg-primary px-5 py-2.5 font-medium text-white shadow-sm"
+          className="mt-6 inline-flex rounded-xl bg-primary px-5 py-2.5 font-medium text-white shadow-md shadow-primary/25"
         >
           Try again
         </Link>

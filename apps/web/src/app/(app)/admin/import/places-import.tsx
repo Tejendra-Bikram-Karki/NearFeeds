@@ -1,6 +1,6 @@
 'use client';
 
-import { Icon, type IconName, sectorIcon } from '@/components/icon';
+import { SECTOR_EMOJI } from '@nearfeeds/constants';
 import { Alert, Button, Card, cn } from '@nearfeeds/ui';
 import type { Route } from 'next';
 import Link from 'next/link';
@@ -33,11 +33,11 @@ type Status =
 const errorText = (e: unknown) =>
   e instanceof ApiError ? e.message : 'The import failed. Try again.';
 
-function StatusLine({ name, icon, status }: { name: string; icon: IconName; status: Status }) {
+function StatusLine({ name, icon, status }: { name: string; icon: string; status: Status }) {
   return (
     <li className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2 text-sm">
       <span className="flex items-center gap-2 font-medium">
-        <Icon name={icon} />
+        <span aria-hidden>{icon}</span>
         {name}
       </span>
       <span
@@ -204,7 +204,7 @@ export function PlacesImport() {
                       checked={chosen.has(s.slug)}
                       onChange={() => toggle(s.slug)}
                     />
-                    <Icon name={sectorIcon(s.icon)} />
+                    <span aria-hidden>{SECTOR_EMOJI[s.icon ?? ''] ?? '📍'}</span>
                     {s.name}
                     <span className="text-xs text-muted-foreground">{s.liveListings} live</span>
                   </label>
@@ -264,7 +264,7 @@ export function PlacesImport() {
                     <StatusLine
                       key={slug}
                       name={s?.name ?? slug}
-                      icon={sectorIcon(s?.icon)}
+                      icon={SECTOR_EMOJI[s?.icon ?? ''] ?? '📍'}
                       status={status}
                     />
                   );
@@ -407,7 +407,7 @@ export function PlacesImport() {
           <ul aria-live="polite">
             <StatusLine
               name={placeSectors.find((s) => s.slug === sheetSector)?.name ?? sheetSector}
-              icon="file-text"
+              icon="📄"
               status={sheet}
             />
           </ul>

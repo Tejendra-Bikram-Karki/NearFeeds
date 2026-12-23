@@ -1,6 +1,5 @@
 'use client';
 
-import { Icon } from '@/components/icon';
 import { Alert, Button, Card, cn } from '@nearfeeds/ui';
 import { useEffect, useState } from 'react';
 import { NotificationItem, useOpenNotification } from '../../../components/notifications';
@@ -97,7 +96,7 @@ export function NotificationsList() {
         ) : shown.length === 0 ? (
           <div className="py-12 text-center">
             <p className="text-3xl" aria-hidden>
-              <Icon name="bell" />
+              🔔
             </p>
             <p className="mt-2 font-medium">
               {onlyUnread ? "You're all caught up" : 'No notifications yet'}

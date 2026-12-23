@@ -1,6 +1,5 @@
 'use client';
 
-import { Icon } from '@/components/icon';
 import { WALK_LABELS, WALK_SAFETY_TIPS } from '@nearfeeds/constants';
 import { Alert, Badge, Button, Card, cn } from '@nearfeeds/ui';
 import type { Route } from 'next';
@@ -85,10 +84,8 @@ export function WalkView() {
   if (me.loading) return <p className="text-sm text-muted-foreground">Loading…</p>;
 
   const header = (
-    <header className="relative overflow-hidden rounded-2xl border border-border bg-surface p-6 sm:p-8">
-      <p className="text-sm font-medium text-primary">
-        <Icon name="footprints" /> Walk Together
-      </p>
+    <header className="relative overflow-hidden rounded-3xl border border-border bg-gradient-to-br from-primary-soft via-surface to-surface p-6 sm:p-8">
+      <p className="text-sm font-medium text-primary">🚶 Walk Together</p>
       <h1 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">
         Find people nearby to walk with
       </h1>

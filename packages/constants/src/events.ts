@@ -64,23 +64,21 @@ export const EVENT_TYPE_LABELS: Record<EventType, string> = {
   other: 'Other',
 };
 
-/** Icon names (drawn by the web's Icon component) per event type. */
-export const EVENT_TYPE_ICON = {
-  hackathon: 'laptop',
-  meetup: 'users',
-  workshop: 'wrench',
-  conference: 'mic',
-  consulting: 'briefcase',
-  sports: 'trophy',
-  music: 'music',
-  festival: 'ticket',
-  exhibition: 'image',
-  networking: 'network',
-  charity: 'heart',
-  religious: 'flower',
-  other: 'calendar',
-} as const satisfies Record<EventType, string>;
-export type EventTypeIcon = (typeof EVENT_TYPE_ICON)[EventType];
+export const EVENT_TYPE_EMOJI: Record<EventType, string> = {
+  hackathon: '💻',
+  meetup: '🤝',
+  workshop: '🛠️',
+  conference: '🎤',
+  consulting: '💼',
+  sports: '🏆',
+  music: '🎸',
+  festival: '🎪',
+  exhibition: '🖼️',
+  networking: '🌐',
+  charity: '💚',
+  religious: '🪔',
+  other: '📅',
+};
 
 export const EVENT_STATUSES = [
   'draft',

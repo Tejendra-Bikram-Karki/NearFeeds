@@ -1,6 +1,5 @@
 'use client';
 
-import { Icon } from '@/components/icon';
 import { MESSAGE_BODY_MAX, MESSAGE_POLL_MS } from '@nearfeeds/constants';
 import { Button, cn } from '@nearfeeds/ui';
 import type { Route } from 'next';
@@ -32,7 +31,7 @@ export function ThreadHeader({
   right?: React.ReactNode;
 }) {
   return (
-    <header className="flex items-center gap-3 border-b border-border bg-surface px-4 py-3">
+    <header className="flex items-center gap-3 border-b border-border bg-surface/95 px-4 py-3 backdrop-blur">
       <Link
         href={'/messages' as Route}
         className="rounded-full px-2 py-1 text-muted-foreground hover:bg-muted md:hidden"
@@ -166,10 +165,10 @@ export function MessageComposer({
         <Button
           type="submit"
           disabled={disabled || busy || !text.trim()}
-          className="h-11 gap-1.5 rounded-full px-5 shadow-sm"
+          className="h-11 gap-1.5 rounded-full px-5 shadow-md shadow-primary/25"
         >
           Send
-          <Icon name="send" />
+          <span aria-hidden>➤</span>
         </Button>
       </form>
     </div>
@@ -292,7 +291,7 @@ export function Thread({ conversationId }: { conversationId: string }) {
                 ⋯
               </button>
               {menu ? (
-                <div className="absolute right-0 z-10 mt-1 w-44 overflow-hidden rounded-xl border border-border bg-surface py-1 text-sm shadow-sm">
+                <div className="absolute right-0 z-10 mt-1 w-44 overflow-hidden rounded-xl border border-border bg-surface py-1 text-sm shadow-lg">
                   <button
                     type="button"
                     onClick={() => void setBlocked(!meta.blockedByMe)}
@@ -357,7 +356,7 @@ export function Thread({ conversationId }: { conversationId: string }) {
                     className={cn(
                       'max-w-[78%] rounded-2xl px-3.5 py-2 text-sm shadow-sm',
                       m.mine
-                        ? 'rounded-br-md bg-primary text-primary-foreground'
+                        ? 'rounded-br-md bg-gradient-to-br from-primary to-[#8257ff] text-primary-foreground shadow-primary/20'
                         : 'rounded-bl-md border border-border bg-surface',
                     )}
                   >

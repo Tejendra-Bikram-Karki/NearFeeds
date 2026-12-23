@@ -1,6 +1,5 @@
 'use client';
 
-import { Icon } from '@/components/icon';
 import { NEWEST_OLDEST, SortToggle } from '@/components/sort-toggle';
 import {
   FEED_DEFAULT_RADIUS_KM,
@@ -112,13 +111,22 @@ export function FeedView() {
         ) : null}
       </aside>
       <div className="min-w-0 space-y-4">
-        <div className="nf-hero relative overflow-hidden rounded-2xl px-5 py-4 shadow-sm">
+        <div className="nf-hero relative overflow-hidden rounded-2xl px-5 py-4 shadow-lg shadow-primary/10">
+          <div aria-hidden className="nf-hero-grid pointer-events-none absolute inset-0" />
           <div className="relative">
-            <h1 className="text-xl font-bold tracking-tight sm:text-2xl">
-              What&apos;s happening around {area?.name ?? '…'}
+            <p className="flex items-center gap-2 text-xs font-semibold tracking-[0.18em] text-violet-200 uppercase">
+              <span aria-hidden className="relative flex size-2">
+                <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                <span className="relative inline-flex size-2 rounded-full bg-emerald-400" />
+              </span>
+              Nearby feed
+            </p>
+            <h1 className="mt-1 text-xl font-bold tracking-tight sm:text-2xl">
+              What&apos;s happening around{' '}
+              <span className="nf-gradient-text">{area?.name ?? '…'}</span>
             </h1>
             <p className="mt-0.5 text-sm text-white/75">
-              Jobs, questions and local news from people near you.
+              Hiring, people looking for work, questions and local news, from people near you.
             </p>
           </div>
         </div>
@@ -126,7 +134,7 @@ export function FeedView() {
         <details className="group rounded-2xl border border-border bg-surface shadow-sm lg:hidden">
           <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm">
             <span className="truncate">
-              <Icon name="map-pin" /> <strong>{area ? area.name : '…'}</strong> ·{' '}
+              <span aria-hidden>📍</span> <strong>{area ? area.name : '…'}</strong> ·{' '}
               {radius === 'all' ? 'Everywhere' : `${radius} km`}
             </span>
             <span className="font-medium text-primary">Change</span>
@@ -195,7 +203,7 @@ export function FeedView() {
           {!loading && !posts.length && !error ? (
             <div className="rounded-2xl border border-dashed border-border bg-surface p-10 text-center">
               <p className="text-3xl" aria-hidden>
-                <Icon name="inbox" />
+                🌱
               </p>
               <p className="mt-2 font-semibold">No posts here yet</p>
               <p className="mt-1 text-sm text-muted-foreground">
@@ -228,7 +236,7 @@ export function FeedView() {
         <section className="nf-card p-4">
           <h2 className="text-sm font-semibold">Area</h2>
           <p className="mt-1 text-sm">
-            <Icon name="map-pin" /> <strong>{area ? placeLabel(area) : 'Loading…'}</strong>
+            <span aria-hidden>📍</span> <strong>{area ? placeLabel(area) : 'Loading…'}</strong>
           </p>
           <div className="mt-3">
             <AreaPicker onPick={setArea} />
@@ -284,7 +292,7 @@ function RadiusChips({ radius, setRadius }: { radius: Radius; setRadius: (r: Rad
           className={cn(
             'rounded-full border px-3 py-1 text-sm',
             radius === r
-              ? 'border-transparent bg-primary text-white shadow-sm'
+              ? 'border-transparent bg-gradient-to-r from-primary to-[#9b6bff] text-white shadow-sm shadow-primary/30'
               : 'border-border hover:border-primary/50 hover:bg-primary/5',
           )}
         >
@@ -319,13 +327,13 @@ function FilterChips({
           active
             ? vertical
               ? 'bg-primary-soft font-medium text-primary'
-              : 'border-transparent bg-primary text-white shadow-sm'
+              : 'border-transparent bg-gradient-to-r from-primary to-[#9b6bff] text-white shadow-sm shadow-primary/30'
             : vertical
               ? 'text-muted-foreground hover:bg-muted hover:text-foreground'
               : 'border-border bg-surface hover:border-primary',
         )}
       >
-        {k ? <Icon name={KIND_STYLE[k].icon} /> : null}
+        <span aria-hidden>{k ? KIND_STYLE[k].icon : '🗞️'}</span>
         {k ? POST_KIND_LABELS[k] : 'Everything'}
       </button>
     );

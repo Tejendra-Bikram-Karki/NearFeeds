@@ -1,6 +1,5 @@
 'use client';
 
-import { Icon } from '@/components/icon';
 import { copyText } from '@/lib/clipboard';
 import {
   POST_BODY_MAX,
@@ -125,7 +124,7 @@ export function PostCard({
         ⋯
       </button>
       {menu ? (
-        <div className="absolute right-0 z-10 mt-1 w-40 overflow-hidden rounded-xl border border-border bg-surface py-1 text-sm shadow-sm">
+        <div className="absolute right-0 z-10 mt-1 w-40 overflow-hidden rounded-xl border border-border bg-surface py-1 text-sm shadow-lg">
           <button
             type="button"
             className="block w-full px-3 py-2 text-left hover:bg-muted"
@@ -169,11 +168,11 @@ export function PostCard({
   return (
     <article
       aria-labelledby={`post-${post.id}-author`}
-      className="nf-card overflow-visible transition"
+      className="nf-card overflow-visible transition hover:shadow-md hover:shadow-primary/5"
     >
       {plainShare ? (
         <div className="flex items-center gap-1.5 border-b border-border px-4 py-2 text-xs text-muted-foreground sm:px-5">
-          <Icon name="repeat" />
+          <span aria-hidden>🔁</span>
           <Link
             href={`/people/${post.author.id}` as Route}
             className="font-semibold hover:underline"
@@ -212,7 +211,7 @@ export function PostCard({
                   <p className="truncate text-sm text-muted-foreground">{post.author.headline}</p>
                 ) : null}
                 <p className="text-xs text-muted-foreground">
-                  <Icon name="map-pin" /> {place} ·{' '}
+                  <span aria-hidden>📍</span> {place} ·{' '}
                   <Link href={`/feed/${post.id}` as Route} className="hover:underline">
                     {timeAgo(post.createdAt)}
                   </Link>
@@ -224,7 +223,7 @@ export function PostCard({
                   kind.badge,
                 )}
               >
-                <Icon name={kind.icon} />
+                <span aria-hidden>{kind.icon}</span>
                 {POST_KIND_LABELS[post.kind]}
               </span>
               {menuEl}
@@ -317,7 +316,7 @@ export function PostCard({
             <div
               role="group"
               aria-label="Choose a reaction"
-              className="absolute bottom-full left-0 z-10 mb-1 flex gap-1 rounded-full border border-border bg-surface p-1.5 shadow-sm"
+              className="absolute bottom-full left-0 z-10 mb-1 flex gap-1 rounded-full border border-border bg-surface p-1.5 shadow-lg"
             >
               {REACTION_TYPES.map((t) => (
                 <button
@@ -345,11 +344,7 @@ export function PostCard({
               post.myReaction && 'text-primary',
             )}
           >
-            {post.myReaction ? (
-              <span aria-hidden>{REACTION_EMOJI[post.myReaction]}</span>
-            ) : (
-              <Icon name="thumbs-up" />
-            )}
+            <span aria-hidden>{post.myReaction ? REACTION_EMOJI[post.myReaction] : '👍'}</span>
             {post.myReaction ? REACTION_LABELS[post.myReaction] : 'Like'}
           </button>
           <button
@@ -368,7 +363,7 @@ export function PostCard({
           onClick={() => setCommentsOpen((o) => !o)}
           className="flex flex-col items-center justify-center gap-0.5 rounded-lg py-2 hover:bg-muted sm:flex-row sm:gap-1.5"
         >
-          <Icon name="message-circle" /> Comment
+          <span aria-hidden>💬</span> Comment
         </button>
         <div className="relative flex">
           <button
@@ -379,12 +374,12 @@ export function PostCard({
             onClick={() => setRepostMenu((m) => !m)}
             className="flex flex-1 flex-col items-center justify-center gap-0.5 rounded-lg py-2 hover:bg-muted sm:flex-row sm:gap-1.5"
           >
-            <Icon name="repeat" /> Repost
+            <span aria-hidden>🔁</span> Repost
           </button>
           {repostMenu ? (
             <div
               role="menu"
-              className="absolute bottom-full left-1/2 z-20 mb-1 w-64 -translate-x-1/2 overflow-hidden rounded-xl border border-border bg-surface py-1 text-left text-sm font-normal text-foreground shadow-sm"
+              className="absolute bottom-full left-1/2 z-20 mb-1 w-64 -translate-x-1/2 overflow-hidden rounded-xl border border-border bg-surface py-1 text-left text-sm font-normal text-foreground shadow-lg"
             >
               <button
                 type="button"
@@ -395,9 +390,7 @@ export function PostCard({
                 }}
                 className="block w-full px-3 py-2 text-left hover:bg-muted"
               >
-                <span className="font-medium">
-                  <Icon name="pencil" /> Repost with your thoughts
-                </span>
+                <span className="font-medium">✍️ Repost with your thoughts</span>
                 <span className="block text-xs text-muted-foreground">
                   Add a few words above the post
                 </span>
@@ -408,9 +401,7 @@ export function PostCard({
                 onClick={() => void repost('')}
                 className="block w-full px-3 py-2 text-left hover:bg-muted"
               >
-                <span className="font-medium">
-                  <Icon name="repeat" /> Repost
-                </span>
+                <span className="font-medium">🔁 Repost</span>
                 <span className="block text-xs text-muted-foreground">
                   Share it to your network right away
                 </span>
@@ -424,14 +415,14 @@ export function PostCard({
             onClick={() => void share()}
             className="flex flex-col items-center justify-center gap-0.5 rounded-lg py-2 hover:bg-muted sm:flex-row sm:gap-1.5"
           >
-            <Icon name="link" /> Copy link
+            <span aria-hidden>🔗</span> Copy link
           </button>
         ) : (
           <Link
             href={`/messages/new?to=${post.author.id}` as Route}
             className="flex flex-col items-center justify-center gap-0.5 rounded-lg py-2 hover:bg-muted sm:flex-row sm:gap-1.5"
           >
-            <Icon name="mail" /> Message
+            <span aria-hidden>✉️</span> Message
           </Link>
         )}
       </div>
@@ -536,7 +527,7 @@ function SharedBody({ shared, full = false }: { shared: SharedPost; full?: boole
             <p className="truncate text-xs text-muted-foreground">{shared.author.headline}</p>
           ) : null}
           <p className="text-xs text-muted-foreground">
-            <Icon name="map-pin" /> {shared.area.name} · {timeAgo(shared.createdAt)}
+            <span aria-hidden>📍</span> {shared.area.name} · {timeAgo(shared.createdAt)}
           </p>
         </div>
         <span
@@ -545,7 +536,7 @@ function SharedBody({ shared, full = false }: { shared: SharedPost; full?: boole
             kind.badge,
           )}
         >
-          <Icon name={kind.icon} />
+          <span aria-hidden>{kind.icon}</span>
           {POST_KIND_LABELS[shared.kind]}
         </span>
       </div>

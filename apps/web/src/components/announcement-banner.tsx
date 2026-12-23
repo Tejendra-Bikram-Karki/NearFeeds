@@ -1,6 +1,5 @@
 'use client';
 
-import { Icon } from '@/components/icon';
 import { useState } from 'react';
 import { usePlatformConfig } from '../lib/platform';
 
@@ -17,9 +16,9 @@ export function AnnouncementBanner() {
     <div
       role="region"
       aria-label="Announcement"
-      className="flex items-center justify-center gap-3 bg-primary px-4 py-2 text-center text-sm text-primary-foreground"
+      className="flex items-center justify-center gap-3 bg-gradient-to-r from-primary to-[#8b5cf6] px-4 py-2 text-center text-sm text-primary-foreground"
     >
-      <Icon name="megaphone" />
+      <span aria-hidden>📣</span>
       <p className="min-w-0">{announcement}</p>
       <button
         type="button"

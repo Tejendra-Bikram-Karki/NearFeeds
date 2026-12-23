@@ -25,8 +25,10 @@ export async function SiteHeader({
   return (
     <header
       className={cn(
-        'sticky top-0 z-40 border-b transition-colors',
-        blend ? 'border-transparent bg-surface/70' : 'border-border/70 bg-surface/80',
+        'sticky top-0 z-40 border-b backdrop-blur-xl transition-colors',
+        blend
+          ? 'border-transparent bg-surface/70'
+          : 'border-border/70 bg-surface/80 shadow-[0_1px_12px_-6px_rgb(102_41_250/0.15)]',
       )}
     >
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
@@ -51,7 +53,10 @@ export async function SiteHeader({
           {signedIn ? (
             <Link
               href="/dashboard"
-              className={cn(buttonVariants({ size: 'sm' }), 'border-0 bg-primary shadow-sm')}
+              className={cn(
+                buttonVariants({ size: 'sm' }),
+                'border-0 bg-gradient-to-r from-primary to-[#9b6bff] shadow-md shadow-primary/30',
+              )}
             >
               Go to dashboard
             </Link>
@@ -62,7 +67,10 @@ export async function SiteHeader({
               </Link>
               <Link
                 href="/register"
-                className={cn(buttonVariants({ size: 'sm' }), 'border-0 bg-primary shadow-sm')}
+                className={cn(
+                  buttonVariants({ size: 'sm' }),
+                  'border-0 bg-gradient-to-r from-primary to-[#9b6bff] shadow-md shadow-primary/30',
+                )}
               >
                 Sign up
               </Link>

@@ -1,6 +1,5 @@
 'use client';
 
-import { Icon, type IconName } from '@/components/icon';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { Avatar, mediaUrl } from '@/components/avatar';
@@ -30,7 +29,7 @@ export function FeedProfileCard({ me }: { me: CurrentUser }) {
             id={me.id}
             name={me.fullName}
             photoId={me.avatarId}
-            className="size-[4.5rem] border-4 border-surface text-lg shadow-sm"
+            className="size-[4.5rem] border-4 border-surface text-lg shadow-md"
           />
         </Link>
         <Link href={href} className="mt-1 block font-semibold hover:underline">
@@ -41,7 +40,7 @@ export function FeedProfileCard({ me }: { me: CurrentUser }) {
         </p>
         {p?.area ? (
           <p className="mt-1 text-xs text-muted-foreground">
-            <Icon name="map-pin" /> {p.area}
+            <span aria-hidden>📍</span> {p.area}
           </p>
         ) : null}
       </div>
@@ -59,7 +58,7 @@ export function FeedProfileCard({ me }: { me: CurrentUser }) {
         href="/profile"
         className="block border-t border-border px-4 py-3 text-xs font-semibold hover:bg-muted"
       >
-        Improve your profile
+        <span aria-hidden>🪪</span> Improve your profile
       </Link>
     </section>
   );
@@ -68,17 +67,12 @@ export function FeedProfileCard({ me }: { me: CurrentUser }) {
 /** Quick ways from the feed to the rest of NearFeeds. */
 export function FeedShortcuts() {
   const platform = usePlatformConfig();
-  const links: { href: Route; icon: IconName; label: string; show?: boolean }[] = [
-    { href: '/applications', icon: 'clipboard-list', label: 'My jobs' },
-    { href: '/jobs', icon: 'search', label: 'Find jobs nearby' },
-    {
-      href: '/messages' as Route,
-      icon: 'message-circle',
-      label: 'Messages',
-      show: platform.modules.messages,
-    },
-    { href: '/walk' as Route, icon: 'footprints', label: 'Walk together' },
-    { href: '/explore' as Route, icon: 'compass', label: 'Explore places' },
+  const links: { href: Route; icon: string; label: string; show?: boolean }[] = [
+    { href: '/applications', icon: '📋', label: 'My jobs' },
+    { href: '/jobs', icon: '🔎', label: 'Find jobs nearby' },
+    { href: '/messages' as Route, icon: '💬', label: 'Messages', show: platform.modules.messages },
+    { href: '/walk' as Route, icon: '🚶', label: 'Walk together' },
+    { href: '/explore' as Route, icon: '🧭', label: 'Explore places' },
   ];
   return (
     <nav aria-label="Shortcuts" className="nf-card p-2">
@@ -92,7 +86,7 @@ export function FeedShortcuts() {
                 className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
               >
                 <span aria-hidden className="grid size-7 place-items-center rounded-lg bg-muted">
-                  <Icon name={l.icon} />
+                  {l.icon}
                 </span>
                 {l.label}
               </Link>

@@ -1,6 +1,5 @@
 'use client';
 
-import { Icon } from '@/components/icon';
 import {
   ERROR_CODES,
   REPORT_REASONS,
@@ -62,7 +61,7 @@ export function ReportButton({
         className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-danger"
         onClick={() => setOpen(true)}
       >
-        <Icon name="flag" /> {label}
+        <span aria-hidden>⚑</span> {label}
       </button>
     );
   }

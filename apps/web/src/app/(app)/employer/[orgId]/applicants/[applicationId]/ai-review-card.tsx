@@ -74,7 +74,9 @@ export function AiReviewCard({
             <div className="grid gap-4 sm:grid-cols-2">
               {review.strengths.length ? (
                 <div>
-                  <h4 className="text-xs font-semibold text-success">Strengths</h4>
+                  <h4 className="text-xs font-semibold tracking-wide text-success uppercase">
+                    Strengths
+                  </h4>
                   <ul className="mt-1.5 space-y-1 text-sm">
                     {review.strengths.map((s) => (
                       <li key={s} className="flex gap-2">
@@ -89,7 +91,9 @@ export function AiReviewCard({
               ) : null}
               {review.gaps.length ? (
                 <div>
-                  <h4 className="text-xs font-semibold text-warning">Gaps to check</h4>
+                  <h4 className="text-xs font-semibold tracking-wide text-warning uppercase">
+                    Gaps to check
+                  </h4>
                   <ul className="mt-1.5 space-y-1 text-sm">
                     {review.gaps.map((s) => (
                       <li key={s} className="flex gap-2">

@@ -1,4 +1,3 @@
-import { Icon, type IconName } from '@/components/icon';
 import { serverData } from '@/lib/server-api';
 import {
   APP_NAME,
@@ -62,15 +61,15 @@ const ORDER: ProductKind[] = [
   'event_hosting',
 ];
 
-const KIND_ICON: Record<ProductKind, IconName> = {
-  job_post: 'briefcase',
-  premium_job: 'trending-up',
-  org_verification: 'circle-check',
-  listing_post: 'store',
-  featured_listing: 'star',
-  sponsored_ad: 'megaphone',
-  event_hosting: 'calendar',
-  wallet_topup: 'wallet',
+const KIND_ICON: Record<ProductKind, string> = {
+  job_post: '💼',
+  premium_job: '🚀',
+  org_verification: '✅',
+  listing_post: '🏪',
+  featured_listing: '⭐',
+  sponsored_ad: '📣',
+  event_hosting: '📅',
+  wallet_topup: '👛',
 };
 
 function Perk({ children }: { children: ReactNode }) {
@@ -124,19 +123,28 @@ export default async function PricingPage() {
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: jsonLdString(jsonLd) }}
         />
-        <section className="nf-hero relative overflow-hidden rounded-2xl px-6 py-12 text-center shadow-sm sm:px-10 sm:py-16">
-          <div className="relative mx-auto max-w-3xl">
-            <h1 className="text-4xl font-bold tracking-tight text-balance sm:text-5xl">Pricing</h1>
+        <section className="nf-hero relative overflow-hidden rounded-3xl px-6 py-12 text-center shadow-xl shadow-primary/10 sm:px-10 sm:py-16">
+          <div aria-hidden className="nf-hero-grid pointer-events-none absolute inset-0" />
+          <div className="relative mx-auto max-w-3xl animate-nf-fade-up">
+            <p className="text-xs font-semibold tracking-[0.18em] text-violet-200 uppercase">
+              Pricing
+            </p>
+            <h1 className="mt-3 text-4xl font-bold tracking-tight text-balance sm:text-5xl">
+              Reach the people <span className="nf-gradient-text">near you</span>
+            </h1>
             <p className="mx-auto mt-4 max-w-2xl text-base text-white/75 sm:text-lg">
               Post jobs and list your business where people search nearby. Premium jobs show first,
               reach job seekers twice as far away and are sent to matching candidates.
             </p>
             {free ? (
               <p className="nf-glass mx-auto mt-6 flex max-w-2xl items-start gap-3 rounded-2xl p-4 text-left text-sm">
+                <span aria-hidden className="text-xl">
+                  🎉
+                </span>
                 <span>
-                  <strong className="font-semibold">{APP_NAME} is free for now:</strong> post jobs
-                  and listings at no cost. The prices below apply once paid plans start, and we will
-                  tell you before anything is charged.
+                  <strong className="font-semibold">{APP_NAME} is free while we grow:</strong> post
+                  jobs and listings at no cost. The prices below apply once paid plans start, and we
+                  will tell you before anything is charged.
                 </span>
               </p>
             ) : null}
@@ -149,6 +157,7 @@ export default async function PricingPage() {
                     href={`#kind-${g.kind}`}
                     className="nf-glass rounded-full px-4 py-1.5 text-sm transition hover:bg-white/20"
                   >
+                    <span aria-hidden>{KIND_ICON[g.kind]} </span>
                     {PRODUCT_KIND_LABELS[g.kind]}
                   </a>
                 ))}
@@ -171,9 +180,9 @@ export default async function PricingPage() {
               <div className="flex items-center gap-4">
                 <span
                   aria-hidden
-                  className="grid size-12 shrink-0 place-items-center rounded-2xl bg-primary text-xl text-white shadow-sm"
+                  className="grid size-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-primary to-[#9b6bff] text-xl text-white shadow-lg shadow-primary/25"
                 >
-                  <Icon name={KIND_ICON[g.kind]} />
+                  {KIND_ICON[g.kind]}
                 </span>
                 <div>
                   <h2 id={`kind-${g.kind}`} className="text-2xl font-bold tracking-tight">
@@ -188,14 +197,23 @@ export default async function PricingPage() {
                     key={p.id}
                     className={cn(
                       'nf-card nf-card-hover relative flex flex-col overflow-hidden p-6',
-                      p.highlight && 'border-primary/50 shadow-sm',
+                      p.highlight && 'border-primary/50 shadow-lg shadow-primary/15',
                     )}
                   >
+                    <div
+                      aria-hidden
+                      className={cn(
+                        'absolute inset-x-0 top-0 h-1',
+                        p.highlight
+                          ? 'bg-gradient-to-r from-primary via-[#9b6bff] to-accent'
+                          : 'bg-border',
+                      )}
+                    />
                     <div className="flex items-start justify-between gap-3">
                       <h3 className="font-semibold">{p.name}</h3>
                       {p.highlight ? (
-                        <span className="shrink-0 rounded-full bg-primary px-2.5 py-0.5 text-xs font-semibold text-white">
-                          Best value
+                        <span className="shrink-0 rounded-full bg-gradient-to-r from-primary to-accent px-2.5 py-0.5 text-xs font-semibold text-white">
+                          ★ Best value
                         </span>
                       ) : null}
                     </div>
@@ -227,6 +245,8 @@ export default async function PricingPage() {
                       className={cn(
                         buttonVariants({ variant: p.highlight ? 'primary' : 'outline' }),
                         'mt-6 w-full',
+                        p.highlight &&
+                          'border-0 bg-gradient-to-r from-primary to-[#9b6bff] shadow-md shadow-primary/30',
                       )}
                     >
                       {free ? 'Start free' : 'Get started'}
@@ -241,8 +261,8 @@ export default async function PricingPage() {
         <section className="grid gap-4 md:grid-cols-3">
           {[
             {
-              icon: 'credit-card' as IconName,
-              title: 'Ways to pay',
+              icon: '💳',
+              title: 'Pay your way',
               text: `Pay with ${
                 config?.methods.length
                   ? config.methods.map((m) => m.displayName).join(', ')
@@ -250,12 +270,12 @@ export default async function PricingPage() {
               }. Prices show in your own currency and every payment is confirmed with the provider before anything is activated.`,
             },
             {
-              icon: 'wallet' as IconName,
+              icon: '👛',
               title: 'Wallet and receipts',
               text: 'Keep money in your NearFeeds wallet to pay instantly, and get receipts for every order.',
             },
             {
-              icon: 'landmark' as IconName,
+              icon: '🏦',
               title: 'Bank transfers',
               text: 'Upload your deposit slip or transfer receipt and our team confirms it, usually within a working day.',
             },
@@ -265,7 +285,7 @@ export default async function PricingPage() {
                 aria-hidden
                 className="grid size-10 place-items-center rounded-xl bg-primary/10 text-lg"
               >
-                <Icon name={c.icon} />
+                {c.icon}
               </span>
               <h2 className="mt-3 font-semibold">{c.title}</h2>
               <p className="mt-1 text-sm text-muted-foreground">{c.text}</p>

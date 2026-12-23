@@ -1,6 +1,5 @@
 'use client';
 
-import { Icon } from '@/components/icon';
 import { copyText } from '@/lib/clipboard';
 import { ApiError, api } from '@/lib/api-client';
 import {
@@ -14,7 +13,7 @@ import {
 import { useApi } from '@/lib/use-api';
 import {
   EVENT_RESPONSE_LABELS,
-  EVENT_TYPE_ICON,
+  EVENT_TYPE_EMOJI,
   type EventResponse,
   ORDER_STATUS_LABELS,
 } from '@nearfeeds/constants';
@@ -207,14 +206,15 @@ export function ManageEvent({ id }: { id: string }) {
       >
         ← My events
       </Link>
-      <header className="nf-hero relative overflow-hidden rounded-2xl p-6 shadow-sm sm:p-8">
+      <header className="nf-hero relative overflow-hidden rounded-3xl p-6 shadow-xl shadow-primary/15 sm:p-8">
+        <div aria-hidden className="nf-hero-grid pointer-events-none absolute inset-0" />
         <div className="relative flex flex-wrap items-start gap-5">
           <div className="flex size-24 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-white/10 text-4xl ring-4 ring-white/15">
             {e.posterUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={e.posterUrl} alt="" className="size-full object-cover" />
             ) : (
-              <Icon name={EVENT_TYPE_ICON[e.type]} />
+              <span aria-hidden>{EVENT_TYPE_EMOJI[e.type]}</span>
             )}
           </div>
           <div className="min-w-0 flex-1">
@@ -232,7 +232,7 @@ export function ManageEvent({ id }: { id: string }) {
             ['Not interested', e.notInterestedCount],
             ['Checked in', people?.counts.checkedIn ?? 0],
           ].map(([label, n]) => (
-            <div key={label} className="rounded-2xl bg-white/10 p-3">
+            <div key={label} className="rounded-2xl bg-white/10 p-3 backdrop-blur">
               <p className="text-2xl font-bold">{n}</p>
               <p className="text-xs text-white/70">{label}</p>
             </div>
@@ -361,7 +361,7 @@ export function ManageEvent({ id }: { id: string }) {
           description="Everyone who said Joining or Interested, with the details they gave you."
           actions={
             <Button onClick={() => void exportExcel()} disabled={!people?.data.length}>
-              <Icon name="download" /> Export to Excel
+              ⬇ Export to Excel
             </Button>
           }
         >

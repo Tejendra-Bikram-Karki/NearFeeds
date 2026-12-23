@@ -1,6 +1,5 @@
 'use client';
 
-import { Icon, type IconName } from '@/components/icon';
 import { type FieldDraft, SectorFieldInputs, fieldDraft } from '@/components/sector-fields';
 import { Sheet } from '@/components/sheet';
 import { ApiError, type CurrentUser, api } from '@/lib/api-client';
@@ -17,10 +16,10 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 
-const CHOICES: { value: EventResponse; icon: IconName }[] = [
-  { value: 'going', icon: 'circle-check' },
-  { value: 'interested', icon: 'star' },
-  { value: 'not_interested', icon: 'x' },
+const CHOICES: { value: EventResponse; icon: string }[] = [
+  { value: 'going', icon: '✅' },
+  { value: 'interested', icon: '⭐' },
+  { value: 'not_interested', icon: '🙅' },
 ];
 
 /**
@@ -155,12 +154,12 @@ export function EventActions({ initial }: { initial: EventDetail }) {
                   className={cn(
                     'flex flex-col items-center gap-1 rounded-xl border px-2 py-3 text-xs font-semibold transition disabled:opacity-50',
                     on
-                      ? 'border-transparent bg-primary text-white shadow-sm'
+                      ? 'border-transparent bg-gradient-to-br from-primary to-[#9b6bff] text-white shadow-md shadow-primary/30'
                       : 'border-border hover:border-primary/40 hover:bg-primary/5',
                   )}
                 >
                   <span aria-hidden className="text-xl">
-                    <Icon name={c.icon} />
+                    {c.icon}
                   </span>
                   {EVENT_RESPONSE_LABELS[c.value]}
                 </button>

@@ -41,7 +41,7 @@ export function DistancePicker({
     cn(
       'rounded-full border px-3.5 py-1.5 text-sm font-medium transition',
       active
-        ? 'border-transparent bg-primary text-white shadow-sm'
+        ? 'border-transparent bg-gradient-to-r from-primary to-[#9b6bff] text-white shadow-md shadow-primary/30'
         : cn(dashed && 'border-dashed', 'border-border hover:border-primary/40 hover:bg-primary/5'),
     );
 

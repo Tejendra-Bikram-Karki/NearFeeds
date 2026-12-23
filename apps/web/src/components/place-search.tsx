@@ -90,7 +90,7 @@ export function PlaceSearch({
         <ul
           id={listId}
           role="listbox"
-          className="absolute z-30 mt-1 max-h-64 w-full overflow-auto rounded-xl border border-border bg-surface py-1 text-sm shadow-sm"
+          className="absolute z-30 mt-1 max-h-64 w-full overflow-auto rounded-xl border border-border bg-surface py-1 text-sm shadow-lg"
         >
           {results.map((p, i) => (
             <li key={p.id} role="option" aria-selected={i === active}>

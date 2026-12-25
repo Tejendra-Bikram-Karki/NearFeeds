@@ -34,7 +34,7 @@ services:
   # S3-compatible object storage for local development (MinIO's community
   # images are no longer published, so SeaweedFS stands in for AWS S3).
   storage:
-    image: chrislusf/seaweedfs:4.57
+    image: chrislusf/seaweedfs:4.59
     command: ['server', '-dir=/data', '-s3', '-s3.port=8333', '-master.volumeSizeLimitMB=256']
     ports:
       - '${S3_PORT:-8333}:8333'

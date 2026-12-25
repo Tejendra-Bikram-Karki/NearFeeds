@@ -81,7 +81,7 @@ services:
 
   # S3-compatible file storage. Remove it to use AWS S3, Cloudflare R2 or similar.
   storage:
-    image: chrislusf/seaweedfs:4.57
+    image: chrislusf/seaweedfs:4.59
     restart: unless-stopped
     mem_limit: ${STORAGE_MEM_LIMIT:-320m}
     environment:

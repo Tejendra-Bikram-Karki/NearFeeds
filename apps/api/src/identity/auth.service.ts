@@ -385,7 +385,12 @@ export class AuthService {
     );
   }
 
-  /** Always succeeds from the caller's view, so it does not reveal accounts. */
+  /**
+   * Gives the same answer whether or not the account exists, except when the code
+   * cannot be sent: then the person is told, because waiting for an email that never
+   * comes locks them out. That reveals no more than sign-up, which already says when
+   * an address is taken.
+   */
   async requestPasswordReset(identifier: Identifier, meta: RequestMeta): Promise<void> {
     await this.rateLimits.consume('otp:ip', meta.ip ?? 'unknown', RATE_LIMITS.OTP_SEND_PER_IP);
     await this.rateLimits.consume(
@@ -393,12 +398,19 @@ export class AuthService {
       idKey(identifier),
       RATE_LIMITS.PASSWORD_RESET_PER_TARGET,
     );
+    if (identifier.kind === 'phone') this.sms.assertAvailable();
     const user = await this.findByIdentifier(identifier);
     // An unconfirmed contact gets a code too: someone who signed up while email
     // was down must still be able to get in. Using the code confirms the
     // contact, since it proves the person receives messages there.
-    if (!user || user.status === 'disabled') return;
-    if (identifier.kind === 'phone' && !this.sms.available) return;
+    if (!user || user.status === 'disabled') {
+      // The page cannot say this, so support needs it in the log. No address here.
+      this.logger.log(
+        { reason: user ? 'account disabled' : 'no such account', kind: identifier.kind },
+        'Password reset code not sent',
+      );
+      return;
+    }
     try {
       await this.verifications.issue({
         userId: user.id,
@@ -407,14 +419,9 @@ export class AuthService {
         target: identifier.value,
       });
     } catch (error) {
-      // A resend cooldown or an email outage must look like success too, or
-      // the answer would reveal that the account exists.
-      const code = (error as { code?: string }).code;
-      if (code === ERROR_CODES.RATE_LIMITED) return;
-      if (code === ERROR_CODES.SERVICE_UNAVAILABLE) {
-        this.logger.warn({ err: error, userId: user.id }, 'Password reset code not sent');
-        return;
-      }
+      // Within the cooldown the last code is still on its way.
+      if (error instanceof RateLimitedException) return;
+      this.logger.warn({ err: error, userId: user.id }, 'Password reset code not sent');
       throw error;
     }
     this.audit.recordQuietly(

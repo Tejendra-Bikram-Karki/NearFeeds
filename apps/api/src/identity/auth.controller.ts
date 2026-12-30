@@ -112,7 +112,7 @@ export class AuthController {
     this.sessions.clearCookie(res);
   }
 
-  /** Always 202, whether or not the account exists. */
+  /** 202 whether or not the account exists; 503 when the code cannot be sent. */
   @Public()
   @Post('password/forgot')
   @HttpCode(HttpStatus.ACCEPTED)

@@ -1,5 +1,6 @@
-import { SESSION_COOKIE } from '@nearfeeds/constants';
+import { ERROR_CODES, SESSION_COOKIE } from '@nearfeeds/constants';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { ProblemException } from '../src/common/problem-details';
 import { hotp, totpStep } from '../src/identity/totp';
 import { MailService } from '../src/infrastructure/messaging/mail.service';
 import { SmsService } from '../src/infrastructure/messaging/sms.service';
@@ -269,6 +270,24 @@ describe('sign-up, verification and login', () => {
     await other
       .post('/auth/login', { identifier: email, password: 'a brand new password' })
       .then(expectStatus(200));
+  });
+
+  it('says so when the reset code cannot be sent, and sends one once email works', async () => {
+    const { email } = await signUpAndLogin(h, 'reset-outage');
+    const client = new Client(h.app);
+    const send = vi
+      .spyOn(h.app.get(MailService), 'send')
+      .mockRejectedValueOnce(
+        new ProblemException(503, ERROR_CODES.SERVICE_UNAVAILABLE, 'We could not send the email.'),
+      );
+    const failed = await client.post('/auth/password/forgot', { identifier: email });
+    send.mockRestore();
+    expect(failed.status).toBe(503);
+    expect(failed.body.detail).toBe('We could not send the email.');
+
+    const before = h.outbox.messages.length;
+    await client.post('/auth/password/forgot', { identifier: email }).then(expectStatus(202));
+    expect(h.outbox.messages).toHaveLength(before + 1);
   });
 
   it('resets the password of an unconfirmed email and confirms it', async () => {

@@ -5,6 +5,7 @@ import { PASSWORD_MIN_LENGTH } from '@nearfeeds/constants';
 import { Alert, Field, Input } from '@nearfeeds/ui';
 import { resetPasswordSchema } from '@nearfeeds/validation';
 import type { Route } from 'next';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
@@ -109,6 +110,13 @@ export function ResetPasswordForm({
       </Field>
       <SubmitButton pending={isSubmitting}>Change password</SubmitButton>
       <ResendCode justSent={justSent} onSend={resend} />
+      <p className="text-center text-sm text-muted-foreground">
+        Still nothing? We only send a code if the account exists. Check the spelling, or{' '}
+        <Link href="/register" className="font-medium text-primary underline">
+          create an account
+        </Link>
+        .
+      </p>
     </form>
   );
 }

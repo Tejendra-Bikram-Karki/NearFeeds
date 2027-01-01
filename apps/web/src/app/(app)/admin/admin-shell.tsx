@@ -187,6 +187,12 @@ export function AdminShell({ children }: { children: ReactNode }) {
           show: Boolean(o.sectors),
         },
         {
+          href: '/admin/job-import' as Route,
+          label: 'Job import',
+          icon: 'download',
+          show: has(P.SETTINGS_MANAGE),
+        },
+        {
           href: '/admin/import' as Route,
           label: 'Import places',
           icon: 'download',

@@ -14,6 +14,7 @@ import { ReportButton } from '@/components/report-button';
 import { formatFieldValue } from '@/lib/field-format';
 import { ApplyCard } from './apply-card';
 import { loadPublicJob } from './load';
+import { ExternalApplyCard } from './external-apply-card';
 import { MatchCard } from './match-card';
 
 export async function generateMetadata({
@@ -31,6 +32,8 @@ export async function generateMetadata({
     title,
     description,
     alternates: { canonical: url },
+    // The original belongs in search results, not our copy.
+    ...(job.external ? { robots: { index: false, follow: true } } : {}),
     openGraph: { type: 'website', url, title, description },
     twitter: { card: 'summary_large_image', title, description },
   };
@@ -44,16 +47,21 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
     job.workMode === 'remote'
       ? remoteArea(job)
       : job.branch
-        ? `${job.branch.name}, ${areaName(job.branch.location)}`
+        ? job.external
+          ? areaName(job.branch.location)
+          : `${job.branch.name}, ${areaName(job.branch.location)}`
         : null;
 
   return (
     <div className="flex min-h-dvh flex-col">
       <SiteHeader space="jobs" />
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: jsonLdString(jobPostingJsonLd(job)) }}
-      />
+      {/* Sources do not allow their jobs to be passed on to Google Jobs. */}
+      {job.external ? null : (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: jsonLdString(jobPostingJsonLd(job)) }}
+        />
+      )}
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
@@ -83,12 +91,16 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
                 </p>
                 <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-4xl">{job.title}</h1>
                 <p className="mt-2 flex flex-wrap items-center gap-2">
-                  <Link
-                    href={`/companies/${job.organization.slug}` as Route}
-                    className="font-medium text-white hover:underline"
-                  >
-                    {job.organization.name}
-                  </Link>
+                  {job.external ? (
+                    <span className="font-medium text-white">{job.organization.name}</span>
+                  ) : (
+                    <Link
+                      href={`/companies/${job.organization.slug}` as Route}
+                      className="font-medium text-white hover:underline"
+                    >
+                      {job.organization.name}
+                    </Link>
+                  )}
                   {job.organization.verification === 'verified' ? (
                     <VerificationBadge status="verified" />
                   ) : null}
@@ -206,18 +218,24 @@ export default async function JobPage({ params }: { params: Promise<{ jobId: str
           ) : null}
           <div className="flex flex-wrap items-start justify-between gap-3">
             <p className="text-sm text-muted-foreground">
-              Posted {new Date(job.publishedAt!).toLocaleDateString('en-GB')} · closes{' '}
-              {new Date(job.expiresAt!).toLocaleDateString('en-GB')}
+              Posted {new Date(job.publishedAt!).toLocaleDateString('en-GB')}
+              {job.external
+                ? null
+                : ` · closes ${new Date(job.expiresAt!).toLocaleDateString('en-GB')}`}
             </p>
             <ReportButton targetType="job" targetId={job.id} label="Report this job" />
           </div>
         </article>
         <aside id="apply" className="space-y-4 lg:sticky lg:top-6 lg:self-start">
-          <ApplyCard
-            jobId={job.id}
-            organizationName={job.organization.name}
-            questions={job.screeningQuestions}
-          />
+          {job.external ? (
+            <ExternalApplyCard external={job.external} />
+          ) : (
+            <ApplyCard
+              jobId={job.id}
+              organizationName={job.organization.name}
+              questions={job.screeningQuestions}
+            />
+          )}
           <SaveJobButton jobId={job.id} variant="button" className="w-full [&>button]:w-full" />
           <MatchCard jobId={job.id} />
           {job.workplace ? (

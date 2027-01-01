@@ -20,3 +20,4 @@ export * from './reports';
 export * from './platform';
 export * from './manage';
 export * from './events';
+export * from './job-import';

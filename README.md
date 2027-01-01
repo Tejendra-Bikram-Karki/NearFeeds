@@ -95,6 +95,27 @@ Admins fill Explore from **Admin → Import places** (`/admin/import`):
 Imported places belong to the NearFeeds Directory organization until their owners post
 their own listing.
 
+## Importing jobs from other sites
+
+**Admin → Job import** (`/admin/job-import`) brings open jobs in on a schedule. It is off
+until an admin presses **Start imports**; **Stop imports**, optional start and stop dates,
+and **Take them all down now** control when it runs. The worker checks the schedule every
+minute.
+
+| Source        | What                                             | Needs                                                        |
+| ------------- | ------------------------------------------------ | ------------------------------------------------------------ |
+| Himalayas     | Remote jobs open to people in the chosen country | Nothing                                                      |
+| ReliefWeb     | NGO and UN jobs in the chosen country            | An [app name](https://apidoc.reliefweb.int/) they approve    |
+| Partner feeds | RSS, job XML or JSON from any other portal       | That portal's permission (Merojob and Kumari Job require it) |
+
+Each job shows its real employer, credits its source, and sends people there to apply. It is
+kept out of the sitemap, search engines and JobPosting markup, as Himalayas requires. A
+job closes when a source's full list no longer has it, and otherwise lapses three days after
+it was last seen, so stopping imports never leaves dead jobs up. On-site jobs need a town in
+the place list (or `lat` and `lng`); others are skipped and counted on the page. Feed fields
+are read by common names: `title`, `url`, `id`, `company`, `description`, `city`, `country`,
+`lat`, `lng`, `type`, `category`, `date`, `deadline`, `salary_min`, `salary_max`, `currency`.
+
 ## Admin switches and settings
 
 **Admin → Settings and switches** turns whole parts of NearFeeds on or off for everyone
@@ -109,7 +130,7 @@ the top of every page. The web app reads these from `GET /api/v1/platform/config
 apps/
   web/          Next.js app: public site, seeker, employer and admin areas
   api/          NestJS API
-  worker/       NestJS background worker (heartbeat, notification emails)
+  worker/       NestJS background worker (heartbeat, notification emails, job imports)
 packages/
   config/       Shared TypeScript and ESLint config
   constants/    Platform constants (radius stops, error codes, queues, sectors)

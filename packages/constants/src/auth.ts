@@ -114,6 +114,8 @@ export const AUDIT_ACTIONS = {
   ADMIN_EVENT_DECIDED: 'admin.event_decided',
   ADMIN_ORGANIZER_DECIDED: 'admin.organizer_decided',
   PLACES_IMPORTED: 'admin.places_imported',
+  JOB_IMPORT_CHANGED: 'admin.job_import_changed',
+  JOB_IMPORT_CLEARED: 'admin.job_import_cleared',
   ORG_CANDIDATE_VIEWED: 'org.candidate_viewed',
   ORG_CANDIDATE_SEARCHED: 'org.candidate_searched',
   APPLICATION_SUBMITTED: 'application.submitted',

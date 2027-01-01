@@ -5,6 +5,7 @@ import {
   ANNOUNCEMENT_MAX,
   CHARGING_SWITCHES,
   ERROR_CODES,
+  JOB_IMPORT_KEY_PREFIX,
   MODULE_INFO,
   PLATFORM_MODULES,
   PLATFORM_SETTINGS,
@@ -60,6 +61,8 @@ export class PlatformAdminService {
     input: { value: unknown; mfaCode?: string | undefined; confirm?: string | undefined },
     meta: RequestMeta,
   ) {
+    if (key.startsWith(JOB_IMPORT_KEY_PREFIX))
+      throw badRequest('Change this on the Job import page.');
     const existing = await this.prisma.systemSetting.findUnique({ where: { key } });
     if (!existing) throw notFound('Setting not found.');
     const before = existing.value as unknown;

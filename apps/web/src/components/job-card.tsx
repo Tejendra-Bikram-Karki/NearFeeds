@@ -89,6 +89,7 @@ export function JobCardView({
         </Badge>
         <Badge>{LABELS.workMode[job.workMode as keyof typeof LABELS.workMode]}</Badge>
         {job.category ? <Badge>{job.category.name}</Badge> : null}
+        {job.sourceName ? <Badge tone="info">via {job.sourceName}</Badge> : null}
       </div>
       {job.match?.reasons.length ? (
         <p className="mt-2 text-xs text-muted-foreground">

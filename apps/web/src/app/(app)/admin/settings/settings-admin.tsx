@@ -4,6 +4,7 @@ import {
   ANNOUNCEMENT_MAX,
   BILLING_SETTINGS,
   CHARGING_SWITCHES,
+  JOB_IMPORT_KEY_PREFIX,
   MODULE_INFO,
   PLATFORM_MODULES,
   PLATFORM_PERMISSIONS as P,
@@ -115,6 +116,7 @@ export function SettingsAdmin() {
       // Structured values (rates, sector rules) have their own pages in Billing.
       (s) =>
         s.key !== 'sectors.active' &&
+        !s.key.startsWith(JOB_IMPORT_KEY_PREFIX) &&
         !(s.value && typeof s.value === 'object' && !Array.isArray(s.value)) &&
         !seen.has(s.key) &&
         g.match(s.key),

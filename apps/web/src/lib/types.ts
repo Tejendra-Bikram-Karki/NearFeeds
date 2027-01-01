@@ -214,6 +214,8 @@ export interface JobCard {
     slug: string;
     verification: MyOrganization['verification'];
   };
+  /** The site an imported job came from. */
+  sourceName?: string | null;
   area: string | null;
   employmentType: string;
   workMode: string;
@@ -315,6 +317,8 @@ export interface PublicJob extends EmployerJob {
     website: string | null;
   };
   workplace: { lat: number; lng: number } | null;
+  /** A job from another site: people apply there. */
+  external?: { sourceName: string; applyUrl: string } | null;
   details?: FieldDetail[];
 }
 

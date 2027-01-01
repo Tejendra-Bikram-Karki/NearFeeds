@@ -3,6 +3,7 @@ import { Module } from '@nestjs/common';
 import { LoggerModule } from 'nestjs-pino';
 import { ConfigModule, WORKER_CONFIG } from './config/config.module';
 import type { WorkerEnv } from './config/env';
+import { JobImportModule } from './job-import/job-import.module';
 import { RedisModule } from './redis.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { SystemModule } from './system/system.module';
@@ -38,6 +39,7 @@ import { SystemModule } from './system/system.module';
     RedisModule,
     SystemModule,
     NotificationsModule,
+    JobImportModule,
   ],
 })
 export class WorkerModule {}

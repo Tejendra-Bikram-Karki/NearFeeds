@@ -22,7 +22,7 @@ import { NotificationsProcessor, NotificationsScheduler } from './notifications.
     NotificationsProcessor,
     NotificationsScheduler,
   ],
-  exports: [NotificationDispatcher],
+  exports: [NotificationDispatcher, WORKER_PRISMA],
 })
 export class NotificationsModule implements OnApplicationShutdown {
   constructor(

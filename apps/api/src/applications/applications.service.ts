@@ -130,9 +130,13 @@ export class ApplicationsService {
         organizationId: true,
         title: true,
         job: { select: { screeningQuestions: true } },
+        imported: { select: { sourceName: true } },
       },
     });
     if (!listing) throw notFound('This job is not taking applications.');
+    if (listing.imported) {
+      throw badRequest(`Apply for this job on ${listing.imported.sourceName}.`);
+    }
 
     const existing = await this.prisma.application.findUnique({
       where: { listingId_userId: { listingId: jobId, userId } },

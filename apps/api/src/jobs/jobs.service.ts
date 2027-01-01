@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { AUDIT_ACTIONS, currencyForCountry } from '@nearfeeds/constants';
+import { AUDIT_ACTIONS, currencyForCountry, JOB_IMPORT_ORG_SLUG } from '@nearfeeds/constants';
 import type { Prisma, PrismaClient } from '@nearfeeds/database';
 import { checkSectorFieldValues, type jobSchema } from '@nearfeeds/validation';
 import type { z } from 'zod';
@@ -11,6 +11,7 @@ import { sectorFields } from '../sectors/sectors.service';
 import type { RequestMeta } from '../common/request-context';
 import { LOCATION_SUMMARY_SELECT } from '../geo/location.service';
 import { PRISMA } from '../infrastructure/database.module';
+import { withImportedEmployer } from './discovery.service';
 import { publicQuestions, readQuestions, storeQuestions } from './screening';
 
 type JobInput = z.output<typeof jobSchema>;
@@ -470,7 +471,8 @@ export class JobsService {
     };
     const [jobs, organizations] = await Promise.all([
       this.prisma.listing.findMany({
-        where: live,
+        // Imported jobs belong to the site they came from, so search engines go there.
+        where: { ...live, imported: null },
         select: { id: true, updatedAt: true },
         orderBy: { updatedAt: 'desc' },
         take: 40_000,
@@ -478,6 +480,7 @@ export class JobsService {
       this.prisma.organization.findMany({
         where: {
           status: 'active',
+          slug: { not: JOB_IMPORT_ORG_SLUG },
           listings: { some: { status: 'published', expiresAt: { gt: now }, job: { isNot: null } } },
         },
         select: { slug: true, updatedAt: true },
@@ -502,17 +505,19 @@ export class JobsService {
         organization: {
           select: { id: true, name: true, slug: true, verification: true, website: true },
         },
+        imported: { select: { companyName: true, sourceName: true, applyUrl: true } },
       },
     });
     if (!row) throw notFound('This job is not available.');
-    const { organization, ...rest } = row;
+    const { organization, imported, ...rest } = row;
     const job = shapeJob(rest);
     const sector = await this.prisma.sector.findUnique({
       where: { slug: 'jobs' },
       select: { config: true },
     });
     let point: { lat: number; lng: number } | null = null;
-    if (job.branch) {
+    // An imported job's pin is often just the town centre, so it is not shown as the workplace.
+    if (job.branch && !imported) {
       const rows = await this.prisma.$queryRaw<{ lat: number; lng: number }[]>`
         SELECT ST_Y(l.point::geometry) AS lat, ST_X(l.point::geometry) AS lng
         FROM org.branches b JOIN geo.locations l ON l.id = b.location_id
@@ -525,7 +530,9 @@ export class JobsService {
       salaryMax: job.salaryVisible ? job.salaryMax : null,
       moderationReason: undefined,
       screeningQuestions: publicQuestions(job.screeningQuestions),
-      organization,
+      organization: withImportedEmployer(organization, imported),
+      /** Set for jobs from another site: people apply there. */
+      external: imported && { sourceName: imported.sourceName, applyUrl: imported.applyUrl },
       workplace: point,
       /** The admin-defined extra fields, labelled, for the job page. */
       details: fieldDetails(sector?.config, job.customFields),

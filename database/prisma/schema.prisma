@@ -1010,6 +1010,7 @@ model Listing {
   createdBy    User             @relation("ListingCreator", fields: [createdById], references: [id], onDelete: Restrict)
   job          JobPosting?
   business     BusinessListing?
+  imported     ImportedJob?
   applications Application[]
 
   savedBy SavedListing[]
@@ -1103,6 +1104,26 @@ model JobPosting {
   skills  JobSkill[]
 
   @@map("job_postings")
+  @@schema("jobs")
+}
+
+/// Where a job brought in from another site came from. People apply on that site.
+model ImportedJob {
+  listingId   String   @id @map("listing_id") @db.Uuid
+  /// "himalayas", "reliefweb" or "feed:<id>" for a partner feed.
+  source      String   @db.VarChar(60)
+  /// Shown to visitors as the credit, such as "Himalayas".
+  sourceName  String   @map("source_name") @db.VarChar(80)
+  externalId  String   @map("external_id") @db.VarChar(300)
+  /// The employer, who has no NearFeeds account.
+  companyName String   @map("company_name") @db.VarChar(150)
+  applyUrl    String   @map("apply_url") @db.VarChar(1000)
+  lastSeenAt  DateTime @map("last_seen_at") @db.Timestamptz(3)
+
+  listing Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@unique([source, externalId])
+  @@map("imported_jobs")
   @@schema("jobs")
 }
 

@@ -33,6 +33,7 @@ import { totalExperienceMonths } from '../talent/candidate.service';
 
 type JobQuery = z.output<typeof jobDiscoverySchema>;
 type CandidateQuery = z.output<typeof candidateDiscoverySchema>;
+const REMOTE_JOBS_SHOWN = 20;
 type Point = { lat: number; lng: number };
 
 const point = (p: Point) =>
@@ -51,6 +52,7 @@ export const JOB_CARD_SELECT = {
   branch: {
     select: { name: true, location: { select: { municipality: true, district: true } } },
   },
+  imported: { select: { companyName: true, sourceName: true } },
   job: {
     select: {
       employmentType: true,
@@ -85,6 +87,14 @@ function jobFacts(row: JobCardRow): JobFacts {
   };
 }
 
+/** Imported jobs show the real employer, not the organization that holds them. */
+export function withImportedEmployer<T extends { name: string }>(
+  organization: T,
+  imported: { companyName: string } | null,
+): T {
+  return imported ? { ...organization, name: imported.companyName } : organization;
+}
+
 export function jobCard(
   row: JobCardRow,
   meters: number | null,
@@ -97,7 +107,9 @@ export function jobCard(
     publishedAt: row.publishedAt,
     expiresAt: row.expiresAt,
     category: row.category,
-    organization: row.organization,
+    organization: withImportedEmployer(row.organization, row.imported),
+    /** Where an imported job came from, credited on the card. */
+    sourceName: row.imported?.sourceName ?? null,
     area: row.branch
       ? [...new Set([row.branch.location.municipality, row.branch.location.district])]
           .filter(Boolean)
@@ -388,42 +400,46 @@ export class DiscoveryService {
         })
       | null,
   ) {
-    const rows = await this.prisma.listing.findMany({
-      where: {
-        status: 'published',
-        expiresAt: { gt: new Date() },
-        organization: {
-          status: 'active',
-          ...(facts ? { blockedBy: { none: { profileId: facts.profileId } } } : {}),
-        },
-        ...(query.categoryId ? { categoryId: query.categoryId } : {}),
-        ...(query.q ? { title: { contains: query.q, mode: 'insensitive' as const } } : {}),
-        job: {
-          workMode: 'remote',
-          ...(query.employmentTypes.length
-            ? { employmentType: { in: query.employmentTypes } }
-            : {}),
-          // Open to everyone, or to the searcher's country (and district, if narrowed).
-          ...(facts
-            ? {
-                AND: [
-                  facts.countryCode
-                    ? {
-                        OR: [{ remoteCountryCode: null }, { remoteCountryCode: facts.countryCode }],
-                      }
-                    : { remoteCountryCode: null },
-                  facts.district
-                    ? { OR: [{ remoteDistrict: null }, { remoteDistrict: facts.district }] }
-                    : { remoteDistrict: null },
-                ],
-              }
-            : {}),
-        },
+    const where: Prisma.ListingWhereInput = {
+      status: 'published',
+      expiresAt: { gt: new Date() },
+      organization: {
+        status: 'active',
+        ...(facts ? { blockedBy: { none: { profileId: facts.profileId } } } : {}),
       },
-      select: JOB_CARD_SELECT,
-      orderBy: { publishedAt: 'desc' },
-      take: 10,
-    });
+      ...(query.categoryId ? { categoryId: query.categoryId } : {}),
+      ...(query.q ? { title: { contains: query.q, mode: 'insensitive' as const } } : {}),
+      job: {
+        workMode: 'remote',
+        ...(query.employmentTypes.length ? { employmentType: { in: query.employmentTypes } } : {}),
+        // Open to everyone, or to the searcher's country (and district, if narrowed).
+        ...(facts
+          ? {
+              AND: [
+                facts.countryCode
+                  ? {
+                      OR: [{ remoteCountryCode: null }, { remoteCountryCode: facts.countryCode }],
+                    }
+                  : { remoteCountryCode: null },
+                facts.district
+                  ? { OR: [{ remoteDistrict: null }, { remoteDistrict: facts.district }] }
+                  : { remoteDistrict: null },
+              ],
+            }
+          : {}),
+      },
+    };
+    // Employers on NearFeeds come first; imported jobs fill what is left.
+    const pick = (extra: Prisma.ListingWhereInput, take: number) =>
+      this.prisma.listing.findMany({
+        where: { ...where, ...extra },
+        select: JOB_CARD_SELECT,
+        orderBy: { publishedAt: 'desc' },
+        take,
+      });
+    const own = await pick({ imported: null }, REMOTE_JOBS_SHOWN);
+    const rest = REMOTE_JOBS_SHOWN - own.length;
+    const rows = rest > 0 ? [...own, ...(await pick({ imported: { isNot: null } }, rest))] : own;
     return rows.map((r) => jobCard(r, null, facts ? scoreMatch(facts, jobFacts(r), null) : null));
   }
 
@@ -453,13 +469,14 @@ export class DiscoveryService {
     return this.prisma.$queryRaw<
       { id: string; title: string; organization: string; lat: number; lng: number }[]
     >`
-      SELECT l.id::text AS id, l.title, o.name AS organization,
+      SELECT l.id::text AS id, l.title, COALESCE(ij.company_name, o.name) AS organization,
              ST_Y(loc.point::geometry) AS lat, ST_X(loc.point::geometry) AS lng
       FROM market.listings l
       JOIN jobs.job_postings j ON j.listing_id = l.id
       JOIN org.organizations o ON o.id = l.organization_id AND o.status = 'active'
       JOIN org.branches b ON b.id = l.branch_id AND b.is_active
       JOIN geo.locations loc ON loc.id = b.location_id
+      LEFT JOIN jobs.imported_jobs ij ON ij.listing_id = l.id
       WHERE l.status = 'published' AND l.expires_at > now()
         AND ST_Intersects(loc.point,
           ST_MakeEnvelope(${bounds.west}, ${bounds.south}, ${bounds.east}, ${bounds.north}, 4326)::geography)
